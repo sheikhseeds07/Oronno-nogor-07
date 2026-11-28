@@ -129,11 +129,10 @@ const REF_STYLE = `
 .hook-delivery.seedcombo-copy-delivery{color:#B8860B;font-weight:900;opacity:1;text-shadow:0 1px 1px rgba(120,75,0,.18)}
 
 .hook-delivery span{font-size:18px}
-.seed48-new-page .top-hook{padding:14px 12px 13px;border:1px solid rgba(16,95,57,.14);border-bottom:4px solid #e6ad32;border-radius:20px;background:linear-gradient(145deg,#fffef8 0%,#f0fff5 52%,#fff8e8 100%);box-shadow:0 12px 28px -18px rgba(6,78,59,.42)}
+.seed48-new-page .top-hook{padding:14px 12px 13px;border:1px solid rgba(16,95,57,.14);border-bottom:0;border-radius:20px;background:linear-gradient(145deg,#fffef8 0%,#f0fff5 52%,#fff8e8 100%);box-shadow:0 12px 28px -18px rgba(6,78,59,.42)}
 .seed48-new-page .top-hook h1{margin:0;color:#123d2a;font-size:inherit;line-height:1.2;letter-spacing:0;text-shadow:none}
 .seed48-new-page .hook-divider{display:none}
-.seed48-new-page .hook-delivery{width:100%;box-sizing:border-box;justify-content:center;margin:10px auto 2px;padding:10px 14px;border:2px solid #d7a52c;border-radius:14px;background:linear-gradient(110deg,#064e3b 0%,#147348 58%,#0b5a3c 100%);color:#fff;font-size:clamp(16px,4.2vw,19px);font-weight:950;line-height:1.35;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.2);box-shadow:0 7px 16px rgba(6,78,59,.2),0 0 0 3px rgba(215,165,44,.12);animation:seed48-rise .7s .28s both}
-.seed48-new-page .hook-delivery svg{width:21px;height:21px;flex:0 0 auto;color:#ffdf79;stroke-width:2.6}
+.seed48-new-page .hook-delivery{animation:seed48-delivery-bounce 2.8s ease-in-out infinite}
 .seed48-new-page .seed48-headline{display:flex;flex-direction:column;align-items:center;gap:5px}
 .seed48-new-page .seed48-kicker{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border:1px solid #e9cf86;border-radius:999px;background:linear-gradient(90deg,#fff7dc,#fffdf4);color:#95630c;font:800 11px/1.4 'Hind Siliguri','Noto Sans Bengali',sans-serif;letter-spacing:.02em;animation:seed48-rise .65s both}
 .seed48-new-page .seed48-main{display:block;color:#14532d;font-size:clamp(20px,5.4vw,27px);font-weight:950;line-height:1.22;animation:seed48-rise .7s .08s both}
@@ -143,9 +142,10 @@ const REF_STYLE = `
 .seed48-new-page .seed48-total strong{font-size:clamp(21px,5.7vw,28px);font-weight:950;line-height:1.15;color:#ffdf79;text-shadow:0 2px 5px rgba(0,0,0,.25)}
 .seed48-new-page .seed48-total small{font-size:clamp(13px,3.6vw,16px);font-weight:800;color:#fff;line-height:1.3}
 @keyframes seed48-rise{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@keyframes seed48-delivery-bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 @keyframes seed48-offer-glow{0%,100%{filter:saturate(1);box-shadow:0 4px 12px rgba(180,116,10,.18)}50%{filter:saturate(1.22);box-shadow:0 6px 18px rgba(180,116,10,.34)}}
 @media(max-width:380px){.seed48-new-page .top-hook{padding:12px 8px 11px}.seed48-new-page .seed48-headline{gap:4px}.seed48-new-page .seed48-main{font-size:20px}.seed48-new-page .seed48-free{font-size:18px}.seed48-new-page .seed48-total{gap:5px;padding:6px 9px}}
-@media(prefers-reduced-motion:reduce){.seed48-new-page .seed48-kicker,.seed48-new-page .seed48-main,.seed48-new-page .seed48-free,.seed48-new-page .seed48-total,.seed48-new-page .seed48-free b{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.seed48-new-page .seed48-kicker,.seed48-new-page .seed48-main,.seed48-new-page .seed48-free,.seed48-new-page .seed48-total,.seed48-new-page .seed48-free b,.seed48-new-page .hook-delivery{animation:none!important}}
 .lp-ref-cta{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;gap:10px;width:100%;max-width:440px;margin:0 auto;background:linear-gradient(135deg,#ff2d20 0%,#ff0000 55%,#d40000 100%);color:#fff;border:3px solid #fff;border-radius:12px;font-size:22px;font-weight:700;padding:13px 20px;line-height:1.4;box-shadow:0 16px 34px -16px rgba(255,0,0,.85),0 2px 0 rgba(255,255,255,.25) inset;transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease;animation:lpCtaBeat 2.6s ease-in-out infinite}
 .lp-ref-cta::after{content:"";position:absolute;top:0;bottom:0;left:-45%;width:38%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.45),transparent);transform:skewX(-18deg);animation:lpConfirmShine 3s ease-in-out infinite}
 .lp-ref-cta:hover{transform:translateY(-2px);box-shadow:0 22px 40px -16px rgba(255,0,0,.9)}
