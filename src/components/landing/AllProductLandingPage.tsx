@@ -446,12 +446,12 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                       <div className="pointer-events-none absolute left-0 top-5 bottom-5 w-[4px] rounded-r-full bg-[#B78B3D]" />
                       <h1
                         style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif" }}
-                        className={`all-product-hero-title mx-auto w-full text-[29px] font-black leading-[1.34] tracking-[-0.025em] text-[#17231D] sm:text-[42px] md:text-[50px] lg:text-[54px]`}
+                        className={`all-product-hero-title mx-auto w-full text-[25px] font-black leading-[1.28] tracking-[-0.025em] text-[#17231D] sm:text-[42px] sm:leading-[1.34] md:text-[50px] lg:text-[54px]`}
                       >
                         {hasPrice ? (
                           <>
                             {beforePrice}
-                            <span className="mx-1.5 mt-1 inline-flex translate-y-[-1px] items-center whitespace-nowrap rounded-lg border border-[#A77B2E] bg-[#DDBB70] px-3.5 py-2 text-[0.88em] font-black leading-none text-[#18251D] shadow-[0_3px_0_#A77B2E] sm:mx-2 sm:rounded-xl sm:px-5 sm:py-2.5">
+                            <span className="mx-1 inline-flex translate-y-[-1px] items-center whitespace-nowrap rounded-lg border border-[#A77B2E] bg-[#DDBB70] px-2 py-1.5 text-[0.78em] font-black leading-none text-[#18251D] shadow-[0_3px_0_#A77B2E] sm:mx-2 sm:rounded-xl sm:px-5 sm:py-2.5 sm:text-[0.88em]">
                               {priceLabel}
                             </span>
                             {afterPrice}
