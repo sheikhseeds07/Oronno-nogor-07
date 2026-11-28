@@ -208,6 +208,90 @@ export type PurchaseEventPayload = {
   eventSourceUrl?: string | null;
 };
 
+
+/**
+ * Methi Mix's standalone landing checkout uses the public server client.
+ * Its status lookup is intentionally permission-restricted, so dispatch this
+ * one landing's Purchase directly to the server-only Edge Function. The
+ * function validates the order/value and queues failed Purchase deliveries.
+ */
+export async function sendMethiMixPurchaseEvent(payload: PurchaseEventPayload): Promise<{ ok: boolean }> {
+  const userData: Record<string, unknown> = {
+    external_id: [sha256(payload.orderId)],
+    country: [sha256(payload.country ?? "bd")],
+  };
+  if (payload.phone) {
+    const digits = payload.phone.replace(/\\D/g, "");
+    if (digits) {
+      const e164 = digits.startsWith("880") ? digits : digits.replace(/^0/, "880");
+      userData.ph = [sha256(e164)];
+      userData.external_id = [sha256(e164), sha256(payload.orderId)];
+    }
+  }
+  if (payload.name) {
+    const parts = payload.name.trim().split(/\\s+/);
+    if (parts[0]) userData.fn = [sha256(parts[0])];
+    if (parts.length > 1) userData.ln = [sha256(parts.slice(1).join(" "))];
+  }
+  if (payload.city) userData.ct = [sha256(payload.city.replace(/[^a-zA-Z\\u0980-\\u09FF]/g, ""))];
+
+  const event: ServerEventPayload = {
+    event_name: "Purchase",
+    event_id: payload.orderId,
+    event_time: Math.floor(Date.now() / 1000),
+    event_source_url: payload.eventSourceUrl,
+    user_data: userData,
+    fbp: payload.fbp ?? null,
+    fbc: payload.fbc ?? null,
+    clientIp: payload.clientIp,
+    userAgent: payload.userAgent,
+    custom_data: {
+      currency: payload.currency ?? "BDT",
+      value: Number(payload.value.toFixed(2)),
+      order_id: payload.orderId,
+      ...(payload.contents ? {
+        contents: payload.contents.map((item) => ({ id: item.id, quantity: item.quantity, item_price: item.price })),
+        content_type: "product",
+        num_items: payload.contents.reduce((sum, item) => sum + item.quantity, 0),
+      } : {}),
+    },
+  };
+  const now = Math.floor(Date.now() / 1000);
+  const eventTime = event.event_time && event.event_time <= now + 60 && event.event_time > now - 6 * 24 * 3600
+    ? event.event_time
+    : now;
+  const body = {
+    data: [{
+      event_name: event.event_name,
+      event_time: eventTime,
+      event_id: event.event_id,
+      action_source: "website",
+      ...(event.event_source_url ? { event_source_url: event.event_source_url } : {}),
+      user_data: buildUserData(event),
+      ...(event.custom_data ? { custom_data: event.custom_data } : {}),
+    }],
+  };
+
+  try {
+    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/meta-capi-dispatch`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: LIVE_DATABASE_KEY },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(18_000),
+    });
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; queued?: boolean; error?: string };
+    if (response.ok && result.ok === true) return { ok: true };
+    logger.error("[Methi Mix Meta Purchase dispatch failed]", {
+      eventId: payload.orderId, status: response.status, error: result.error ?? "dispatch failed",
+    });
+  } catch (error) {
+    logger.error("[Methi Mix Meta Purchase dispatch exception]", {
+      eventId: payload.orderId, error: error instanceof Error ? error.message : String(error),
+    });
+  }
+  return { ok: false };
+}
+
 /** Purchase uses the order id as the shared browser/CAPI event_id for deduplication. */
 export async function sendPurchaseEvent(payload: PurchaseEventPayload): Promise<void> {
   const userData: Record<string, unknown> = { external_id: [sha256(payload.orderId)], country: [sha256(payload.country ?? "bd")] };
