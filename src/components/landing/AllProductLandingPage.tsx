@@ -433,7 +433,15 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 `}</style>
               </div>
             ) : (
-              <h1 style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif" }} className="all-product-hero-title mx-auto max-w-3xl text-3xl font-black leading-[1.2] tracking-[-0.01em] sm:text-4xl md:text-5xl">{page.hero_title || page.title}</h1>
+              <div className="all-product-copy-card relative mx-auto max-w-2xl overflow-hidden rounded-[22px] border border-white/20 bg-gradient-to-br from-white/[0.13] via-white/[0.08] to-all-product-gold/[0.10] px-4 py-4 shadow-[0_18px_46px_-28px_rgba(0,0,0,.72)] backdrop-blur-sm sm:rounded-[26px] sm:px-7 sm:py-5">
+                <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-all-product-gold/15 blur-2xl" />
+                <div className="pointer-events-none absolute -bottom-14 -left-8 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
+                <div className="relative">
+                  <h1 style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif", textShadow: "0 2px 16px rgba(0,0,0,.24)" }} className="all-product-hero-title mx-auto max-w-2xl text-[25px] font-black leading-[1.3] tracking-[-0.02em] text-all-product-hero-foreground sm:text-4xl md:text-[42px]">{page.hero_title || page.title}</h1>
+                  <div className="mx-auto mt-3 h-1 w-16 rounded-full bg-gradient-to-r from-all-product-gold/30 via-all-product-gold to-all-product-gold/30 sm:mt-3.5 sm:w-20" aria-hidden="true" />
+                  {page.hero_subtitle && <div className="mx-auto mt-3 inline-flex max-w-full items-center justify-center gap-2 rounded-full border border-all-product-gold/45 bg-black/15 px-3.5 py-2 text-[13px] font-extrabold leading-5 text-all-product-hero-foreground shadow-[0_8px_24px_-16px_rgba(0,0,0,.7)] sm:mt-4 sm:px-5 sm:py-2.5 sm:text-base"><Truck className="h-4 w-4 shrink-0 text-all-product-gold sm:h-[18px] sm:w-[18px]" /><span>{page.hero_subtitle}</span></div>}
+                </div>
+              </div>
             )}
             {isNutrimix && (
               <>
@@ -455,7 +463,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 `}</style>
               </>
             )}
-            {page.hero_subtitle && <p className="all-product-hero-subtitle mx-auto mt-1.5 max-w-2xl text-[12px] font-extrabold leading-5 text-amber-300 sm:mt-2.5 sm:text-base sm:leading-6">{isNutrimix ? page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1") : page.hero_subtitle}</p>}
+            {isNutrimix && page.hero_subtitle && <p className="all-product-hero-subtitle mx-auto mt-1.5 max-w-2xl text-[12px] font-extrabold leading-5 text-amber-300 sm:mt-2.5 sm:text-base sm:leading-6">{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</p>}
           </div>
 
           <div className="mt-4 sm:mt-5">
