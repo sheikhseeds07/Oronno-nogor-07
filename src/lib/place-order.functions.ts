@@ -3,7 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
-import { sendPurchaseEvent } from "@/lib/facebook-capi.server";
+import { sendMethiMixPurchaseEvent, sendPurchaseEvent } from "@/lib/facebook-capi.server";
 import { sendTikTokPurchase } from "@/lib/tiktok-events.server";
 import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE } from "@/lib/order-block";
 
@@ -649,7 +649,13 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   const subtotal = offer.price * requested.quantity;
   try {
     const userAgent = getRequestHeader("user-agent") ?? null;
-    await sendPurchaseEvent({ orderId, value: subtotal + offer.deliveryFee, currency: "BDT", phone: customerPhone, name: data.customer_name, city: (data as any).district ?? (data as any).thana ?? null, country: "bd", contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
+    const purchasePayload = { orderId, value: subtotal + offer.deliveryFee, currency: "BDT", phone: customerPhone, name: data.customer_name, city: (data as any).district ?? (data as any).thana ?? null, country: "bd", contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never;
+    if (data.landing_slug === "methi-mix") {
+      const metaResult = await sendMethiMixPurchaseEvent(purchasePayload);
+      if (!metaResult.ok) logger.error("[placeLandingOrder] Methi Mix Meta Purchase was not accepted or queued", { orderId });
+    } else {
+      await sendPurchaseEvent(purchasePayload);
+    }
     await sendTikTokPurchase({ orderId, value: subtotal + offer.deliveryFee, phone: customerPhone, contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
   } catch (e) { logger.error("[placeLandingOrder] CAPI dispatch failed:", e); }
 
