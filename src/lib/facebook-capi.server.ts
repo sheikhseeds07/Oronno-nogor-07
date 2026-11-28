@@ -233,7 +233,7 @@ export async function sendMethiMixPurchaseEvent(payload: PurchaseEventPayload): 
     if (parts[0]) userData.fn = [sha256(parts[0])];
     if (parts.length > 1) userData.ln = [sha256(parts.slice(1).join(" "))];
   }
-  if (payload.city) userData.ct = [sha256(payload.city.replace(/[^a-zA-Z\\u0980-\\u09FF]/g, ""))];
+  if (payload.city) userData.ct = [sha256(payload.city.replace(/[^a-zA-Z\u0980-\u09FF]/g, ""))];
 
   const event: ServerEventPayload = {
     event_name: "Purchase",
