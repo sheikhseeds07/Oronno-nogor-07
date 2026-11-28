@@ -442,24 +442,27 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 const priceLabel = priceMatch ? `${priceMatch[1] || ""}${priceMatch[2]}`.trim() : "";
                 return (
                   <div className="mx-auto w-full max-w-5xl px-0.5 sm:px-2">
-                    <h1
-                      style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif" }}
-                      className={`all-product-hero-title mx-auto w-full text-[29px] font-black leading-[1.32] tracking-[-0.025em] sm:text-[42px] md:text-[50px] lg:text-[54px] ${isNutrimix ? "text-all-product-hero-foreground" : "text-[#173D2C]"}`}
-                    >
-                      {hasPrice ? (
-                        <>
-                          {beforePrice}
-                          <span className="mx-1.5 mt-1 inline-flex translate-y-[-1px] items-center whitespace-nowrap rounded-xl border border-all-product-gold/70 bg-all-product-gold px-3.5 py-2 text-[0.88em] font-black leading-none text-[#173522] shadow-[0_5px_16px_-8px_rgba(0,0,0,.55)] sm:mx-2 sm:rounded-2xl sm:px-5 sm:py-2.5">
-                            {priceLabel}
-                          </span>
-                          {afterPrice}
-                        </>
-                      ) : headline}
-                    </h1>
-                    <div className="mx-auto mt-2.5 h-[3px] w-14 rounded-full bg-gradient-to-r from-[#C4A15A]/40 via-[#C4A15A] to-[#C4A15A]/40 sm:mt-3 sm:w-20" aria-hidden="true" />
+                    <div className="relative mx-auto rounded-[20px] border border-[#D9E3D5] bg-[linear-gradient(145deg,rgba(255,255,255,.88),rgba(250,249,241,.78))] px-3.5 py-3 shadow-[0_14px_34px_-25px_rgba(28,65,43,.48)] sm:rounded-[26px] sm:px-7 sm:py-5">
+                      <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-white to-transparent" />
+                      <h1
+                        style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif", textShadow: "0 1px 0 rgba(255,255,255,.8)" }}
+                        className={`all-product-hero-title mx-auto w-full text-[29px] font-black leading-[1.34] tracking-[-0.025em] sm:text-[42px] md:text-[50px] lg:text-[54px] ${isNutrimix ? "text-all-product-hero-foreground" : "text-[#173D2C]"}`}
+                      >
+                        {hasPrice ? (
+                          <>
+                            {beforePrice}
+                            <span className="mx-1.5 mt-1 inline-flex translate-y-[-1px] items-center whitespace-nowrap rounded-xl border border-[#C29A4C] bg-gradient-to-b from-[#F4DFA9] to-[#DDBB70] px-3.5 py-2 text-[0.88em] font-black leading-none text-[#233B2B] shadow-[0_5px_13px_-7px_rgba(87,65,25,.48),inset_0_1px_0_rgba(255,255,255,.65)] sm:mx-2 sm:rounded-2xl sm:px-5 sm:py-2.5">
+                              {priceLabel}
+                            </span>
+                            {afterPrice}
+                          </>
+                        ) : headline}
+                      </h1>
+                      <div className="mx-auto mt-3 h-[3px] w-16 rounded-full bg-gradient-to-r from-transparent via-[#B99752] to-transparent sm:mt-3.5 sm:w-24" aria-hidden="true" />
+                    </div>
                     {page.hero_subtitle && (
-                      <div className="mx-auto mt-2.5 inline-flex max-w-full items-center justify-center gap-2 rounded-xl border border-[#D9C99F] bg-white/75 px-3 py-1.5 text-[12px] font-bold leading-[1.45] text-[#355541] shadow-[0_4px_14px_-12px_rgba(31,62,43,.35)] sm:mt-3 sm:gap-2.5 sm:px-4 sm:py-2 sm:text-sm">
-                        <span className="grid h-6 w-6 shrink-0 place-items-center rounded-lg bg-[#F2E9D3] text-[#A27B35] sm:h-7 sm:w-7"><Truck className="h-3.5 w-3.5 sm:h-4 sm:w-4" /></span>
+                      <div className="mx-auto mt-3 inline-flex max-w-full items-center justify-center gap-2.5 rounded-xl border border-[#D6E2D2] border-l-[3px] border-l-[#B99550] bg-[#E8F0E5]/95 px-3.5 py-2 text-[13px] font-extrabold leading-[1.5] text-[#294B36] shadow-[0_7px_18px_-15px_rgba(29,67,43,.5)] sm:mt-3.5 sm:gap-3 sm:px-5 sm:py-2.5 sm:text-[15px]">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F5EBD2] text-[#96702F] shadow-[inset_0_0_0_1px_rgba(185,149,80,.18)] sm:h-8 sm:w-8"><Truck className="h-4 w-4" /></span>
                         <span className="min-w-0">{page.hero_subtitle}</span>
                       </div>
                     )}
