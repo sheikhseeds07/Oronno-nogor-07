@@ -458,11 +458,10 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                     </h1>
                     <div className="mx-auto mt-3 h-[3px] w-14 rounded-full bg-all-product-gold/90 sm:mt-4 sm:w-20" aria-hidden="true" />
                     {page.hero_subtitle && (
-                      <div className="mx-auto mt-3 inline-flex max-w-full items-center justify-center gap-2.5 rounded-full border border-all-product-gold/45 bg-all-product-hero-foreground/[0.08] px-4 py-2.5 text-[13px] font-bold leading-[1.55] text-all-product-hero-foreground shadow-[0_4px_18px_-12px_rgba(0,0,0,.5)] sm:mt-4 sm:gap-3 sm:px-6 sm:py-3 sm:text-base">
-                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-all-product-gold/20 sm:h-8 sm:w-8">
-                          <Truck className="h-4 w-4 text-all-product-gold sm:h-[18px] sm:w-[18px]" />
-                        </span>
-                        <span>{page.hero_subtitle}</span>
+                      <div className="mx-auto mt-2 flex max-w-full items-center justify-center gap-2 px-1 text-[12px] font-semibold leading-[1.4] text-all-product-hero-foreground/90 sm:mt-2.5 sm:text-sm">
+                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-all-product-gold" aria-hidden="true" />
+                        <span className="min-w-0">{page.hero_subtitle}</span>
+                        <span className="h-px w-5 shrink-0 bg-all-product-gold/70 sm:w-8" aria-hidden="true" />
                       </div>
                     )}
                   </div>
