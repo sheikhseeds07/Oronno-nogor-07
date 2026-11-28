@@ -341,7 +341,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   if (isLoading) return <div className="min-h-screen bg-all-product-surface" aria-hidden="true" />;
   if (!page) return <div className="min-h-screen grid place-items-center bg-all-product-surface text-all-product-ink">পেজ পাওয়া যায়নি</div>;
 
-  return <div className={`all-product-landing min-h-screen text-all-product-ink${isNutrimix ? " nutrimix-smooth" : ""}`} style={!isNutrimix ? { background: "#F5F7F2" } : undefined}>
+  return <div className={`all-product-landing min-h-screen text-all-product-ink${isNutrimix ? " nutrimix-smooth" : ""}`} style={!isNutrimix ? { background: "#EEF1EB" } : undefined}>
     {isNutrimix && <style>{`
       /* Keep NUTRIMIX touch scrolling and pinch-zoom responsive on mobile devices. */
       .nutrimix-smooth { -webkit-overflow-scrolling: touch; overscroll-behavior-y: auto; }
@@ -400,7 +400,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     )}
 
     <main>
-      <section className={`relative overflow-hidden ${isNutrimix ? "bg-all-product-hero/90 text-all-product-hero-foreground" : "bg-[linear-gradient(180deg,#F0F2F1_0%,#E8ECE9_100%)] text-[#17231D]"}`}>
+      <section className={`relative overflow-hidden ${isNutrimix ? "bg-all-product-hero/90 text-all-product-hero-foreground" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
         <div className="all-product-grain absolute inset-0" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-3 sm:pb-6 sm:pt-4">
           <div className="text-center">
