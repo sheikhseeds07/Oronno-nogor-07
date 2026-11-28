@@ -131,6 +131,9 @@ const REF_STYLE = `
 .hook-delivery span{font-size:18px}
 .seed48-new-page .top-hook{padding:14px 12px 13px;border:1px solid rgba(16,95,57,.14);border-bottom:4px solid #e6ad32;border-radius:20px;background:linear-gradient(145deg,#fffef8 0%,#f0fff5 52%,#fff8e8 100%);box-shadow:0 12px 28px -18px rgba(6,78,59,.42)}
 .seed48-new-page .top-hook h1{margin:0;color:#123d2a;font-size:inherit;line-height:1.2;letter-spacing:0;text-shadow:none}
+.seed48-new-page .hook-divider{display:none}
+.seed48-new-page .hook-delivery{width:100%;box-sizing:border-box;justify-content:center;margin:10px auto 2px;padding:10px 14px;border:2px solid #d7a52c;border-radius:14px;background:linear-gradient(110deg,#064e3b 0%,#147348 58%,#0b5a3c 100%);color:#fff;font-size:clamp(16px,4.2vw,19px);font-weight:950;line-height:1.35;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.2);box-shadow:0 7px 16px rgba(6,78,59,.2),0 0 0 3px rgba(215,165,44,.12);animation:seed48-rise .7s .28s both}
+.seed48-new-page .hook-delivery svg{width:21px;height:21px;flex:0 0 auto;color:#ffdf79;stroke-width:2.6}
 .seed48-new-page .seed48-headline{display:flex;flex-direction:column;align-items:center;gap:5px}
 .seed48-new-page .seed48-kicker{display:inline-flex;align-items:center;gap:5px;padding:3px 11px;border:1px solid #e9cf86;border-radius:999px;background:linear-gradient(90deg,#fff7dc,#fffdf4);color:#95630c;font:800 11px/1.4 'Hind Siliguri','Noto Sans Bengali',sans-serif;letter-spacing:.02em;animation:seed48-rise .65s both}
 .seed48-new-page .seed48-main{display:block;color:#14532d;font-size:clamp(20px,5.4vw,27px);font-weight:950;line-height:1.22;animation:seed48-rise .7s .08s both}
