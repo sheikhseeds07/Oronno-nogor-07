@@ -465,20 +465,6 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                   <SafeImage key={image + index} src={toImg(image, { w: 1100, q: 88 })}  alt={page.hero_title || page.title} width={760} height={760} fetchPriority={index === 0 ? "high" : "auto"} className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1400ms] ease-in-out ${index === heroImageIndex ? "opacity-100" : "opacity-0"}`} />
                 ))}
                 {heroImages.length > 1 && <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/25 px-2.5 py-1.5 backdrop-blur-md">{heroImages.map((_, index) => <button key={index} type="button" onClick={() => setHeroImageIndex(index)} aria-label={`ইমেজ ${index + 1}`} aria-current={index === heroImageIndex ? "true" : undefined} className={`h-1.5 rounded-full transition-all duration-500 ${index === heroImageIndex ? "w-7 bg-white" : "w-1.5 bg-white/55"}`} />)}</div>}
-              </div>           <div className="border-t-2 border-all-product-gold/35 bg-gradient-to-r from-all-product-primary/10 via-all-product-gold/15 to-all-product-primary/10 px-4 py-3.5 sm:px-5 sm:py-4">
-                <div className="flex items-center justify-between gap-2 sm:gap-3">
-                  <div className="min-w-0">
-                    <span className="block text-[11px] font-black tracking-wide text-all-product-primary">আজকের অফার মূল্য</span>
-                    <div className="mt-0.5 flex items-end gap-2.5">
-                      <span className="text-4xl font-black leading-none tracking-tight text-all-product-primary sm:text-5xl">{taka(basePrice)}</span>
-                      {regularPrice && regularPrice > basePrice && <del className="pb-0.5 text-sm font-bold text-all-product-muted sm:text-base">{taka(regularPrice)}</del>}
-                    </div>
-                  </div>
-                  <div className="shrink-0 text-right">
-                    {discount > 0 && <span className="inline-flex rounded-full bg-all-product-alert px-3 py-1.5 text-xs font-black text-white shadow-md">{discount}% ছাড়</span>}
-                    {savings > 0 && <span className="mt-1 block text-[11px] font-black text-all-product-success">সাশ্রয় {taka(savings)}</span>}
-                  </div>
-                </div>
               </div>
             </div>
           </div>
