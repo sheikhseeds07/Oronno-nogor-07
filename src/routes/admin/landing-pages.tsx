@@ -538,7 +538,7 @@ function LandingPagesAdmin() {
                     </div>
                   ) : <>
                   <Field label="হেডলাইন"><input value={editing.hero_title ?? ""} onChange={(e) => set({ hero_title: e.target.value })} placeholder="বড় টাইটেল" className="w-full border rounded-lg px-3 py-2" /></Field>
-                  <Field label="ইমেজের নিচের ছোট টেক্সট"><textarea rows={2} value={editing.hero_subtitle ?? ""} onChange={(e) => set({ hero_subtitle: e.target.value })} placeholder="খালি রাখলে দেখাবে না" className="w-full border rounded-lg px-3 py-2" /></Field>
+                  <Field label={(C.template as string) === "all-product" ? "হেডলাইনের নিচের টেক্সট" : "ইমেজের নিচের ছোট টেক্সট"}><textarea rows={2} value={editing.hero_subtitle ?? ""} onChange={(e) => set({ hero_subtitle: e.target.value })} placeholder="খালি রাখলে দেখাবে না" className="w-full border rounded-lg px-3 py-2" /></Field>
                   <Field label="মূল ইমেজ">
                     <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await uploadImage(f); if (url) set({ hero_image: url }); }} />
                     <input value={editing.hero_image ?? ""} onChange={(e) => set({ hero_image: e.target.value })} placeholder="অথবা URL পেস্ট" className="w-full border rounded-lg px-3 py-2 text-sm mt-2" />
