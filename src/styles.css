@@ -670,7 +670,32 @@ html.texture-mesh::before {
 .seed-combo-page .seed-checkout-summary span{color:color-mix(in oklab,var(--seed-ink) 62%,white)}
 .seed-combo-page .seed-checkout-summary>div:last-child b{color:var(--seed-emerald)}
 .seed-combo-page .seed-checkout-submit{position:relative;overflow:hidden;width:calc(100% - 24px);min-height:46px;margin:12px;border-radius:9px;background:linear-gradient(110deg,var(--all-product-primary),color-mix(in oklab,var(--all-product-primary) 82%,var(--all-product-success)))!important;color:var(--all-product-primary-foreground)!important;font-size:15px;font-weight:900;box-shadow:0 14px 28px -18px color-mix(in oklab,var(--all-product-primary) 85%,transparent)}
-.seed-combo-page .lp-footer-wrap>footer{padding-bottom:8px}\n.seed-combo-page .seed-checkout-submit::after{content:"";position:absolute;inset:0 auto 0 -35%;width:25%;background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--all-product-primary-foreground) 45%,transparent),transparent);transform:skewX(-18deg);animation:all-product-shine 3.2s ease-in-out infinite}
+.seed-combo-page .lp-footer-wrap>footer{padding-bottom:8px}
+
+/* Wider, more compact checkout only for the two 48-seed landing pages. */
+.seed48-new-page.seed-combo-page #order.seed-checkout-section{
+  position:relative;left:50%;transform:translateX(-50%);
+  width:min(780px,calc(100vw - 28px));max-width:none;
+  margin-left:0;margin-right:0;
+}
+.seed48-new-page.seed-combo-page .seed-checkout-card{border-radius:16px}
+.seed48-new-page.seed-combo-page .seed-checkout-block{padding:11px 14px}
+.seed48-new-page.seed-combo-page .seed-checkout-heading{margin-bottom:8px}
+.seed48-new-page.seed-combo-page .seed-checkout-fields{gap:8px}
+.seed48-new-page.seed-combo-page .seed-checkout-input textarea{min-height:54px}
+.seed48-new-page.seed-combo-page .seed-checkout-offers{gap:6px}
+.seed48-new-page.seed-combo-page .seed-checkout-offer{min-height:60px;padding:6px!important}
+.seed48-new-page.seed-combo-page .seed-checkout-submit{margin-top:9px;margin-bottom:9px}
+@media(min-width:760px){
+  .seed48-new-page.seed-combo-page .seed-checkout-fields{grid-template-columns:1fr 1fr 1.35fr;align-items:start}
+  .seed48-new-page.seed-combo-page .seed-checkout-fields label:last-child{grid-column:auto}
+  .seed48-new-page.seed-combo-page .seed-checkout-offers{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:640px){
+  .seed48-new-page.seed-combo-page #order.seed-checkout-section{width:calc(100vw - 20px)}
+  .seed48-new-page.seed-combo-page .seed-checkout-block{padding:10px 9px}
+}
+\n.seed-combo-page .seed-checkout-submit::after{content:"";position:absolute;inset:0 auto 0 -35%;width:25%;background:linear-gradient(90deg,transparent,color-mix(in oklab,var(--all-product-primary-foreground) 45%,transparent),transparent);transform:skewX(-18deg);animation:all-product-shine 3.2s ease-in-out infinite}
 @media(min-width:641px){.seed-combo-page .seed-checkout-fields{grid-template-columns:1fr 1fr}.seed-combo-page .seed-checkout-fields label:last-child{grid-column:1/-1}}
 @media(max-width:480px){.seed-combo-page .seed-checkout-section{padding:6px}.seed-combo-page .seed-checkout-block{padding:12px 10px}.seed-combo-page .seed-checkout-heading{margin-bottom:9px}.seed-combo-page .seed-checkout-heading h2{font-size:18px}.seed-combo-page .seed-checkout-submit{width:calc(100% - 20px);margin:10px}}
 
