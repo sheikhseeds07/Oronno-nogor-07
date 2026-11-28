@@ -221,7 +221,7 @@ export async function sendMethiMixPurchaseEvent(payload: PurchaseEventPayload): 
     country: [sha256(payload.country ?? "bd")],
   };
   if (payload.phone) {
-    const digits = payload.phone.replace(/\\D/g, "");
+    const digits = payload.phone.replace(/\D/g, "");
     if (digits) {
       const e164 = digits.startsWith("880") ? digits : digits.replace(/^0/, "880");
       userData.ph = [sha256(e164)];
@@ -229,7 +229,7 @@ export async function sendMethiMixPurchaseEvent(payload: PurchaseEventPayload): 
     }
   }
   if (payload.name) {
-    const parts = payload.name.trim().split(/\\s+/);
+    const parts = payload.name.trim().split(/\s+/);
     if (parts[0]) userData.fn = [sha256(parts[0])];
     if (parts.length > 1) userData.ln = [sha256(parts.slice(1).join(" "))];
   }
