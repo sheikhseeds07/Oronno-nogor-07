@@ -441,10 +441,10 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 const afterPrice = priceMatch ? headline.slice((priceMatch.index || 0) + priceMatch[0].length) : "";
                 const priceLabel = priceMatch ? `${priceMatch[1] || ""}${priceMatch[2]}`.trim() : "";
                 return (
-                  <div className="mx-auto max-w-2xl px-1 sm:px-3">
+                  <div className="mx-auto w-full max-w-5xl px-0.5 sm:px-2">
                     <h1
                       style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif" }}
-                      className="all-product-hero-title mx-auto max-w-2xl text-[25px] font-black leading-[1.42] tracking-[-0.02em] text-all-product-hero-foreground sm:text-4xl md:text-[42px]"
+                      className="all-product-hero-title mx-auto w-full text-[29px] font-black leading-[1.32] tracking-[-0.025em] text-all-product-hero-foreground sm:text-[42px] md:text-[50px] lg:text-[54px]"
                     >
                       {hasPrice ? (
                         <>
@@ -458,8 +458,10 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                     </h1>
                     <div className="mx-auto mt-3 h-[3px] w-14 rounded-full bg-all-product-gold/90 sm:mt-4 sm:w-20" aria-hidden="true" />
                     {page.hero_subtitle && (
-                      <div className="mx-auto mt-3 flex max-w-2xl items-start justify-center gap-2 px-2 text-[13px] font-semibold leading-[1.65] text-all-product-hero-foreground/90 sm:mt-4 sm:items-center sm:text-base">
-                        <Truck className="mt-0.5 h-[17px] w-[17px] shrink-0 text-all-product-gold sm:mt-0 sm:h-5 sm:w-5" />
+                      <div className="mx-auto mt-3 inline-flex max-w-full items-center justify-center gap-2.5 rounded-full border border-all-product-gold/45 bg-all-product-hero-foreground/[0.08] px-4 py-2.5 text-[13px] font-bold leading-[1.55] text-all-product-hero-foreground shadow-[0_4px_18px_-12px_rgba(0,0,0,.5)] sm:mt-4 sm:gap-3 sm:px-6 sm:py-3 sm:text-base">
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-all-product-gold/20 sm:h-8 sm:w-8">
+                          <Truck className="h-4 w-4 text-all-product-gold sm:h-[18px] sm:w-[18px]" />
+                        </span>
                         <span>{page.hero_subtitle}</span>
                       </div>
                     )}
