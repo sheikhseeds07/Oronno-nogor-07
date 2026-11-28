@@ -433,15 +433,36 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 `}</style>
               </div>
             ) : (
-              <div className="all-product-copy-card relative mx-auto max-w-2xl overflow-hidden rounded-[22px] border border-white/20 bg-gradient-to-br from-white/[0.13] via-white/[0.08] to-all-product-gold/[0.10] px-4 py-4 shadow-[0_18px_46px_-28px_rgba(0,0,0,.72)] backdrop-blur-sm sm:rounded-[26px] sm:px-7 sm:py-5">
-                <div className="pointer-events-none absolute -right-10 -top-12 h-32 w-32 rounded-full bg-all-product-gold/15 blur-2xl" />
-                <div className="pointer-events-none absolute -bottom-14 -left-8 h-32 w-32 rounded-full bg-white/10 blur-2xl" />
-                <div className="relative">
-                  <h1 style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif", textShadow: "0 2px 16px rgba(0,0,0,.24)" }} className="all-product-hero-title mx-auto max-w-2xl text-[25px] font-black leading-[1.3] tracking-[-0.02em] text-all-product-hero-foreground sm:text-4xl md:text-[42px]">{page.hero_title || page.title}</h1>
-                  <div className="mx-auto mt-3 h-1 w-16 rounded-full bg-gradient-to-r from-all-product-gold/30 via-all-product-gold to-all-product-gold/30 sm:mt-3.5 sm:w-20" aria-hidden="true" />
-                  {page.hero_subtitle && <div className="mx-auto mt-3 inline-flex max-w-full items-center justify-center gap-2 rounded-full border border-all-product-gold/45 bg-black/15 px-3.5 py-2 text-[13px] font-extrabold leading-5 text-all-product-hero-foreground shadow-[0_8px_24px_-16px_rgba(0,0,0,.7)] sm:mt-4 sm:px-5 sm:py-2.5 sm:text-base"><Truck className="h-4 w-4 shrink-0 text-all-product-gold sm:h-[18px] sm:w-[18px]" /><span>{page.hero_subtitle}</span></div>}
-                </div>
-              </div>
+              (() => {
+                const headline = page.hero_title || page.title;
+                const priceMatch = headline.match(/(মাত্র\\s*)?(৳\\s*[\\d০-৯,]+(?:\\s*টাকা)?|[\\d০-৯,]+\\s*(?:টাকা|\\/\-))/);
+                const hasPrice = Boolean(priceMatch);
+                const beforePrice = priceMatch ? headline.slice(0, priceMatch.index) : headline;
+                const afterPrice = priceMatch ? headline.slice((priceMatch.index || 0) + priceMatch[0].length) : "";
+                return (
+                  <div className={`all-product-copy-card relative mx-auto max-w-2xl overflow-hidden rounded-[24px] border px-4 py-4 shadow-[0_20px_55px_-30px_rgba(0,0,0,.78)] backdrop-blur-md sm:rounded-[28px] sm:px-7 sm:py-5 ${hasPrice ? "border-all-product-gold/45 bg-gradient-to-br from-all-product-gold/[0.16] via-white/[0.09] to-all-product-primary/[0.18]" : "border-white/25 bg-gradient-to-br from-white/[0.14] via-white/[0.08] to-all-product-primary/[0.18]"}`}>
+                    <div className="pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full bg-all-product-gold/20 blur-3xl" />
+                    <div className="pointer-events-none absolute -bottom-16 -left-10 h-36 w-36 rounded-full bg-white/10 blur-3xl" />
+                    <div className="relative">
+                      <h1 style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif", textShadow: "0 2px 18px rgba(0,0,0,.28)" }} className="all-product-hero-title mx-auto max-w-2xl text-[25px] font-black leading-[1.34] tracking-[-0.025em] text-all-product-hero-foreground sm:text-4xl md:text-[42px]">
+                        {hasPrice ? <>{beforePrice}<span className="mx-1.5 inline-flex translate-y-[-1px] items-center whitespace-nowrap rounded-xl border border-all-product-gold/70 bg-gradient-to-b from-all-product-gold to-amber-500 px-3 py-1.5 text-[1.08em] font-black leading-none text-[#17251b] shadow-[0_7px_22px_-8px_rgba(0,0,0,.65)] sm:mx-2 sm:rounded-2xl sm:px-4 sm:py-2">{priceMatch?.[2]}</span>{afterPrice}</> : headline}
+                      </h1>
+                      {hasPrice ? (
+                        <div className="mx-auto mt-3 flex w-fit items-center gap-2 rounded-full border border-all-product-gold/35 bg-black/20 px-3.5 py-1.5 text-[11px] font-bold tracking-wide text-all-product-hero-foreground/90 sm:mt-4 sm:px-4 sm:text-xs">
+                          <span className="h-1.5 w-1.5 rounded-full bg-all-product-gold shadow-[0_0_10px_rgba(214,170,80,.9)]" />
+                          <span>বিশেষ অফার</span>
+                        </div>
+                      ) : (
+                        <div className="mx-auto mt-3 h-1 w-20 rounded-full bg-gradient-to-r from-transparent via-all-product-gold to-transparent sm:mt-4 sm:w-28" aria-hidden="true" />
+                      )}
+                      {page.hero_subtitle && <div className={`mx-auto mt-3 flex max-w-full items-center justify-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-[13px] font-extrabold leading-5 shadow-[0_10px_28px_-18px_rgba(0,0,0,.8)] sm:mt-4 sm:px-5 sm:py-3 sm:text-base ${hasPrice ? "border border-white/20 bg-black/20 text-all-product-hero-foreground" : "border border-all-product-gold/45 bg-gradient-to-r from-all-product-gold/[0.18] via-white/[0.10] to-all-product-gold/[0.18] text-all-product-hero-foreground"}`}>
+                        <Truck className="h-[18px] w-[18px] shrink-0 text-all-product-gold sm:h-5 sm:w-5" />
+                        <span>{page.hero_subtitle}</span>
+                      </div>}
+                    </div>
+                  </div>
+                );
+              })()
             )}
             {isNutrimix && (
               <>
