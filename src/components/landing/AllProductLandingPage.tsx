@@ -435,7 +435,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
             ) : (
               (() => {
                 const headline = page.hero_title || page.title;
-                const mobileHeadlineSize = headline.length <= 32 ? "text-[29px]" : headline.length <= 45 ? "text-[26px]" : "text-[23px]";
+                const mobileHeadlineSize = headline.length <= 32 ? "text-[31px]" : headline.length <= 45 ? "text-[28px]" : "text-[25px]";
                 const priceMatch = headline.match(/(মাত্র\s*)?(৳\s*[\d০-৯,]+(?:\s*টাকা(?:য়)?)?|[\d০-৯,]+\s*(?:টাকা(?:য়)?|\/-))/);
                 const hasPrice = Boolean(priceMatch);
                 const beforePrice = priceMatch ? headline.slice(0, priceMatch.index) : headline;
@@ -447,7 +447,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                       <div className="pointer-events-none absolute left-0 top-5 bottom-5 w-[4px] rounded-r-full bg-[#B78B3D]" />
                       <h1
                         style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif" }}
-                        className={`all-product-hero-title mx-auto w-full ${mobileHeadlineSize} font-black leading-[1.28] tracking-[-0.025em] text-[#17231D] sm:text-[42px] sm:leading-[1.34] md:text-[50px] lg:text-[54px]`}
+                        className={`all-product-hero-title mx-auto w-full ${mobileHeadlineSize} font-black leading-[1.28] tracking-[-0.025em] text-[#17231D] sm:text-[44px] sm:leading-[1.34] md:text-[52px] lg:text-[56px]`}
                       >
                         {hasPrice ? (
                           <>
