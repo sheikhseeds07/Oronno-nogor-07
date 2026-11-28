@@ -435,7 +435,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
             ) : (
               (() => {
                 const headline = page.hero_title || page.title;
-                const priceMatch = headline.match(/(মাত্র\\s*)?(৳\\s*[\\d০-৯,]+(?:\\s*টাকা)?|[\\d০-৯,]+\\s*(?:টাকা|\\/-))/);
+                const priceMatch = headline.match(/(মাত্র\s*)?(৳\s*[\d০-৯,]+(?:\s*টাকা)?|[\d০-৯,]+\s*(?:টাকা|\/-))/);
                 const hasPrice = Boolean(priceMatch);
                 const beforePrice = priceMatch ? headline.slice(0, priceMatch.index) : headline;
                 const afterPrice = priceMatch ? headline.slice((priceMatch.index || 0) + priceMatch[0].length) : "";
