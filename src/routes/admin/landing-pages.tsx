@@ -461,35 +461,42 @@ function LandingPagesAdmin() {
                       <label className="flex items-center gap-2 border-t pt-3"><input type="checkbox" checked={editing.is_published ?? false} onChange={(e) => set({ is_published: e.target.checked })} /><span className="font-semibold">লাইভ পেজ পাবলিশড রাখুন</span></label>
                     </div>
                   ) : <>
-                  {editing.slug !== "methi-mix" && <Field label="টেমপ্লেট">
-                    <div className="grid grid-cols-2 gap-2">
-                      {([["combo", "Combo", "ফানেল স্টাইল — প্রোমো স্ক্রল, গিফট, কাউন্টডাউন, পপআপ"], ["all-product", "All product", "লাইভ Karala landing page-এর হুবহু ডিজাইন ও ফিচার"]] as const).map(([val, label, hint]) => (
-                        <button key={val} type="button" onClick={() => setC({ template: val })}
-                          className={`text-left border rounded-lg p-3 ${C.template === val ? "border-brand bg-brand/5" : "hover:bg-muted"}`}>
-                          <div className="font-bold text-sm">{label}</div>
-                          <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>
-                        </button>
-                      ))}
-                    </div>
-                  </Field>}
-                  <Field label="Landing page name">
-                    <input value={editing.title} onChange={(e) => set({ title: e.target.value })} placeholder="যেমন: প্রিমিয়াম টমেটো বীজ" className="w-full border rounded-lg px-3 py-2" />
-                  </Field>
-                  <Field label="Slug (URL)">
-                    <input value={editing.slug} onChange={(e) => set({ slug: e.target.value })} placeholder="super-tomato" className="w-full border rounded-lg px-3 py-2 font-mono" />
-                    <div className="text-xs text-muted-foreground mt-1">URL: /landing/{editing.slug || "..."}</div>
-                  </Field>
-                  <Field label="হেডারের উপরের টেক্সট (top bar)">
-                    <div className="flex items-center gap-2">
-                      <input value={editing.top_bar_text ?? ""} onChange={(e) => set({ top_bar_text: e.target.value })} placeholder="যেমন: 🎉 আজকের বিশেষ অফার — ফ্রি ডেলিভারি!" className="min-w-0 flex-1 border rounded-lg px-3 py-2" />
-                      <button type="button" role="switch" aria-checked={C.top_bar_enabled !== false} onClick={() => setC({ top_bar_enabled: C.top_bar_enabled === false })} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold text-white ${C.top_bar_enabled === false ? "bg-slate-500" : "bg-emerald-600"}`}>{C.top_bar_enabled === false ? "OFF" : "ON"}</button>
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">OFF করলে landing page-এ top bar দেখাবে না; লেখা সংরক্ষিত থাকবে।</div>
-                  </Field>
-                  <div className="pt-3 border-t"><Field label="থিম কালার"><input type="color" value={editing.theme_color ?? "#16a34a"} onChange={(e) => set({ theme_color: e.target.value })} className="w-full h-10 border rounded-lg" /></Field></div>
-                  <label className="flex items-center gap-2 pt-3 border-t"><input type="checkbox" checked={editing.is_published ?? false} onChange={(e) => set({ is_published: e.target.checked })} /><span className="font-semibold">পাবলিশ করুন</span></label>
+                  <EditorCard enabled={C.template === "all-product"} title="পেজের পরিচিতি" description="টেমপ্লেট, পেজের নাম এবং URL/Slug">
+                    {editing.slug !== "methi-mix" && <Field label="টেমপ্লেট">
+                      <div className="grid grid-cols-2 gap-2">
+                        {([["combo", "Combo", "ফানেল স্টাইল — প্রোমো স্ক্রল, গিফট, কাউন্টডাউন, পপআপ"], ["all-product", "All product", "লাইভ Karala landing page-এর হুবহু ডিজাইন ও ফিচার"]] as const).map(([val, label, hint]) => (
+                          <button key={val} type="button" onClick={() => setC({ template: val })}
+                            className={`text-left border rounded-lg p-3 ${C.template === val ? "border-brand bg-brand/5" : "hover:bg-muted"}`}>
+                            <div className="font-bold text-sm">{label}</div>
+                            <div className="text-[11px] text-muted-foreground mt-0.5">{hint}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </Field>}
+                    <Field label="Landing page name">
+                      <input value={editing.title} onChange={(e) => set({ title: e.target.value })} placeholder="যেমন: প্রিমিয়াম টমেটো বীজ" className="w-full border rounded-lg px-3 py-2" />
+                    </Field>
+                    <Field label="Slug (URL)">
+                      <input value={editing.slug} onChange={(e) => set({ slug: e.target.value })} placeholder="super-tomato" className="w-full border rounded-lg px-3 py-2 font-mono" />
+                      <div className="text-xs text-muted-foreground mt-1">URL: /landing/{editing.slug || "..."}</div>
+                    </Field>
+                  </EditorCard>
+                  <EditorCard enabled={C.template === "all-product"} title="হেডার ও টপ বার" description="পেজের উপরের ঘোষণা ও টপ বার চালু/বন্ধ">
+                    <Field label="হেডারের উপরের টেক্সট (top bar)">
+                      <div className="flex items-center gap-2">
+                        <input value={editing.top_bar_text ?? ""} onChange={(e) => set({ top_bar_text: e.target.value })} placeholder="যেমন: 🎉 আজকের বিশেষ অফার — ফ্রি ডেলিভারি!" className="min-w-0 flex-1 border rounded-lg px-3 py-2" />
+                        <button type="button" role="switch" aria-checked={C.top_bar_enabled !== false} onClick={() => setC({ top_bar_enabled: C.top_bar_enabled === false })} className={`shrink-0 rounded-lg px-3 py-2 text-xs font-bold text-white ${C.top_bar_enabled === false ? "bg-slate-500" : "bg-emerald-600"}`}>{C.top_bar_enabled === false ? "OFF" : "ON"}</button>
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">OFF করলে landing page-এ top bar দেখাবে না; লেখা সংরক্ষিত থাকবে।</div>
+                    </Field>
+                  </EditorCard>
+                  <EditorCard enabled={C.template === "all-product"} title="থিম ও পাবলিশ সেটিংস" description="থিম কালার এবং পেজ প্রকাশের অবস্থা">
+                    <Field label="থিম কালার"><input type="color" value={editing.theme_color ?? "#16a34a"} onChange={(e) => set({ theme_color: e.target.value })} className="w-full h-10 border rounded-lg" /></Field>
+                    <label className="flex items-center gap-2"><input type="checkbox" checked={editing.is_published ?? false} onChange={(e) => set({ is_published: e.target.checked })} /><span className="font-semibold">পাবলিশ করুন</span></label>
+                  </EditorCard>
                   {(editing.slug !== "nutrimix" && (editing.slug === "seedcombo" || C.template === "all-product")) && (
-                    <div className="mt-3 rounded-xl border-2 border-emerald-200 bg-emerald-50/50 p-3 space-y-3">
+                    <EditorCard enabled={C.template === "all-product"} title="Nutrimix Popup সেটিংস" description="পপআপ চালু/বন্ধ, প্রোডাক্ট, মূল্য ও বার্তা">
+                    <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50/50 p-3 space-y-3">
                       {editing.slug !== "nutrimix" && (
                       <label className="flex items-start gap-3 cursor-pointer">
                         <input type="checkbox" className="mt-1 h-4 w-4 accent-emerald-600" checked={C.nutrimix_popup_enabled !== false} onChange={(e) => setC({ nutrimix_popup_enabled: e.target.checked })} />
@@ -534,6 +541,7 @@ function LandingPagesAdmin() {
                       </div>
                       )}
                     </div>
+                    </EditorCard>
                   )}
                   </>}
                 </>
