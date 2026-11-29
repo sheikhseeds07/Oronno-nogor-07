@@ -114,6 +114,27 @@ function ProductPicker({ products, value, onChange, placeholder, size = "sm" }: 
 }
 
 
+
+function EditorCard({ enabled, title, description, children }: { enabled: boolean; title: string; description: string; children: ReactNode }) {
+  if (!enabled) return <>{children}</>;
+  return (
+    <details className="group overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm transition-colors open:border-emerald-300 open:ring-1 open:ring-emerald-100">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3.5 transition-colors hover:bg-emerald-50/60 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block text-sm font-bold text-slate-800">{title}</span>
+          <span className="mt-0.5 block text-xs text-slate-500">{description}</span>
+        </span>
+        <span className="flex shrink-0 items-center gap-2 text-xs font-semibold text-emerald-700">
+          <span className="group-open:hidden">এডিট করুন</span>
+          <span className="hidden group-open:inline">বন্ধ করুন</span>
+          <span className="text-lg leading-none transition-transform group-open:rotate-180">⌄</span>
+        </span>
+      </summary>
+      <div className="space-y-3 border-t border-slate-100 bg-slate-50/40 p-4">{children}</div>
+    </details>
+  );
+}
+
 function LandingPagesAdmin() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState<LP | null>(null);
@@ -537,13 +558,15 @@ function LandingPagesAdmin() {
                       <Field label="অর্ডার প্রোডাক্ট"><ProductPicker products={products} value={editing.product_id} onChange={(product_id)=>set({product_id})} placeholder="প্রোডাক্ট নির্বাচন করুন" /></Field>
                     </div>
                   ) : <>
-                  <Field label="হেডলাইন"><input value={editing.hero_title ?? ""} onChange={(e) => set({ hero_title: e.target.value })} placeholder="বড় টাইটেল" className="w-full border rounded-lg px-3 py-2" /></Field>
-                  <Field label={(C.template as string) === "all-product" ? "হেডলাইনের নিচের টেক্সট" : "ইমেজের নিচের ছোট টেক্সট"}><textarea rows={2} value={editing.hero_subtitle ?? ""} onChange={(e) => set({ hero_subtitle: e.target.value })} placeholder="খালি রাখলে দেখাবে না" className="w-full border rounded-lg px-3 py-2" /></Field>
-                  <Field label="মূল ইমেজ">
-                    <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await uploadImage(f); if (url) set({ hero_image: url }); }} />
-                    <input value={editing.hero_image ?? ""} onChange={(e) => set({ hero_image: e.target.value })} placeholder="অথবা URL পেস্ট" className="w-full border rounded-lg px-3 py-2 text-sm mt-2" />
-                    {editing.hero_image && <SafeImage src={editing.hero_image} className="mt-2 w-full max-h-48 object-cover rounded" alt="" />}
-                  </Field>
+                  <EditorCard enabled={C.template === "all-product"} title="হেডলাইন ও মূল ছবি" description="প্রধান শিরোনাম, সাবটাইটেল এবং প্রোডাক্টের মূল ছবি">
+                    <Field label="হেডলাইন"><input value={editing.hero_title ?? ""} onChange={(e) => set({ hero_title: e.target.value })} placeholder="বড় টাইটেল" className="w-full border rounded-lg px-3 py-2" /></Field>
+                    <Field label={(C.template as string) === "all-product" ? "হেডলাইনের নিচের টেক্সট" : "ইমেজের নিচের ছোট টেক্সট"}><textarea rows={2} value={editing.hero_subtitle ?? ""} onChange={(e) => set({ hero_subtitle: e.target.value })} placeholder="খালি রাখলে দেখাবে না" className="w-full border rounded-lg px-3 py-2" /></Field>
+                    <Field label="মূল ইমেজ">
+                      <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await uploadImage(f); if (url) set({ hero_image: url }); }} />
+                      <input value={editing.hero_image ?? ""} onChange={(e) => set({ hero_image: e.target.value })} placeholder="অথবা URL পেস্ট" className="w-full border rounded-lg px-3 py-2 text-sm mt-2" />
+                      {editing.hero_image && <SafeImage src={editing.hero_image} className="mt-2 w-full max-h-48 object-cover rounded" alt="" />}
+                    </Field>
+                  </EditorCard>
                   {editing.slug === "nutrimix" && (
                     <Field label="Extra Image — ব্যবহারের উপকারিতার উপরে">
                       <input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await uploadImage(f); if (url) { setC({ extra_image: url }); toast.success("Extra Image আপলোড হয়েছে — এখন আপডেট/সংরক্ষণ করুন"); } e.target.value = ""; }} className="w-full text-sm" />
@@ -553,19 +576,22 @@ function LandingPagesAdmin() {
                     </Field>
                   )}
                   {(editing.slug === "nutrimix" || editing.slug === "seedcombo" || editing.slug === "seedcombo-copy-mwanao76" || C.template === "all-product") && (
-                    <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50/40 p-3">
-                      <div className="mb-2">
-                        <div className="font-bold text-sm">অতিরিক্ত হিরো ইমেজ — Seed Combo / All Product</div>
-                        <div className="text-[11px] text-muted-foreground">মূল ইমেজের সাথে এখানে যোগ করা একাধিক ইমেজ Seed Combo পেজের হিরো সেকশনে একই জায়গায় ৫ সেকেন্ড পরপর প্রিমিয়াম smooth fade transition-এ দেখাবে।</div>
+                    <EditorCard enabled={C.template === "all-product"} title="অতিরিক্ত হিরো ছবি" description="হিরো অংশে একাধিক ছবি যোগ ও সাজান">
+                      <div className="rounded-xl border-2 border-emerald-200 bg-emerald-50/40 p-3">
+                        <div className="mb-2">
+                          <div className="font-bold text-sm">অতিরিক্ত হিরো ইমেজ — Seed Combo / All Product</div>
+                          <div className="text-[11px] text-muted-foreground">মূল ইমেজের সাথে এখানে যোগ করা একাধিক ইমেজ Seed Combo পেজের হিরো সেকশনে একই জায়গায় ৫ সেকেন্ড পরপর প্রিমিয়াম smooth fade transition-এ দেখাবে।</div>
+                        </div>
+                        <ImageList
+                          items={editing.slug === "seedcombo-copy-mwanao76" ? Array.from(new Set([...(C.hero_gallery_images ?? []), ...(C.gallery_images ?? [])])) : (C.hero_gallery_images ?? [])}
+                          onChange={(hero_gallery_images) => setC({ hero_gallery_images })}
+                          uploadImage={uploadImage}
+                        />
                       </div>
-                      <ImageList
-                        items={editing.slug === "seedcombo-copy-mwanao76" ? Array.from(new Set([...(C.hero_gallery_images ?? []), ...(C.gallery_images ?? [])])) : (C.hero_gallery_images ?? [])}
-                        onChange={(hero_gallery_images) => setC({ hero_gallery_images })}
-                        uploadImage={uploadImage}
-                      />
-                    </div>
+                    </EditorCard>
                   )}
                   {C.template === "all-product" && (
+                    <EditorCard enabled={true} title="গ্যারান্টি কার্ড পপআপ" description="পপআপের শিরোনাম ও বর্ণনা সম্পাদনা করুন">
                     <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3">
                       <div>
                         <div className="font-bold text-sm text-emerald-900">গ্যারান্টি কার্ড পপআপ এডিট করুন</div>
@@ -578,16 +604,22 @@ function LandingPagesAdmin() {
                         <textarea rows={3} value={C.guarantee_popup_text ?? "আমাদের কাছ থেকে বীজ কিনলেই পাবেন গ্যারান্টি কার্ড এবং বীজ থেকে চারা তৈরির সম্পূর্ণ গাইডলাইন"} onChange={(e) => setC({ guarantee_popup_text: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm" />
                       </Field>
                     </div>
+                    </EditorCard>
                   )}
+                  <EditorCard enabled={C.template === "all-product"} title="CTA বাটন ও মূল্য" description="অর্ডার বাটনের লেখা, নিয়মিত দাম এবং অফার দাম">
                   <Field label="CTA বাটন টেক্সট"><input value={editing.cta_text ?? ""} onChange={(e) => set({ cta_text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="রেগুলার দাম (৳)"><input type="number" value={editing.regular_price ?? ""} onChange={(e) => set({ regular_price: e.target.value ? Number(e.target.value) : null })} className="w-full border rounded-lg px-3 py-2" /></Field>
                     <Field label="অফার দাম (৳)"><input type="number" value={editing.sale_price ?? ""} onChange={(e) => set({ sale_price: e.target.value ? Number(e.target.value) : null })} className="w-full border rounded-lg px-3 py-2" /></Field>
                   </div>
+                  </EditorCard>
                   {editing.slug !== "seedcombo" && (
                     <>
-                  <div className="pt-3 border-t"><div className="font-semibold text-sm mb-2">প্রোডাক্টের বৈশিষ্ট্য (টেবিল)</div><RepeatList<Feature> items={editing.features || []} onChange={(features) => set({ features })} empty={{ title: "", text: "" }} render={(f, upd) => (<><input placeholder="বৈশিষ্ট্য (যেমন: ৯৫% অঙ্কুরোদগম)" value={f.title} onChange={(e) => upd({ ...f, title: e.target.value })} className="w-full border rounded-lg px-3 py-2 mb-2" /><input placeholder="বিস্তারিত (optional)" value={f.text ?? ""} onChange={(e) => upd({ ...f, text: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm" /></>)} /></div>
-                  <div className="pt-3 border-t space-y-2">
+                  <EditorCard enabled={C.template === "all-product"} title="প্রোডাক্টের বৈশিষ্ট্য" description="বৈশিষ্ট্যের তালিকা যোগ, পরিবর্তন বা মুছুন">
+                    <div className="pt-1"><div className="font-semibold text-sm mb-2">প্রোডাক্টের বৈশিষ্ট্য (টেবিল)</div><RepeatList<Feature> items={editing.features || []} onChange={(features) => set({ features })} empty={{ title: "", text: "" }} render={(f, upd) => (<><input placeholder="বৈশিষ্ট্য (যেমন: ৯৫% অঙ্কুরোদগম)" value={f.title} onChange={(e) => upd({ ...f, title: e.target.value })} className="w-full border rounded-lg px-3 py-2 mb-2" /><input placeholder="বিস্তারিত (optional)" value={f.text ?? ""} onChange={(e) => upd({ ...f, text: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm" /></>)} /></div>
+                  </EditorCard>
+                  <EditorCard enabled={C.template === "all-product"} title="বৈশিষ্ট্যের নিচের ছবি" description="বৈশিষ্ট্য তালিকার নিচে প্রদর্শিত ছবি আপলোড করুন">
+                  <div className="pt-1 space-y-2">
                     <div className="font-semibold text-sm">প্রোডাক্ট বৈশিষ্ট্যের নিচে ইমেজ</div>
                     <p className="text-xs text-muted-foreground">ইমেজ আপলোড করলে লাইভ পেজে বৈশিষ্ট্য তালিকার ঠিক নিচে সুন্দরভাবে দেখাবে। আপলোড না করলে এই অংশ দেখা যাবে না।</p>
                     <input type="file" accept="image/*" onChange={async (e) => { const file = e.target.files?.[0]; if (!file) return; const url = await uploadImage(file); if (url) setC({ ...C, features_image: url } as Partial<LandingContent>); e.target.value = ""; }} className="w-full text-sm" />
@@ -596,8 +628,13 @@ function LandingPagesAdmin() {
                       <button type="button" onClick={() => setC({ ...C, features_image: "" } as Partial<LandingContent>)} className="absolute right-2 top-2 rounded-full bg-black/70 p-2 text-white" aria-label="ইমেজ সরান"><X className="h-4 w-4" /></button>
                     </div>}
                   </div>
-                  <div className="pt-3 border-t"><div className="font-semibold text-sm mb-2">আমাদের থেকে কেনো কিনবে (টেবিল)</div><RepeatList<WhyItem> items={editing.why_choose_us || []} onChange={(why_choose_us) => set({ why_choose_us })} empty={{ title: "", text: "" }} render={(w, upd) => (<><input placeholder="পয়েন্ট (যেমন: অরিজিনাল গ্যারান্টি)" value={w.title} onChange={(e) => upd({ ...w, title: e.target.value })} className="w-full border rounded-lg px-3 py-2 mb-2" /><input placeholder="বিস্তারিত" value={w.text ?? ""} onChange={(e) => upd({ ...w, text: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm" /></>)} /></div>
-                  <div className="pt-3 border-t"><div className="font-semibold text-sm mb-2">কাস্টমার রিভিউ</div><RepeatList<Review> items={editing.reviews || []} onChange={(reviews) => set({ reviews })} empty={{ name: "", rating: 5, text: "" }} render={(r, upd) => (<><div className="grid grid-cols-3 gap-2 mb-2"><input placeholder="নাম" value={r.name} onChange={(e) => upd({ ...r, name: e.target.value })} className="col-span-2 border rounded-lg px-3 py-2" /><input type="number" min={1} max={5} value={r.rating} onChange={(e) => upd({ ...r, rating: Number(e.target.value) })} className="border rounded-lg px-3 py-2" /></div><textarea placeholder="রিভিউ" rows={2} value={r.text} onChange={(e) => upd({ ...r, text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></>)} /></div>
+                  </EditorCard>
+                  <EditorCard enabled={C.template === "all-product"} title="আমাদের থেকে কেন কিনবেন" description="কেনার কারণ ও সুবিধার পয়েন্টগুলো সম্পাদনা করুন">
+                  <div className="pt-1"><div className="font-semibold text-sm mb-2">আমাদের থেকে কেনো কিনবে (টেবিল)</div><RepeatList<WhyItem> items={editing.why_choose_us || []} onChange={(why_choose_us) => set({ why_choose_us })} empty={{ title: "", text: "" }} render={(w, upd) => (<><input placeholder="পয়েন্ট (যেমন: অরিজিনাল গ্যারান্টি)" value={w.title} onChange={(e) => upd({ ...w, title: e.target.value })} className="w-full border rounded-lg px-3 py-2 mb-2" /><input placeholder="বিস্তারিত" value={w.text ?? ""} onChange={(e) => upd({ ...w, text: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm" /></>)} /></div>
+                  </EditorCard>
+                  <EditorCard enabled={C.template === "all-product"} title="কাস্টমার রিভিউ" description="রিভিউয়ের নাম, রেটিং ও মতামত সম্পাদনা করুন">
+                  <div className="pt-1"><div className="font-semibold text-sm mb-2">কাস্টমার রিভিউ</div><RepeatList<Review> items={editing.reviews || []} onChange={(reviews) => set({ reviews })} empty={{ name: "", rating: 5, text: "" }} render={(r, upd) => (<><div className="grid grid-cols-3 gap-2 mb-2"><input placeholder="নাম" value={r.name} onChange={(e) => upd({ ...r, name: e.target.value })} className="col-span-2 border rounded-lg px-3 py-2" /><input type="number" min={1} max={5} value={r.rating} onChange={(e) => upd({ ...r, rating: Number(e.target.value) })} className="border rounded-lg px-3 py-2" /></div><textarea placeholder="রিভিউ" rows={2} value={r.text} onChange={(e) => upd({ ...r, text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></>)} /></div>
+                  </EditorCard>
                     </>
                   )}
                   </>}
