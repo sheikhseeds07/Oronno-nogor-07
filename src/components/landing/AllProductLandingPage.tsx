@@ -369,7 +369,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     
 
     {/* Keep the legacy order action on the 24/48-seed combo pages; other All Product pages only dismiss this popup. */}
-    <GuaranteePopup slug={slug} logo={logo} brand={brand} nutrimix={isNutrimix} onCta={isNutrimix || isSeedCombo || slug === "seedcombo-copy-mwanao76" ? handleCta : undefined} />
+    <GuaranteePopup slug={slug} logo={logo} brand={brand} nutrimix={isNutrimix} onCta={isNutrimix || isSeedCombo || slug === "seedcombo-copy-mwanao76" ? handleCta : undefined} title={C.guarantee_popup_title} text={C.guarantee_popup_text} />
     {page.top_bar_text && (page.planting_steps as { top_bar_enabled?: boolean } | null)?.top_bar_enabled !== false && <div className="bg-all-product-alert px-3 py-0.5 text-center text-xs font-extrabold leading-4 text-all-product-alert-foreground sm:text-sm whitespace-nowrap overflow-hidden text-ellipsis" style={{ fontFamily: '"Noto Serif Bengali", "Hind Siliguri", serif' }}>{page.top_bar_text}</div>}
     
 
