@@ -541,6 +541,11 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         <div className="overflow-hidden rounded-xl border border-all-product-line bg-all-product-surface shadow-all-product">
           <div className="flex items-center justify-center gap-2 border-b border-all-product-line bg-all-product-soft px-4 py-2.5 text-center"><Sparkles className="h-4 w-4 shrink-0 text-all-product-primary" /><h2 className="text-[13.5px] font-black leading-5">{isNutrimix ? "ব্যবহারের উপকারিতা" : "প্রোডাক্ট বৈশিষ্ট্য"}</h2></div>
           <table className="w-full border-collapse text-left"><tbody>{features.slice(0,6).map((feature, index) => <tr key={index} className="border-b border-all-product-line/50 last:border-0"><td className="px-4 py-3 text-[13.5px] leading-6"><span className="mr-2">{feature.icon || ["🌱","✓","🚚","🛡️","💧","☀️"][index]}</span><span className="font-black">{feature.title}</span>{feature.text && <span className="text-all-product-muted"> — {feature.text}</span>}</td></tr>)}</tbody></table>
+          {(C as LandingContent & { features_image?: string }).features_image && <div className="border-t border-all-product-line/60 bg-gradient-to-b from-all-product-soft/50 to-all-product-surface p-2.5 sm:p-3">
+            <div className="group relative mx-auto max-w-2xl overflow-hidden rounded-xl border border-all-product-line/70 bg-all-product-soft shadow-[0_12px_30px_-18px_rgba(20,50,32,.35)]">
+              <SafeImage src={toImg((C as LandingContent & { features_image?: string }).features_image!, { w: 1200, q: 88 })} alt={`${page.title} — প্রোডাক্ট বৈশিষ্ট্য`} loading="lazy" className="block h-auto max-h-[680px] w-full object-contain transition-transform duration-500 group-hover:scale-[1.01]" />
+            </div>
+          </div>}
         </div>
       </div></section>
 
