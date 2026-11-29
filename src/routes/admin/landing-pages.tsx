@@ -565,6 +565,20 @@ function LandingPagesAdmin() {
                       />
                     </div>
                   )}
+                  {C.template === "all-product" && (
+                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-3 space-y-3">
+                      <div>
+                        <div className="font-bold text-sm text-emerald-900">গ্যারান্টি কার্ড পপআপ এডিট করুন</div>
+                        <p className="mt-1 text-xs text-muted-foreground">পপআপের শিরোনাম ও বর্ণনা পরিবর্তন করতে পারবেন। অর্ডার বাটন ও তার কাজ অপরিবর্তিত থাকবে।</p>
+                      </div>
+                      <Field label="গ্যারান্টি কার্ডের শিরোনাম">
+                        <input value={C.guarantee_popup_title ?? "গ্যারান্টি কার্ড"} onChange={(e) => setC({ guarantee_popup_title: e.target.value })} className="w-full border rounded-lg px-3 py-2" />
+                      </Field>
+                      <Field label="গ্যারান্টি কার্ডের নিচের টেক্সট">
+                        <textarea rows={3} value={C.guarantee_popup_text ?? "আমাদের কাছ থেকে বীজ কিনলেই পাবেন গ্যারান্টি কার্ড এবং বীজ থেকে চারা তৈরির সম্পূর্ণ গাইডলাইন"} onChange={(e) => setC({ guarantee_popup_text: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm" />
+                      </Field>
+                    </div>
+                  )}
                   <Field label="CTA বাটন টেক্সট"><input value={editing.cta_text ?? ""} onChange={(e) => set({ cta_text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="রেগুলার দাম (৳)"><input type="number" value={editing.regular_price ?? ""} onChange={(e) => set({ regular_price: e.target.value ? Number(e.target.value) : null })} className="w-full border rounded-lg px-3 py-2" /></Field>
