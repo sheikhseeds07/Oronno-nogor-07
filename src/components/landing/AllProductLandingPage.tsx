@@ -296,8 +296,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       if (firstInvalid) {
         window.requestAnimationFrame(() => {
           const field = document.getElementById(`nutrimix-${firstInvalid}`);
-          field?.scrollIntoView({ behavior: "smooth", block: "center" });
-          (field as HTMLInputElement | HTMLTextAreaElement | null)?.focus();
+          field?.scrollIntoView({ behavior: "smooth", block: "center" });          (field as HTMLInputElement | HTMLTextAreaElement | null)?.focus();
         });
         return;
       }
@@ -426,8 +425,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                     85%, 100% { transform: translateX(430%); opacity: 0; }
                   }
                   .nutrimix-hero-headline { animation: nutrimixHeadlineFloat 3.2s ease-in-out infinite; }
-                  .nutrimix-headline-shine { animation: nutrimixHeadlineShine 4.8s ease-in-out infinite; }
-                  @media (prefers-reduced-motion: reduce) {
+                  .nutrimix-headline-shine { animation: nutrimixHeadlineShine 4.8s ease-in-out infinite; }                  @media (prefers-reduced-motion: reduce) {
                     .nutrimix-hero-headline, .nutrimix-headline-shine { animation: none !important; }
                   }
                 `}</style>
@@ -461,10 +459,16 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                       </h1>
                     </div>
                     {page.hero_subtitle && (
-                      <div className="mx-auto mt-3 flex max-w-full items-center justify-center gap-2.5 rounded-xl border border-[#173D2C] bg-[#173D2C] px-3.5 py-2.5 text-[13px] font-extrabold leading-[1.5] text-white shadow-[0_8px_18px_-12px_rgba(12,35,23,.65)] sm:mt-3.5 sm:gap-3 sm:px-5 sm:py-3 sm:text-[15px]">
+                      <button
+                        type="button"
+                        onClick={handleCta}
+                        aria-label={`অর্ডার করতে চাপ দিন: ${page.hero_subtitle}`}
+                        className="mx-auto mt-3 flex w-full max-w-full items-center justify-center gap-2.5 rounded-xl border border-[#173D2C] bg-[#173D2C] px-3.5 py-2.5 text-center text-[13px] font-extrabold leading-[1.5] text-white shadow-[0_8px_18px_-12px_rgba(12,35,23,.65)] transition-all duration-200 hover:bg-[#24563F] hover:shadow-[0_10px_22px_-12px_rgba(12,35,23,.75)] active:scale-[.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#B78B3D] focus-visible:ring-offset-2 sm:mt-3.5 sm:gap-3 sm:px-5 sm:py-3 sm:text-[15px]"
+                        style={{ fontFamily: "'Hind Siliguri', 'Noto Serif Bengali', serif" }}
+                      >
                         <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F0D99F] text-[#263B2C] sm:h-8 sm:w-8"><Truck className="h-4 w-4" /></span>
                         <span className="min-w-0">{page.hero_subtitle}</span>
-                      </div>
+                      </button>
                     )}
                   </div>
                 );
@@ -506,8 +510,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
 
           <div className={`mx-auto mt-5 grid max-w-xl grid-cols-3 overflow-hidden rounded-xl border ${isNutrimix ? "border-white/10 bg-white/[0.06] backdrop-blur-sm" : "border-[#DDE5D8] bg-white/75 shadow-[0_8px_24px_-20px_rgba(28,65,43,.35)]"}`}>
             <div className="px-2.5 py-3 text-center"><ShieldCheck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "২৪ প্রকার বীজ ফ্রী" : "পরীক্ষিত বীজ"}</span></div>
-            <div className={`border-x px-2.5 py-3 text-center ${isNutrimix ? "border-white/10" : "border-[#E5E9E0]"}`}><Truck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "সারাদেশে হোম ডেলিভারি চার্জ ফ্রী" : "সারা দেশে ডেলিভারি"}</span></div>
-            <div className="px-2.5 py-3 text-center"><Wallet className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "গ্যারান্টি কার্ড সহকারে" : "ক্যাশ অন ডেলিভারি"}</span></div>
+            <div className={`border-x px-2.5 py-3 text-center ${isNutrimix ? "border-white/10" : "border-[#E5E9E0]"}`}><Truck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "সারাদেশে হোম ডেলিভারি চার্জ ফ্রী" : "সারা দেশে ডেলিভারি"}</span></div>            <div className="px-2.5 py-3 text-center"><Wallet className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "গ্যারান্টি কার্ড সহকারে" : "ক্যাশ অন ডেলিভারি"}</span></div>
           </div>
 
           <div className="mx-auto mt-4 max-w-xl text-center">
