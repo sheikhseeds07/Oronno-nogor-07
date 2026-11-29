@@ -78,6 +78,9 @@ export type LandingContent = {
   product_selection_popup_enabled: boolean;
   /** Optional All Product template-only combo choices shown as a compact 2-column grid. */
   combo_offers: ComboOffer[];
+  /** All Product guarantee popup copy; CTA remains fixed. */
+  guarantee_popup_title?: string;
+  guarantee_popup_text?: string;
 };
 
 export const DEFAULT_SEEDS: SeedRow[] = [
@@ -170,6 +173,8 @@ export const DEFAULT_CONTENT: LandingContent = {
   nutrimix_popup_decline_text: "না, শুধু ২৪ প্রকার বীজই নিবো",
   product_selection_popup_enabled: true,
   combo_offers: [],
+  guarantee_popup_title: "গ্যারান্টি কার্ড",
+  guarantee_popup_text: "আমাদের কাছ থেকে বীজ কিনলেই পাবেন গ্যারান্টি কার্ড এবং বীজ থেকে চারা তৈরির সম্পূর্ণ গাইডলাইন",
 };
 
 export function mergeContent(raw: unknown): LandingContent {
