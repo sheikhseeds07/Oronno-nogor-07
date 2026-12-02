@@ -25,7 +25,8 @@ function PresswayyCardContent() {
   const saveFn = useServerFn(savePresswayy);
   const registerFn = useServerFn(registerPresswayy);
   const testFn = useServerFn(testPresswayy);
-  const syncFn = useServerFn(resyncPresswayy);\n  const productsFn = useServerFn(getPresswayyProducts);
+  const syncFn = useServerFn(resyncPresswayy);
+  const productsFn = useServerFn(getPresswayyProducts);
 
   useEffect(() => {
     statusFn().then((r) => { setConnected(r.connected); setActive(r.active); setKeyId(r.key_id); }).catch(() => undefined);
@@ -110,7 +111,10 @@ function PresswayyCardContent() {
         </div>
       </div>
     </div>}
-  </div>;\n}\n\nexport function PresswayyCard() {
+  </div>;
+}
+
+export function PresswayyCard() {
   const loc = useLocation();
   const [target, setTarget] = useState<Element | null>(null);
   useEffect(() => {
