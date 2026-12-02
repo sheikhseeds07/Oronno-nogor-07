@@ -90,7 +90,27 @@ export const testPresswayy = createServerFn({ method: "POST" }).middleware([requ
   return { ok: true, response: result.text.slice(0, 300) };
 });
 
-export const resyncPresswayy = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+const SyncSelectionSchema = z.object({ product_ids: z.array(z.string().uuid()).min(1).max(1000) });
+
+export const getPresswayyProducts = createServerFn({ method: "GET" }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  await assertPermission(context.userId, "all_api");
+  const { data, error } = await supabaseAdmin
+    .from("products")
+    .select("id,name,sku,price,stock,images")
+    .eq("display_section", "home")
+    .order("name", { ascending: true });
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((p) => ({
+    id: String(p.id),
+    name: String(p.name ?? "Unnamed product"),
+    sku: p.sku == null ? "" : String(p.sku),
+    price: Number(p.price ?? 0),
+    stock: Number(p.stock ?? 0),
+    image: Array.isArray(p.images) ? p.images.find((v) => typeof v === "string" && /^https?:\\/\\//i.test(v) && !/\\.(mp4|webm|ogg|mov|m4v)(?:$|[?#])/i.test(v)) ?? null : null,
+  }));
+});
+
+export const resyncPresswayy = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator((input) => SyncSelectionSchema.parse(input)).handler(async ({ data, context }) => {
   await assertPermission(context.userId, "all_api");
   const row = await loadConfig();
   if (!row?.config.connection_key) throw new Error("Presswayy connection key is not configured");
@@ -99,8 +119,9 @@ export const resyncPresswayy = createServerFn({ method: "POST" }).middleware([re
     .from("products")
     .select("id,name,sku,price,sale_price,stock,is_active,images,category_id,display_section,categories(name)")
     .eq("display_section", "home")
-    .order("created_at", { ascending: true });
+    .in("id", data.product_ids);
   if (productError) throw new Error(productError.message);
+  if (!products?.length) throw new Error("সিলেক্ট করা কোনো Home Product পাওয়া যায়নি");
 
   let pushed = 0;
   const failed: Array<{ id: string; name: string; error: string }> = [];
