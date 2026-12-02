@@ -97,7 +97,8 @@ export const resyncPresswayy = createServerFn({ method: "POST" }).middleware([re
 
   const { data: products, error: productError } = await supabaseAdmin
     .from("products")
-    .select("id,name,sku,price,sale_price,stock,is_active,images,category_id,categories(name)")
+    .select("id,name,sku,price,sale_price,stock,is_active,images,category_id,display_section,categories(name)")
+    .eq("display_section", "home")
     .order("created_at", { ascending: true });
   if (productError) throw new Error(productError.message);
 
