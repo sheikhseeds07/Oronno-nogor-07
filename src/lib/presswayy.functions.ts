@@ -107,7 +107,15 @@ export const resyncPresswayy = createServerFn({ method: "POST" }).middleware([re
 
   for (const p of products ?? []) {
     try {
-      const images = Array.isArray(p.images) ? p.images.filter((image): image is string => typeof image === "string" && image.length > 0) : [];
+      // Product media can contain both images and videos. Presswayy expects
+      // public image URLs, so never send an MP4/WebM URL as the featured image.
+      const images = Array.isArray(p.images)
+        ? p.images.filter((image): image is string =>
+            typeof image === "string" &&
+            /^https?:\/\//i.test(image.trim()) &&
+            !/\.(mp4|webm|ogg|mov|m4v)(?:$|[?#])/i.test(image.trim()),
+          ).map((image) => image.trim())
+        : [];
       const category = (p.categories as { name?: string } | null)?.name;
 
       await presswayyRequest(row.config.connection_key, "product.upsert", {
