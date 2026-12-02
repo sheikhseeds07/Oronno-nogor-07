@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { ArrowLeft, CheckCircle2, ChevronRight, Link2, Loader2, RefreshCw, Save, XCircle, Search } from "lucide-react";
 import { toast } from "sonner";
 import { getPresswayyStatus, getPresswayyProducts, registerPresswayy, resyncPresswayy, savePresswayy, testPresswayy } from "@/lib/presswayy.functions";
+import { SafeImage } from "@/components/SafeImage";
 
 type SyncProduct = { id: string; name: string; sku: string; price: number; stock: number; image: string | null };
 
@@ -96,7 +97,7 @@ function PresswayyCardContent() {
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-2">
           {loadingProducts ? <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" />প্রোডাক্ট লোড হচ্ছে...</div> : products.filter((p) => `${p.name} ${p.sku}`.toLowerCase().includes(productSearch.toLowerCase())).map((p) => <label key={p.id} className="flex cursor-pointer items-center gap-3 border-b py-3 last:border-0 hover:bg-slate-50">
             <input type="checkbox" checked={selectedIds.includes(p.id)} onChange={(e) => setSelectedIds((old) => e.target.checked ? [...old, p.id] : old.filter((id) => id !== p.id))} />
-            {p.image ? <img src={p.image} alt="" className="h-11 w-11 rounded-lg border object-cover" /> : <div className="h-11 w-11 rounded-lg bg-slate-100" />}
+            {p.image ? <SafeImage src={p.image} alt="" className="h-11 w-11 rounded-lg border object-cover" /> : <div className="h-11 w-11 rounded-lg bg-slate-100" />}
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold text-slate-800">{p.name}</span><span className="block text-xs text-slate-500">{p.sku ? `SKU: ${p.sku} · ` : ""}স্টক: {p.stock}</span></span>
             <span className="text-sm font-semibold text-slate-700">৳{p.price.toLocaleString("en-US")}</span>
           </label>)}
