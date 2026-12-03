@@ -146,6 +146,7 @@ function LandingPagesAdmin() {
   const [comboDragIndex, setComboDragIndex] = useState<number | null>(null);
   const [productCostDrafts, setProductCostDrafts] = useState<Record<string, number>>({});
   const [productSectionDrafts, setProductSectionDrafts] = useState<Record<string, "home" | "landing">>({});
+  const [clonedAddonProductIds, setClonedAddonProductIds] = useState<string[]>([]);
 
   const { data } = useQuery({
     queryKey: ["admin-landing"],
@@ -273,6 +274,17 @@ function LandingPagesAdmin() {
       const { error: costError } = await supabase.from("products").update({ cost }).eq("id", productId);
       if (costError) return toast.error(`প্রডাক্ট কস্ট সংরক্ষণ হয়নি: ${costError.message}`);
     }
+    // Keep the newly duplicated catalog product in sync with edits made in its addon editor.
+    for (const addon of payload.addons ?? []) {
+      if (!addon.product_id || !clonedAddonProductIds.includes(addon.product_id)) continue;
+      const { error: cloneSyncError } = await supabase.from("products").update({
+        name: addon.name,
+        price: Number(addon.price) || 0,
+        images: addon.image ? [addon.image] : [],
+        ...(typeof addon.cost === "number" ? { cost: Math.max(0, addon.cost) } : {}),
+      }).eq("id", addon.product_id);
+      if (cloneSyncError) return toast.error(`ডুপ্লিকেট প্রোডাক্ট আপডেট হয়নি: ${cloneSyncError.message}`);
+    }
     const { data: savedPage, error } = editing.id
       ? await supabase.from("landing_pages").update(payload).eq("id", editing.id).select(LANDING_PAGES_COLUMNS).single()
       : await supabase.from("landing_pages").insert(payload).select(LANDING_PAGES_COLUMNS).single();
@@ -372,6 +384,51 @@ function LandingPagesAdmin() {
     toast.success("প্রোডাক্ট তৈরি হয়েছে — মেইন সাইটেও যুক্ত");
     refetchProducts();
     return row as Product;
+  };
+
+  // Duplicating an addon must also create a distinct catalog product and UUID.
+  const duplicateAddon = async (index: number, item: Addon) => {
+    let nextAddon: Addon = { ...item };
+    if (item.product_id) {
+      const { data: source, error: sourceError } = await supabase
+        .from("products")
+        .select("description,short_description,cost,stock,category_id,images,is_active,is_featured,is_popular,display_section")
+        .eq("id", item.product_id)
+        .maybeSingle();
+      if (sourceError) return toast.error(`মূল প্রোডাক্ট পড়া যায়নি: ${sourceError.message}`);
+      if (!source) return toast.error("মূল প্রোডাক্টটি পাওয়া যায়নি");
+      const baseSlug = (item.name || "product").trim().toLowerCase().replace(/\\s+/g, "-").replace(/[^a-z0-9-]/g, "").slice(0, 45) || "product";
+      const { data: created, error: createError } = await supabase
+        .from("products")
+        .insert({
+          name: item.name,
+          slug: `${baseSlug}-copy-${Date.now().toString(36)}`,
+          sku: null,
+          description: source.description,
+          short_description: source.short_description,
+          price: Number(item.price) || 0,
+          sale_price: null,
+          cost: Number(item.cost ?? source.cost ?? 0),
+          stock: Number(source.stock ?? 100),
+          category_id: source.category_id,
+          images: item.image ? [item.image] : (source.images ?? []),
+          is_active: true,
+          is_featured: source.is_featured ?? false,
+          is_popular: false,
+          display_section: source.display_section ?? "landing",
+        })
+        .select("id")
+        .single();
+      if (createError || !created) return toast.error(`ডুপ্লিকেট প্রোডাক্ট তৈরি হয়নি: ${createError?.message ?? "ID পাওয়া যায়নি"}`);
+      nextAddon = { ...item, product_id: created.id };
+      setClonedAddonProductIds((current) => [...current, created.id]);
+      await refetchProducts();
+    }
+    const list = [...(editing?.addons || [])];
+    list.splice(index + 1, 0, nextAddon);
+    set({ addons: list });
+    setProductEditor(index + 1);
+    toast.success(nextAddon.product_id ? "নতুন ID-সহ আলাদা প্রোডাক্ট ডুপ্লিকেট হয়েছে" : "অপশন ডুপ্লিকেট হয়েছে; সংরক্ষণের সময় নতুন প্রোডাক্ট তৈরি হবে");
   };
 
   const selectedMainProduct = products?.find(p => p.id === editing?.product_id);
@@ -967,7 +1024,7 @@ function LandingPagesAdmin() {
                           <div className="shrink-0 text-sm font-black text-emerald-700">৳{item.price || 0}</div>
                           <button type="button" onClick={() => setProductEditor(index)} className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-700"><Edit className="mr-1 inline h-3.5 w-3.5" />এডিট / ভিউ</button>
                           <button type="button" onClick={() => set({ addons: (editing.addons || []).filter((_, i) => i !== index) })} className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 className="h-4 w-4" /></button>
-                          {C.template === "all-product" && <button type="button" onClick={() => { const list = [...(editing.addons || [])]; list.splice(index + 1, 0, { ...item }); set({ addons: list }); setProductEditor(index + 1); }} className="basis-full flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/60 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:border-emerald-400 hover:bg-emerald-50"><Copy className="h-3.5 w-3.5" />ডুপ্লিকেট করুন</button>}
+                          {C.template === "all-product" && <button type="button" onClick={() => void duplicateAddon(index, item)} className="basis-full flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-emerald-200 bg-emerald-50/60 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:border-emerald-400 hover:bg-emerald-50"><Copy className="h-3.5 w-3.5" />ডুপ্লিকেট করুন</button>}
                         </div>
                       ))}
                     </div>
