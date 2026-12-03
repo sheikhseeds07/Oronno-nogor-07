@@ -597,7 +597,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 </div>
               </div>
               <div className="mt-4">
-                <LpOptionalOrderFields altPhone={form.altPhone} note={form.note} onAltPhoneChange={value => setForm(current => ({ ...current, altPhone: value }))} onNoteChange={value => setForm(current => ({ ...current, note: value }))} themeColor="var(--all-product-primary)" />
+                <LpOptionalOrderFields altPhone={form.altPhone} note={form.note} onAltPhoneChange={value => setForm(current => ({ ...current, altPhone: value }))} onNoteChange={value => setForm(current => ({ ...current, note: value }))} themeColor="var(--all-product-primary)" twoColumns />
               </div>
             </div>
 
