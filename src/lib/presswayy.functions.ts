@@ -106,7 +106,7 @@ export const getPresswayyProducts = createServerFn({ method: "GET" }).middleware
     sku: p.sku == null ? "" : String(p.sku),
     price: Number(p.price ?? 0),
     stock: Number(p.stock ?? 0),
-    image: Array.isArray(p.images) ? p.images.find((v) => typeof v === "string" && /^https?:\\/\\//i.test(v) && !/\\.(mp4|webm|ogg|mov|m4v)(?:$|[?#])/i.test(v)) ?? null : null,
+    image: Array.isArray(p.images) ? p.images.find((v) => typeof v === "string" && /^https?:\/\//i.test(v) && !/\.(mp4|webm|ogg|mov|m4v)(?:$|[?#])/i.test(v)) ?? null : null,
   }));
 });
 
