@@ -99,15 +99,15 @@ export function LpOrderNote({ text = "নিশ্চিন্তে অর্�
 
 export type LpCheckoutValues = { name: string; phone: string; address: string; altPhone: string; note: string };
 
-export function LpOptionalOrderFields({ altPhone, note, onAltPhoneChange, onNoteChange, themeColor = "#166534" }: {
-  altPhone: string; note: string; onAltPhoneChange: (value: string) => void; onNoteChange: (value: string) => void; themeColor?: string;
+export function LpOptionalOrderFields({ altPhone, note, onAltPhoneChange, onNoteChange, themeColor = "#166534", twoColumns = false }: {
+  altPhone: string; note: string; onAltPhoneChange: (value: string) => void; onNoteChange: (value: string) => void; themeColor?: string; twoColumns?: boolean;
 }) {
   const [noteOpen, setNoteOpen] = useState(Boolean(note));
   const [altPhoneOpen, setAltPhoneOpen] = useState(Boolean(altPhone));
   const toggleClass = "flex w-full items-center gap-2.5 text-left text-xs font-semibold text-slate-700 transition";
-  const boxClass = "rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 transition";
+  const boxClass = "min-w-0 rounded-xl border border-slate-200 bg-slate-50/60 px-2.5 py-2 transition";
   const fieldClass = "mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium outline-none transition focus:border-emerald-500";
-  return <div className="grid gap-2 sm:grid-cols-2">
+  return <div className={twoColumns ? "grid grid-cols-2 gap-2" : "grid gap-2 sm:grid-cols-2"}>
     <div className={boxClass}>
       <button type="button" aria-pressed={noteOpen} onClick={() => { const next = !noteOpen; setNoteOpen(next); if (!next) onNoteChange(""); }} className={toggleClass} style={{ color: noteOpen ? themeColor : undefined }}>
         <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border bg-white transition" style={{ borderColor: noteOpen ? themeColor : "#94a3b8", background: noteOpen ? themeColor : "white", color: "white" }}>{noteOpen && <Check className="h-3 w-3" />}</span>
