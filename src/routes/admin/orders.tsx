@@ -2282,7 +2282,7 @@ function OrdersTableRows({
                   <OrderItemsThumbs items={items} />
                   <div className="text-xs font-bold pt-1.5 mt-1.5 border-t">টোটাল: {taka(o.total)}</div>
                   <div className={`text-[11px] font-bold mt-1 ${o.originated_from_incomplete ? "text-red-600" : "text-green-600"}`}>
-                    {isMassageOrder(o) ? "massage order" : o.originated_from_incomplete ? "incomplete source order" : "web order"}
+                    {isMassageOrder(o) ? "Message Order" : o.originated_from_incomplete ? "incomplete source order" : "web order"}
                   </div>
                 </td>
                 {/* Courier Success Rate */}
@@ -2301,6 +2301,7 @@ function OrdersTableRows({
                     const creatorName = o.created_by ? creatorMap?.get(o.created_by) : undefined;
                     const assignedName = o.assigned_to ? creatorMap?.get(o.assigned_to) : undefined;
                     const sourceMeta = (() => {
+                      if (isMassageOrder(o)) return { label: "Manual", className: "text-amber-700", Icon: ShoppingCart };
                       if (o.source === "manual") return { label: "Manual Order", className: "text-amber-700", Icon: ShoppingCart };
                       if (o.source === "messenger") return { label: "Messenger", className: "text-violet-700", Icon: MessageCircle };
                       if (o.marketing_source === "facebook_ads") return { label: "Facebook Ads", className: "text-blue-600", Icon: Facebook };
