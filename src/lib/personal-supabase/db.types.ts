@@ -1430,6 +1430,7 @@ export type Database = {
           originated_from_incomplete: boolean
           originated_from_import: boolean
           payment_method: string | null
+          presswayy_reference: string | null
           printed_at: string | null
           source: Database["public"]["Enums"]["order_source"]
           status: Database["public"]["Enums"]["order_status"]
@@ -1463,6 +1464,7 @@ export type Database = {
           originated_from_incomplete?: boolean
           originated_from_import?: boolean
           payment_method?: string | null
+          presswayy_reference?: string | null
           printed_at?: string | null
           source?: Database["public"]["Enums"]["order_source"]
           status?: Database["public"]["Enums"]["order_status"]
