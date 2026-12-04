@@ -83,6 +83,33 @@ function parseOrder(raw: string) {
   };
 }
 
+async function pushExistingOrderAsCompleted(orderId: string) {
+  const { data: existing, error } = await supabaseAdmin
+    .from("orders")
+    .select("id,invoice_no,customer_name,customer_phone,customer_address,subtotal,delivery_fee,total,order_items(product_id,product_name,quantity,price)")
+    .eq("id", orderId)
+    .single();
+  if (error || !existing) throw new Error(error?.message ?? "Existing Presswayy order not found");
+  const items = ((existing as any).order_items ?? []).map((item: any) => ({
+    product_id: String(item.product_id ?? ""),
+    product_name: String(item.product_name ?? ""),
+    quantity: Number(item.quantity ?? 0),
+    price: Number(item.price ?? 0),
+  }));
+  if (!items.length || items.some((item: any) => !item.product_id)) throw new Error("Existing Presswayy order has no valid items");
+  await pushPresswayyCompletedOrder({
+    id: existing.id,
+    invoice_no: existing.invoice_no,
+    customer_name: existing.customer_name,
+    customer_phone: existing.customer_phone,
+    customer_address: existing.customer_address,
+    subtotal: Number(existing.subtotal),
+    delivery_fee: Number(existing.delivery_fee),
+    total: Number(existing.total),
+    items,
+  });
+}
+
 export const Route = createFileRoute("/presswayy/v1/order")({
   server: {
     handlers: {
@@ -97,7 +124,15 @@ export const Route = createFileRoute("/presswayy/v1/order")({
             .eq("presswayy_reference", incoming.reference)
             .maybeSingle();
           if (lookupError) throw new Error(lookupError.message);
-          if (existing) return Response.json({ order_id: existing.id, order_number: existing.invoice_no ?? existing.id });
+          if (existing) {
+            try {
+              await pushExistingOrderAsCompleted(existing.id);
+            } catch (error) {
+              logger.error("[presswayy/order-upsert-retry]", error);
+              return Response.json({ error: "Order exists; Presswayy completion update will be retried" }, { status: 503 });
+            }
+            return Response.json({ order_id: existing.id, order_number: existing.invoice_no ?? existing.id });
+          }
 
           const { data: products, error: productError } = await supabaseAdmin
             .from("products")
@@ -135,7 +170,14 @@ export const Route = createFileRoute("/presswayy/v1/order")({
           if (orderError || !order) {
             if (orderError?.code === "23505") {
               const { data: duplicate } = await supabaseAdmin.from("orders").select("id,invoice_no").eq("presswayy_reference", incoming.reference).maybeSingle();
-              if (duplicate) return Response.json({ order_id: duplicate.id, order_number: duplicate.invoice_no ?? duplicate.id });
+              if (duplicate) {
+                try { await pushExistingOrderAsCompleted(duplicate.id); }
+                catch (pushError) {
+                  logger.error("[presswayy/order-upsert-retry]", pushError);
+                  return Response.json({ error: "Order exists; Presswayy completion update will be retried" }, { status: 503 });
+                }
+                return Response.json({ order_id: duplicate.id, order_number: duplicate.invoice_no ?? duplicate.id });
+              }
             }
             throw new Error(orderError?.message ?? "Could not create order");
           }
@@ -172,9 +214,10 @@ export const Route = createFileRoute("/presswayy/v1/order")({
               items: pushItems,
             });
           } catch (error) {
-            // The order is already safely created. Presswayy can resend the same reference;
-            // the unique key returns this order without creating a duplicate.
+            // Ask Presswayy to retry. The unique reference makes that retry safe;
+            // the duplicate path above re-attempts the completion update.
             logger.error("[presswayy/order-upsert]", error);
+            return Response.json({ error: "Order created; Presswayy completion update will be retried" }, { status: 503 });
           }
           return Response.json({ order_id: order.id, order_number: order.invoice_no ?? order.id });
         } catch (error) {
