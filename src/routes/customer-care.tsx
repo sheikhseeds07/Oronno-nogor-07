@@ -129,6 +129,7 @@ function CustomerCareLanding() {
                 <a href="/contact" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">যোগাযোগ</a>
                 <a href="/profile" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">আমার অ্যাকাউন্ট</a>
               </div>
+            </div>
           </section>
 
           <section className="cc-rise mt-8 overflow-hidden rounded-[26px] border border-[#e1e9df] bg-white shadow-[0_14px_35px_-28px_rgba(20,60,40,.45)]">
