@@ -45,7 +45,8 @@ export function SiteLayout({ children }: Props) {
   const isCheckout = pathname === "/checkout";
   const isOdcLanding = pathname === "/landing/odc";
   const isKaralaLanding = pathname === "/landing/karala";
-  const isCleanShell = isProfile || isOdcLanding || isKaralaLanding;
+  const isCustomerCare = pathname === "/customer-care";
+  const isCleanShell = isProfile || isOdcLanding || isKaralaLanding || isCustomerCare;
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const cartSubtotal = useCart((s) => s.subtotal());
   const [offerPopup, setOfferPopup] = useState<"intro" | "500" | "1000" | null>(null);
