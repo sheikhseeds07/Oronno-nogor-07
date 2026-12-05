@@ -21,6 +21,5 @@ export const Route = createFileRoute("/api/customer-care/upload")({ server:{ han
       for(let i=0;i<files.length;i++){const file=files[i],key=safeMediaKey(`customer-care-media/${folder}/${i+1}-${crypto.randomUUID()}.${EXT[file.type]}`);if(!key)throw new Error("Invalid path");await bucket.put(key,await file.arrayBuffer(),{httpMetadata:{contentType:file.type,cacheControl:"private, no-store"}});uploaded.push(key);attachments.push({path:key,name:file.name.slice(0,180),mime_type:file.type,size:file.size});}
       return json({success:true,attachments});
     }catch{if(uploaded.length&&bucket.delete)await bucket.delete(uploaded).catch(()=>undefined);return json({error:"ছবি/ভিডিও আপলোড করা যায়নি। আবার চেষ্টা করুন।"},503);}
-  },
-  DELETE: async ({request}) => {const bucket=getCloudflareR2Bucket<R2BucketLike>();if(!bucket?.delete)return json({success:false},503);const body=await request.json().catch(()=>null) as {paths?:unknown[]}|null;const paths=Array.isArray(body?.paths)?body.paths.filter((p):p is string=>typeof p==="string"&&p.startsWith("customer-care-media/")&&!p.includes("..")):[];if(paths.length>5)return json({error:"Too many paths"},400);if(paths.length)await bucket.delete(paths);return json({success:true});}
+  }
 }}});
