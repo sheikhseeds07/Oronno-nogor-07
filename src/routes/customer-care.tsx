@@ -7,12 +7,19 @@ import { SafeImage } from "@/components/SafeImage";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 
-type CustomerCareSettings = { hero_image?: string; shop_url?: string };
+type FAQ = { q: string; a: string };\ntype CustomerCareSettings = { hero_image?: string; shop_url?: string; faqs?: FAQ[] };
 type OfferPage = { hero_image?: string | null; products?: { images?: string[] | null } | null } | null;
 type ComplaintDraft = { name: string; phone: string; orderId: string; address: string; category: string; details: string };
 
 const defaults = { shop_url: "/landing/48-seed-combo-new" };
 const issueTypes = ["বীজ থেকে চারা না হওয়া", "ভুল বা অসম্পূর্ণ পণ্য", "পণ্য ক্ষতিগ্রস্ত / নষ্ট", "অর্ডার বা ডেলিভারি সমস্যা", "পেমেন্ট / রিফান্ড", "অন্যান্য"];
+const defaultFaqs: FAQ[] = [
+  { q: "বীজ থেকে চারা না হলে কী করব?", a: "বীজের প্যাকেট, বপনের তারিখ ও বপনের পদ্ধতির তথ্য সংরক্ষণ করুন। সমস্যা হলে অর্ডার নম্বরসহ অভিযোগ জানান। প্রযোজ্য গ্যারান্টির শর্ত যাচাই করে সহায়তা করা হবে।" },
+  { q: "বীজ বপনের সঠিক নিয়ম কোথায় পাব?", a: "প্রতিটি বীজের ধরন অনুযায়ী বপনের সময়, মাটি, পানি ও পরিচর্যার নিয়ম আলাদা হতে পারে। প্যাকেটের নির্দেশনা অনুসরণ করুন; প্রয়োজন হলে আমাদের কাছে পরামর্শ চান।" },
+  { q: "অর্ডার বা ডেলিভারি সংক্রান্ত সমস্যা হলে কী তথ্য লাগবে?", a: "অর্ডারের সময় ব্যবহৃত মোবাইল নম্বর, অর্ডার আইডি এবং সমস্যার সংক্ষিপ্ত বিবরণ দিলে দ্রুত বিষয়টি যাচাই করা যাবে।" },
+  { q: "ভুল বা ক্ষতিগ্রস্ত পণ্য পেলে কী করব?", a: "প্যাকেট ও পণ্যের ছবি, অর্ডার আইডি এবং প্রাপ্ত পণ্যের বিবরণসহ অভিযোগ জানান। পণ্যটি এবং প্যাকেজিং সম্ভব হলে সংরক্ষণ করুন।" },
+  { q: "২৪+২৪ বীজের অফারটি কী?", a: "এই অফারে ২৪ প্রকার সবজির বীজের সঙ্গে আরও ২৪ প্রকার বীজ ফ্রি দেওয়া হচ্ছে—মোট ৪৮ প্রকার। বিস্তারিত ও বর্তমান মূল্য অফার পেজে দেখুন।" },
+];
 
 function validMediaUrl(value?: string) {
   if (!value) return "";
@@ -33,10 +40,10 @@ function CustomerCareLanding() {
   });
   const [complaintOpen, setComplaintOpen] = useState(false);
   const [draft, setDraft] = useState<ComplaintDraft>({ name: "", phone: "", orderId: "", address: "", category: "", details: "" });
-  const [attachmentName, setAttachmentName] = useState("");
+  const [attachmentName, setAttachmentName] = useState("");\n  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const cfg = { ...defaults, ...((settingsData?.settings?.customer_care as CustomerCareSettings | undefined) ?? {}) };
   const page = offerPage as OfferPage | undefined;
-  const offerImage = validMediaUrl(page?.hero_image || page?.products?.images?.[0] || cfg.hero_image);
+  const offerImage = validMediaUrl(page?.hero_image || page?.products?.images?.[0] || cfg.hero_image);\n  const faqs = Array.isArray(cfg.faqs) && cfg.faqs.length ? cfg.faqs : defaultFaqs;
   const update = (key: keyof ComplaintDraft, value: string) => setDraft((old) => ({ ...old, [key]: value }));
 
   return (
@@ -113,6 +120,49 @@ function CustomerCareLanding() {
               <span className="relative min-w-0 flex-1 sm:w-full"><span className="block text-[19px] font-black tracking-tight text-[#4a3b1e]">নতুন বীজ কিনুন</span><span className="mt-1 block text-[11px] leading-5 text-[#776b50]">বিশেষ ২৪+২৪ অফারসহ পছন্দের বীজ অর্ডার করুন।</span><span className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#806126]">বীজ ও অফার দেখুন <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span></span>
               <ChevronRight className="relative h-5 w-5 shrink-0 text-[#9d8755]/60 sm:absolute sm:right-5 sm:top-5" />
             </a>
+          </section>
+
+          <section className="cc-rise mt-8 overflow-hidden rounded-[26px] border border-[#e1e9df] bg-white shadow-[0_14px_35px_-28px_rgba(20,60,40,.45)]">
+            <div className="border-b border-[#edf1eb] px-5 py-5 sm:px-6">
+              <p className="text-[9px] font-black tracking-[.2em] text-emerald-700">SEED CARE & SUPPORT</p>
+              <h2 className="mt-1 text-xl font-black tracking-tight text-[#173b2b]">কেনাকাটার আগে ও পরে যা জানা জরুরি</h2>
+              <p className="mt-1.5 text-[11px] leading-5 text-slate-500">গ্যারান্টি, বপন ও অর্ডার সংক্রান্ত প্রয়োজনীয় তথ্য এক জায়গায়।</p>
+            </div>
+            <div className="grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-3 sm:p-5">
+              <div className="rounded-2xl bg-[#f0f6ef] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-emerald-800 shadow-sm"><ShieldCheck className="h-5 w-5" /></span><h3 className="mt-3 text-[13px] font-extrabold text-[#214631]">বীজের গ্যারান্টি</h3><p className="mt-1 text-[10px] leading-5 text-[#65766a]">বীজ থেকে চারা না হলে প্রযোজ্য শর্ত অনুযায়ী টাকা ফেরতের সহায়তা।</p></div>
+              <div className="rounded-2xl bg-[#f8f5eb] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#80652e] shadow-sm"><Sprout className="h-5 w-5" /></span><h3 className="mt-3 text-[13px] font-extrabold text-[#514323]">বপন ও পরিচর্যা</h3><p className="mt-1 text-[10px] leading-5 text-[#7a705b]">বীজের ধরন অনুযায়ী বপন, পানি ও পরিচর্যার নিয়ম মেনে চলুন।</p></div>
+              <div className="rounded-2xl bg-[#f1f4f7] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm"><MessageCircle className="h-5 w-5" /></span><h3 className="mt-3 text-[13px] font-extrabold text-slate-700">সহজ অভিযোগ</h3><p className="mt-1 text-[10px] leading-5 text-slate-500">অর্ডার আইডি ও সমস্যার বিবরণ দিলে যাচাই করতে সুবিধা হবে।</p></div>
+            </div>
+            <div className="px-4 pb-5 sm:px-5">
+              <div className="overflow-hidden rounded-2xl border border-[#e7ece6]">
+                <div className="grid grid-cols-[.82fr_1.5fr] bg-[#173f2d] px-3.5 py-3 text-[10px] font-extrabold text-white"><span>বিষয়</span><span>যা জানা প্রয়োজন</span></div>
+                <div className="divide-y divide-[#edf1eb] text-[10px] leading-5">
+                  <div className="grid grid-cols-[.82fr_1.5fr] gap-2 px-3.5 py-3"><span className="font-bold text-[#315740]">গ্যারান্টি</span><span className="text-slate-600">বীজ বপনের নিয়ম ও প্রযোজ্য শর্ত অনুসরণ করে সমস্যা হলে অভিযোগ জানান।</span></div>
+                  <div className="grid grid-cols-[.82fr_1.5fr] gap-2 bg-[#fafcf9] px-3.5 py-3"><span className="font-bold text-[#315740]">প্রয়োজনীয় তথ্য</span><span className="text-slate-600">মোবাইল নম্বর, অর্ডার আইডি এবং প্রয়োজনে পণ্যের ছবি।</span></div>
+                  <div className="grid grid-cols-[.82fr_1.5fr] gap-2 px-3.5 py-3"><span className="font-bold text-[#315740]">অফার</span><span className="text-slate-600">২৪ প্রকারের সঙ্গে আরও ২৪ প্রকার ফ্রি; মোট ৪৮ প্রকার বীজ।</span></div>
+                </div>
+              </div>
+              <p className="mt-2 px-1 text-[9px] leading-4 text-slate-400">গ্যারান্টি ও টাকা ফেরতের ক্ষেত্রে পণ্যের নির্দিষ্ট শর্তাবলি প্রযোজ্য।</p>
+            </div>
+          </section>
+
+          <section className="cc-rise mt-5 rounded-[26px] border border-[#e1e9df] bg-white p-4 shadow-[0_14px_35px_-28px_rgba(20,60,40,.45)] sm:p-5">
+            <div className="mb-4 flex items-end justify-between gap-3 px-1">
+              <div><p className="text-[9px] font-black tracking-[.2em] text-emerald-700">HELP CENTER</p><h2 className="mt-1 text-xl font-black tracking-tight text-[#173b2b]">সাধারণ জিজ্ঞাসা</h2><p className="mt-1 text-[10px] text-slate-500">কাস্টমারদের সচরাচর প্রশ্নের উত্তর</p></div>
+              <span className="rounded-full bg-[#edf5ed] px-3 py-1.5 text-[9px] font-bold text-emerald-800">{faqs.length} টি প্রশ্ন</span>
+            </div>
+            <div className="space-y-2">
+              {faqs.map((faq, i) => (
+                <div key={i} className={`overflow-hidden rounded-2xl border transition-colors ${openFaq === i ? "border-[#b9d1bd] bg-[#f6faf5]" : "border-[#e9eee8] bg-white"}`}>
+                  <button type="button" aria-expanded={openFaq === i} onClick={() => setOpenFaq(openFaq === i ? null : i)} className="flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left">
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-black ${openFaq === i ? "bg-[#174c35] text-white" : "bg-[#eef4ed] text-[#52745b]"}`}>{String(i + 1).padStart(2, "0")}</span>
+                    <span className="flex-1 text-[11px] font-extrabold leading-5 text-[#294534]">{faq.q}</span>
+                    <ChevronRight className={`h-4 w-4 shrink-0 text-[#68806e] transition-transform duration-300 ${openFaq === i ? "rotate-90" : ""}`} />
+                  </button>
+                  {openFaq === i ? <div className="animate-in slide-in-from-top-1 border-t border-[#e6eee5] px-4 pb-4 pl-[3.75rem] pt-3 text-[10px] leading-6 text-slate-600">{faq.a}</div> : null}
+                </div>
+              ))}
+            </div>
           </section>
 
           <footer className="cc-rise mt-7 flex items-center justify-center gap-2 pb-2 text-[10px] font-semibold tracking-wide text-[#8a9a8e]"><ShieldCheck className="h-3.5 w-3.5" /> SHEIKH SEEDS · CUSTOMER CARE</footer>
