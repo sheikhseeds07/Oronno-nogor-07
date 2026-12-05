@@ -265,22 +265,6 @@ function CustomerCareLanding() {
                       ))}
                     </div>
                   ) : null}
-                  <p className="mt-2 text-[9px] text-slate-500">{attachments.length}/৫টি ফাইল নির্বাচিত{attachments.length >= 5 ? " · সর্বোচ্চ সীমা পূর্ণ" : " · আরও " + (5 - attachments.length) + "টি যোগ করতে পারবেন"}</p>
-                </div>
-                <div className="flex items-start gap-2 rounded-xl bg-[#edf4ed] px-3 py-2.5 text-[10px] leading-5 text-[#54705d]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" /> আপনার তথ্য শুধুমাত্র অভিযোগ সংক্রান্ত সহায়তার জন্য ব্যবহার করা হবে।</div>
-              </form>
-              <div className="z-20 shrink-0 border-t border-slate-100 bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:py-4"><button type="submit" form="customer-care-complaint-form" disabled={submitting} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#174c35] px-4 text-xs font-black text-white shadow-sm transition hover:bg-[#205a40] disabled:cursor-wait disabled:opacity-60 sm:min-h-12 sm:rounded-2xl sm:text-sm"><MessageCircle className="h-4 w-4" /> {submitting ? "জমা হচ্ছে…" : "অভিযোগ জমা দিন"}</button><p className="mt-1.5 text-center text-[9px] text-slate-400">সাবমিট করলে আপনার অভিযোগ Customer Care ইনবক্সে পৌঁছে যাবে।</p></div>
-            </section>
-          </div>
-        ) : null}
-                  <p className="mt-2 text-[9px] text-slate-500">{attachments.length}/৫টি ফাইল নির্বাচিত{attachments.length >= 5 ? " · সর্বোচ্চ সীমা পূর্ণ" : " · আরও " + (5 - attachments.length) + "টি যোগ করতে পারবেন"}</p>
-                </div>
-                <div className="flex items-start gap-2 rounded-xl bg-[#edf4ed] px-3 py-2.5 text-[10px] leading-5 text-[#54705d]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" /> আপনার তথ্য শুধুমাত্র অভিযোগ সংক্রান্ত সহায়তার জন্য ব্যবহার করা হবে।</div>
-              </form>
-              <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:py-4"><button type="button" disabled className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#174c35] px-4 text-xs font-black text-white opacity-55 sm:min-h-12 sm:rounded-2xl sm:text-sm"><MessageCircle className="h-4 w-4" /> অভিযোগ জমা দেওয়ার ব্যবস্থা শিগগিরই চালু হবে</button><p className="mt-1.5 text-center text-[9px] text-slate-400">ফর্মের ডিজাইন প্রস্তুত · অভিযোগ সংরক্ষণের ব্যবস্থা এখনো যুক্ত হয়নি</p></div>
-            </section>
-          </div>
-        ) : null}
       </main>
     </SiteLayout>
   );
