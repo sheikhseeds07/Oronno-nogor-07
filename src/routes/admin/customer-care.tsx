@@ -239,8 +239,6 @@ function CustomerCarePage() {
                 <button type="button" onClick={save} disabled={saving || isLoading || !!error} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"><Save className="h-4 w-4" />{saving ? "সংরক্ষণ হচ্ছে…" : "পরিবর্তন সংরক্ষণ করুন"}</button>
                 </div>
                 </div>
-                </div>
-                
               </div>
             </section>
           </div>
