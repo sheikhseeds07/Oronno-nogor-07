@@ -1,43 +1,122 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ClipboardList, Headset, PanelsTopLeft } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { ClipboardList, Headset, PanelsTopLeft, Save, ExternalLink, Eye } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { supabase } from "@/lib/personal-supabase/client";
+import { toast } from "sonner";
 
-export const Route = createFileRoute("/admin/customer-care")({
-  component: CustomerCarePage,
-});
+type FAQ = { q: string; a: string };
+type CustomerCareSettings = {
+  title: string;
+  subtitle: string;
+  hero_image: string;
+  video_url: string;
+  audio_url: string;
+  shop_url: string;
+  complaint_url: string;
+  phone: string;
+  whatsapp: string;
+  hours: string;
+  faqs: FAQ[];
+};
+const defaults: CustomerCareSettings = {
+  title: "আপনার বাগান ও কেনাকাটার যেকোনো প্রয়োজনে আমরা আছি আপনার পাশে",
+  subtitle: "Sheikh Seeds-এর প্রতিটি অর্ডার ও বাগান করার অভিজ্ঞতায় প্রয়োজনীয় সহযোগিতা পেতে Customer Care-এর সঙ্গে থাকুন।",
+  hero_image: "",
+  video_url: "",
+  audio_url: "",
+  shop_url: "/landing/48-seed-combo-new",
+  complaint_url: "/contact",
+  phone: "+8809644553383",
+  whatsapp: "8809644553383",
+  hours: "প্রতিদিন সকাল ৯টা – রাত ১০টা",
+  faqs: [
+    { q: "অভিযোগ বা সমস্যার কথা কীভাবে জানাব?", a: "অর্ডার নম্বর ও মোবাইল নম্বর সঙ্গে রেখে আমাদের যোগাযোগ পেজ থেকে Customer Care-এর সঙ্গে যোগাযোগ করুন।" },
+    { q: "বীজ থেকে চারা না হলে কী করব?", a: "বীজের প্যাকেট, বপনের তারিখ ও সমস্যার ছবি সংরক্ষণ করুন। এরপর আমাদের সঙ্গে যোগাযোগ করুন।" },
+    { q: "অর্ডার সংক্রান্ত সহায়তা কীভাবে পাব?", a: "অর্ডারের সময় ব্যবহৃত মোবাইল নম্বর ও অর্ডার নম্বর দিয়ে আমাদের সঙ্গে যোগাযোগ করুন।" },
+  ],
+};
+type SettingsRow = { id: string | number; settings: Record<string, unknown> | null };
+
+export const Route = createFileRoute("/admin/customer-care")({ component: CustomerCarePage });
+
+function Field({ label, value, onChange, placeholder, multiline = false }: { label: string; value: string; onChange: (value: string) => void; placeholder?: string; multiline?: boolean }) {
+  const cls = "w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100";
+  return <label className="block space-y-1.5"><span className="text-sm font-semibold text-slate-700">{label}</span>{multiline ? <textarea rows={3} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cls} /> : <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className={cls} />}</label>;
+}
 
 function CustomerCarePage() {
+  const qc = useQueryClient();
+  const [draft, setDraft] = useState<CustomerCareSettings>(defaults);
+  const [saving, setSaving] = useState(false);
+  const { data: rows, isLoading, error } = useQuery({
+    queryKey: ["customer-care-settings-admin"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("site_settings").select("id,settings").order("id", { ascending: true }).limit(10);
+      if (error) throw error;
+      return (data ?? []) as SettingsRow[];
+    },
+    staleTime: 60_000,
+  });
+  useEffect(() => {
+    if (!rows) return;
+    const merged = rows.reduce((acc, row) => ({ ...acc, ...((row.settings ?? {}) as Record<string, unknown>) }), {} as Record<string, unknown>);
+    setDraft({ ...defaults, ...((merged.customer_care as Partial<CustomerCareSettings> | undefined) ?? {}) });
+  }, [rows]);
+  const set = (key: keyof CustomerCareSettings, value: string) => setDraft((current) => ({ ...current, [key]: value }));
+  const save = async () => {
+    setSaving(true);
+    try {
+      const latestRows = rows ?? [];
+      const target = latestRows[latestRows.length - 1];
+      const settings = { ...((target?.settings ?? {}) as Record<string, unknown>), customer_care: draft };
+      const result = target
+        ? await supabase.from("site_settings").update({ settings, updated_at: new Date().toISOString() }).eq("id", target.id)
+        : await supabase.from("site_settings").insert({ settings });
+      if (result.error) throw result.error;
+      toast.success("Customer Care ল্যান্ডিং পেজের তথ্য সংরক্ষণ হয়েছে");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["customer-care-settings-admin"] }),
+        qc.invalidateQueries({ queryKey: ["site-settings-public"] }),
+      ]);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "তথ্য সংরক্ষণ করা যায়নি");
+    } finally {
+      setSaving(false);
+    }
+  };
   return (
     <AdminLayout>
       <section className="mx-auto max-w-5xl space-y-5">
         <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-            <Headset className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Customer Care</h1>
-            <p className="mt-1 text-sm text-slate-500">কাস্টমার কেয়ারের অভিযোগ ও পাবলিক পেজ পরিচালনার বিভাগ।</p>
-          </div>
+          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Headset className="h-6 w-6" /></div>
+          <div><h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Customer Care</h1><p className="mt-1 text-sm text-slate-500">কাস্টমার কেয়ারের অভিযোগ ও পাবলিক পেজ পরিচালনা করুন।</p></div>
         </div>
-
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex min-h-40 items-start gap-4 rounded-2xl border border-amber-100 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
-              <ClipboardList className="h-6 w-6" />
+          <div className="flex min-h-32 items-start gap-4 rounded-2xl border border-amber-100 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><ClipboardList className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-slate-900">অভিযোগ</h2><p className="mt-1 text-sm leading-6 text-slate-500">অভিযোগ গ্রহণ ও সমাধান ব্যবস্থাপনা পরবর্তী ধাপে যুক্ত হবে।</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">পরবর্তী ধাপ</span></div></div>
+          <div className="flex min-h-32 items-start gap-4 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><PanelsTopLeft className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-slate-900">ল্যান্ডিং পেজ</h2><p className="mt-1 text-sm leading-6 text-slate-500">নিচের সেটিংস থেকে কাস্টমারদের জন্য পাবলিক পেজের লেখা ও লিংক নিয়ন্ত্রণ করুন।</p><a href="/customer-care" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">পেজ দেখুন <ExternalLink className="h-3.5 w-3.5" /></a></div></div>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h2 className="font-bold text-slate-900">ল্যান্ডিং পেজের কনটেন্ট</h2><p className="mt-1 text-xs text-slate-500">এখানে পরিবর্তন করলে পাবলিক Customer Care পেজে দেখাবে।</p></div><a href="/customer-care" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700"><Eye className="h-4 w-4" /> Preview</a></div>
+          <div className="space-y-5 p-5">
+            {isLoading && <p className="text-sm text-slate-500">সেটিংস লোড হচ্ছে…</p>}
+            {error && <p className="text-sm text-red-600">সেটিংস লোড করা যায়নি: {error instanceof Error ? error.message : "Unknown error"}</p>}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="sm:col-span-2"><Field label="প্রধান শিরোনাম" value={draft.title} onChange={(v) => set("title", v)} /></div>
+              <div className="sm:col-span-2"><Field label="সংক্ষিপ্ত পরিচিতি" value={draft.subtitle} onChange={(v) => set("subtitle", v)} multiline /></div>
+              <Field label="হিরো ছবির URL (ঐচ্ছিক)" value={draft.hero_image} onChange={(v) => set("hero_image", v)} placeholder="https://…" />
+              <Field label="ভিডিও URL (ঐচ্ছিক)" value={draft.video_url} onChange={(v) => set("video_url", v)} placeholder="সরাসরি MP4 URL" />
+              <Field label="অডিও URL (ঐচ্ছিক)" value={draft.audio_url} onChange={(v) => set("audio_url", v)} placeholder="সরাসরি MP3 URL" />
+              <Field label="নতুন বীজ কেনার বাটনের লিংক" value={draft.shop_url} onChange={(v) => set("shop_url", v)} />
+              <Field label="অভিযোগ/যোগাযোগ বাটনের লিংক" value={draft.complaint_url} onChange={(v) => set("complaint_url", v)} />
+              <Field label="ফোন নম্বর" value={draft.phone} onChange={(v) => set("phone", v)} />
+              <Field label="WhatsApp নম্বর (দেশের কোডসহ)" value={draft.whatsapp} onChange={(v) => set("whatsapp", v)} />
+              <Field label="সাপোর্টের সময়সূচি" value={draft.hours} onChange={(v) => set("hours", v)} />
             </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">অভিযোগ</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-500">কাস্টমারদের জমা দেওয়া অভিযোগ দেখা ও সমাধান ব্যবস্থাপনার বিভাগ।</p>
-            </div>
-          </div>
-
-          <div className="flex min-h-40 items-start gap-4 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-6">
-            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
-              <PanelsTopLeft className="h-6 w-6" />
-            </div>
-            <div>
-              <h2 className="text-lg font-bold text-slate-900">ল্যান্ডিং পেজ</h2>
-              <p className="mt-1 text-sm leading-6 text-slate-500">কাস্টমার কেয়ারের তথ্য, অডিও/ভিডিও এবং নতুন বীজ কেনা বা অভিযোগের লিংকসহ পেজ পরিচালনার বিভাগ।</p>
+            <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
+              <a href="/customer-care" target="_blank" rel="noreferrer" className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700">পাবলিক পেজ দেখুন</a>
+              <button type="button" onClick={save} disabled={saving || isLoading || !!error} className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"><Save className="h-4 w-4" />{saving ? "সংরক্ষণ হচ্ছে…" : "পরিবর্তন সংরক্ষণ করুন"}</button>
             </div>
           </div>
         </div>

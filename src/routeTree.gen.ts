@@ -14,6 +14,7 @@ import { Route as AboutRouteImport } from './routes/about'
 import { Route as CartRouteImport } from './routes/cart'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as ContactRouteImport } from './routes/contact'
+import { Route as CustomerCarePublicRouteImport } from './routes/customer-care'
 import { Route as CustomerLoginRouteImport } from './routes/customer-login'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as MediaRouteImport } from './routes/media'
@@ -85,6 +86,11 @@ const CheckoutRoute = CheckoutRouteImport.update({
 const ContactRoute = ContactRouteImport.update({
   id: '/contact',
   path: '/contact',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomerCarePublicRoute = CustomerCarePublicRouteImport.update({
+  id: '/customer-care',
+  path: '/customer-care',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CustomerLoginRoute = CustomerLoginRouteImport.update({
@@ -328,6 +334,7 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/customer-care': typeof CustomerCarePublicRoute
   '/contact': typeof ContactRoute
   '/customer-login': typeof CustomerLoginRoute
   '/login': typeof LoginRoute
@@ -382,6 +389,7 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/customer-care': typeof CustomerCarePublicRoute
   '/contact': typeof ContactRoute
   '/customer-login': typeof CustomerLoginRoute
   '/login': typeof LoginRoute
@@ -437,6 +445,7 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/cart': typeof CartRoute
   '/checkout': typeof CheckoutRoute
+  '/customer-care': typeof CustomerCarePublicRoute
   '/contact': typeof ContactRoute
   '/customer-login': typeof CustomerLoginRoute
   '/login': typeof LoginRoute
@@ -657,6 +666,7 @@ export interface RootRouteChildren {
   CartRoute: typeof CartRoute
   CheckoutRoute: typeof CheckoutRoute
   ContactRoute: typeof ContactRoute
+  CustomerCarePublicRoute: typeof CustomerCarePublicRoute
   CustomerLoginRoute: typeof CustomerLoginRoute
   LoginRoute: typeof LoginRoute
   MediaRoute: typeof MediaRoute
@@ -740,6 +750,13 @@ declare module '@tanstack/react-router' {
       path: '/contact'
       fullPath: '/contact'
       preLoaderRoute: typeof ContactRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/customer-care': {
+      id: '/customer-care'
+      path: '/customer-care'
+      fullPath: '/customer-care'
+      preLoaderRoute: typeof CustomerCarePublicRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/customer-login': {
@@ -1073,6 +1090,7 @@ const rootRouteChildren: RootRouteChildren = {
   CartRoute: CartRoute,
   CheckoutRoute: CheckoutRoute,
   ContactRoute: ContactRoute,
+  CustomerCarePublicRoute: CustomerCarePublicRoute,
   CustomerLoginRoute: CustomerLoginRoute,
   LoginRoute: LoginRoute,
   MediaRoute: MediaRoute,
