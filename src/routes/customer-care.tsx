@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/lib/personal-supabase/client";
 import { ArrowDown, ArrowRight, Check, ChevronRight, ImagePlus, MessageCircle, ShieldCheck, Sparkles, Sprout, Truck, X } from "lucide-react";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { SafeImage } from "@/components/SafeImage";
@@ -42,10 +44,22 @@ function CustomerCareLanding() {
   const [complaintOpen, setComplaintOpen] = useState(false);
   const [draft, setDraft] = useState<ComplaintDraft>({ name: "", phone: "", orderId: "", address: "", category: "", details: "" });
   const [attachments, setAttachments] = useState<{ file: File; previewUrl: string }[]>([]);
+  const [submitting, setSubmitting] = useState(false);
   const addAttachments = (files: FileList | null) => {
     if (!files?.length) return;
+    const selectedFiles = Array.from(files);
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif", "video/mp4", "video/webm", "video/quicktime", "video/x-m4v"];
+    if (selectedFiles.some((file) => !allowedTypes.includes(file.type))) {
+      toast.error("JPG, PNG, WEBP, GIF, MP4, WEBM বা MOV ফাইল দিন।");
+      return;
+    }
+    if (selectedFiles.some((file) => file.size > 25 * 1024 * 1024)) {
+      toast.error("প্রতিটি ফাইল সর্বোচ্চ ২৫ MB হতে পারবে।");
+      return;
+    }
     const remaining = Math.max(0, 5 - attachments.length);
-    const selected = Array.from(files).slice(0, remaining);
+    if (selectedFiles.length > remaining) toast.error("সর্বোচ্চ ৫টি ফাইল যোগ করা যাবে।");
+    const selected = selectedFiles.slice(0, remaining);
     const additions = selected.map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
     setAttachments((old) => [...old, ...additions]);
   };
@@ -60,6 +74,26 @@ function CustomerCareLanding() {
     attachments.forEach((item) => URL.revokeObjectURL(item.previewUrl));
     setAttachments([]);
     setComplaintOpen(false);
+  };
+  const submitComplaint = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      const formData = new FormData();
+      formData.append("payload", JSON.stringify(draft));
+      attachments.forEach(({ file }) => formData.append("files", file, file.name));
+      const { data, error } = await supabase.functions.invoke("customer-care-submit", { body: formData });
+      if (error) throw error;
+      if (!data?.success) throw new Error(data?.error || "অভিযোগ জমা করা যায়নি।");
+      toast.success("আপনার অভিযোগ জমা হয়েছে", { description: `Complaint ID: ${data.complaint_code}` });
+      setDraft({ name: "", phone: "", orderId: "", address: "", category: "", details: "" });
+      closeComplaint();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "অভিযোগ জমা করা যায়নি। আবার চেষ্টা করুন।");
+    } finally {
+      setSubmitting(false);
+    }
   };
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const cfg = { ...defaults, ...((settingsData?.settings?.customer_care as CustomerCareSettings | undefined) ?? {}) };
@@ -188,17 +222,16 @@ function CustomerCareLanding() {
         </div>
 
         {complaintOpen ? (
-          <div className="fixed inset-0 z-[400] flex items-end justify-center bg-[#071b12]/75 p-2 backdrop-blur-md sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeComplaint(); }}>
-            <section role="dialog" aria-modal="true" aria-labelledby="customer-care-complaint-title" className="cc-rise relative flex max-h-[calc(100dvh-16px)] w-full max-w-lg flex-col overflow-hidden rounded-[26px] bg-[#f8fbf8] shadow-[0_30px_100px_rgba(0,0,0,.4)] sm:max-h-[min(90vh,820px)] sm:rounded-[30px]">
-              <div className="shrink-0 bg-[#123d2a] px-4 pb-3.5 pt-4 text-white sm:px-6 sm:pb-5 sm:pt-5">
-                <div className="flex items-center gap-3 pr-1">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e7c779] text-[#173b2b] sm:h-11 sm:w-11 sm:rounded-2xl"><MessageCircle className="h-5 w-5" /></span>
-                  <div className="min-w-0 flex-1"><p className="text-[9px] font-extrabold tracking-[.16em] text-[#e7c779]">SHEIKH SEEDS SUPPORT</p><h2 id="customer-care-complaint-title" className="mt-0.5 text-lg font-black leading-tight sm:text-xl">আপনার অভিযোগ জানান</h2></div>
-                  <button type="button" onClick={closeComplaint} aria-label="পপআপ বন্ধ করুন" title="বন্ধ করুন" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white/35 bg-white/15 text-white shadow-lg transition hover:bg-white/25 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#e7c779]/60"><X className="h-6 w-6" strokeWidth={2.8} /></button>
-                </div>
-                <p className="mt-2.5 pl-1 text-[10px] leading-5 text-emerald-50/85 sm:text-[11px]">নিচের তথ্যগুলো দিয়ে আপনার সমস্যাটি আমাদের জানান।</p>
+          <div className="fixed inset-0 z-[400] flex items-center justify-center bg-[#071b12]/80 p-2 backdrop-blur-md sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget && !submitting) closeComplaint(); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="customer-care-complaint-title" className="relative flex h-[min(92dvh,820px)] max-h-[calc(100dvh-12px)] w-full max-w-lg flex-col overflow-hidden rounded-[26px] bg-[#f8fbf8] shadow-[0_30px_100px_rgba(0,0,0,.4)] sm:rounded-[30px]">
+              <div className="sticky top-0 z-30 shrink-0 bg-[#123d2a] px-4 pb-3.5 pt-4 pr-16 text-white sm:px-6 sm:pb-5 sm:pt-5 sm:pr-20">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e7c779] text-[#173b2b] sm:h-11 sm:w-11 sm:rounded-2xl"><MessageCircle className="h-5 w-5" /></span>
+                <p className="mt-2 text-[9px] font-extrabold tracking-[.16em] text-[#e7c779]">SHEIKH SEEDS SUPPORT</p>
+                <h2 id="customer-care-complaint-title" className="mt-0.5 text-lg font-black leading-tight sm:text-xl">আপনার অভিযোগ জানান</h2>
+                <p className="mt-2 text-[10px] leading-5 text-emerald-50/85 sm:text-[11px]">নিচের তথ্যগুলো দিয়ে আপনার সমস্যাটি আমাদের জানান।</p>
+                <button type="button" onClick={closeComplaint} disabled={submitting} aria-label="পপআপ বন্ধ করুন" title="বন্ধ করুন" className="absolute right-3 top-3 z-50 flex h-12 w-12 items-center justify-center rounded-full border-2 border-white/45 bg-white/20 text-white shadow-xl transition hover:bg-white/30 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#e7c779]/60 disabled:opacity-60 sm:right-5 sm:top-5"><X className="h-7 w-7" strokeWidth={2.8} /></button>
               </div>
-              <form className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3.5 [scrollbar-width:thin] sm:space-y-3 sm:px-6 sm:py-5" onSubmit={(event) => event.preventDefault()}>
+              <form id="customer-care-complaint-form" className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3.5 [scrollbar-width:thin] sm:space-y-3 sm:px-6 sm:py-5" onSubmit={submitComplaint}>
                 <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
                   <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">আপনার পূর্ণ নাম *</span><input required autoComplete="name" value={draft.name} onChange={(e) => update("name", e.target.value)} placeholder="নাম লিখুন" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:h-12 sm:rounded-2xl sm:px-4" /></label>
                   <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">মোবাইল নম্বর *</span><input required type="tel" inputMode="tel" autoComplete="tel" value={draft.phone} onChange={(e) => update("phone", e.target.value)} placeholder="01XXXXXXXXX" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:h-12 sm:rounded-2xl sm:px-4" /></label>
@@ -210,21 +243,29 @@ function CustomerCareLanding() {
                 <div className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/70 p-3">
                   <div className="flex items-center gap-2.5">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700"><ImagePlus className="h-5 w-5" /></span>
-                    <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-slate-700">ছবি বা ভিডিও যুক্ত করুন <span className="font-normal text-slate-400">(ঐচ্ছিক)</span></p><p className="mt-0.5 text-[10px] text-slate-500">সর্বোচ্চ ৫টি ফাইল · ছবি ও ভিডিও</p></div>
-                    <label className="shrink-0 cursor-pointer rounded-xl bg-white px-3 py-2.5 text-[10px] font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-100">ফাইল বাছাই<input type="file" accept="image/*,video/*" multiple disabled={attachments.length >= 5} className="sr-only" onChange={(e) => { addAttachments(e.target.files); e.currentTarget.value = ""; }} /></label>
+                    <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-slate-700">ছবি বা ভিডিও যুক্ত করুন <span className="font-normal text-slate-400">(ঐচ্ছিক)</span></p><p className="mt-0.5 text-[10px] text-slate-500">সর্বোচ্চ ৫টি ফাইল · প্রতিটি ২৫ MB পর্যন্ত</p></div>
+                    <label className="shrink-0 cursor-pointer rounded-xl bg-white px-3 py-2.5 text-[10px] font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-100">ফাইল বাছাই<input type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,video/x-m4v" multiple disabled={attachments.length >= 5 || submitting} className="sr-only" onChange={(e) => { addAttachments(e.target.files); e.currentTarget.value = ""; }} /></label>
                   </div>
                   {attachments.length > 0 ? (
                     <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
                       {attachments.map((item, index) => (
                         <div key={item.previewUrl} className="relative min-w-0 overflow-hidden rounded-xl border border-emerald-100 bg-white">
-                          {item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-[76px] w-full bg-slate-900 object-cover" muted playsInline preload="metadata" /> : <img src={item.previewUrl} alt={item.file.name} className="h-[76px] w-full object-cover" />}
+                          {item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-[72px] w-full bg-slate-900 object-cover" muted playsInline preload="metadata" /> : <img src={item.previewUrl} alt={item.file.name} className="h-[72px] w-full object-cover" />}
                           {item.file.type.startsWith("video/") ? <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[8px] font-bold text-white">ভিডিও</span> : null}
-                          <button type="button" onClick={() => removeAttachment(index)} aria-label={item.file.name + " সরান"} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white shadow"><X className="h-3.5 w-3.5" /></button>
+                          <button type="button" onClick={() => removeAttachment(index)} disabled={submitting} aria-label={item.file.name + " সরান"} className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-black/75 text-white shadow-lg"><X className="h-4 w-4" /></button>
                           <p className="truncate px-1.5 py-1 text-[8px] text-slate-500">{item.file.name}</p>
                         </div>
                       ))}
                     </div>
                   ) : null}
+                  <p className="mt-2 text-[9px] text-slate-500">{attachments.length}/৫টি ফাইল নির্বাচিত{attachments.length >= 5 ? " · সর্বোচ্চ সীমা পূর্ণ" : " · আরও " + (5 - attachments.length) + "টি যোগ করতে পারবেন"}</p>
+                </div>
+                <div className="flex items-start gap-2 rounded-xl bg-[#edf4ed] px-3 py-2.5 text-[10px] leading-5 text-[#54705d]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" /> আপনার তথ্য শুধুমাত্র অভিযোগ সংক্রান্ত সহায়তার জন্য ব্যবহার করা হবে।</div>
+              </form>
+              <div className="z-20 shrink-0 border-t border-slate-100 bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:py-4"><button type="submit" form="customer-care-complaint-form" disabled={submitting} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#174c35] px-4 text-xs font-black text-white shadow-sm transition hover:bg-[#205a40] disabled:cursor-wait disabled:opacity-60 sm:min-h-12 sm:rounded-2xl sm:text-sm"><MessageCircle className="h-4 w-4" /> {submitting ? "জমা হচ্ছে…" : "অভিযোগ জমা দিন"}</button><p className="mt-1.5 text-center text-[9px] text-slate-400">সাবমিট করলে আপনার অভিযোগ Customer Care ইনবক্সে পৌঁছে যাবে।</p></div>
+            </section>
+          </div>
+        ) : null}
                   <p className="mt-2 text-[9px] text-slate-500">{attachments.length}/৫টি ফাইল নির্বাচিত{attachments.length >= 5 ? " · সর্বোচ্চ সীমা পূর্ণ" : " · আরও " + (5 - attachments.length) + "টি যোগ করতে পারবেন"}</p>
                 </div>
                 <div className="flex items-start gap-2 rounded-xl bg-[#edf4ed] px-3 py-2.5 text-[10px] leading-5 text-[#54705d]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" /> আপনার তথ্য শুধুমাত্র অভিযোগ সংক্রান্ত সহায়তার জন্য ব্যবহার করা হবে।</div>

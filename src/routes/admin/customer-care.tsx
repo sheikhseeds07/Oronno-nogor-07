@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ClipboardList, Headset, PanelsTopLeft, Save, ExternalLink, Eye } from "lucide-react";
+import { ClipboardList, Headset, PanelsTopLeft, Save, ExternalLink, Eye, X, Image as ImageIcon, Video, Clock3, CheckCircle2, PauseCircle } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { supabase } from "@/lib/personal-supabase/client";
 import { toast } from "sonner";
@@ -38,6 +38,12 @@ const defaults: CustomerCareSettings = {
   ],
 };
 type SettingsRow = { id: string | number; settings: Record<string, unknown> | null };
+type ComplaintRow = {
+  id: string; complaint_no: number; customer_name: string; phone: string; order_id: string | null;
+  address: string; category: string; details: string;
+  attachments: { path: string; name: string; mime_type: string; size: number }[];
+  status: "Processing" | "Hold" | "Complete"; admin_notes: string | null; created_at: string;
+};
 
 export const Route = createFileRoute("/admin/customer-care")({ component: CustomerCarePage });
 
@@ -50,6 +56,47 @@ function CustomerCarePage() {
   const qc = useQueryClient();
   const [draft, setDraft] = useState<CustomerCareSettings>(defaults);
   const [saving, setSaving] = useState(false);
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [activeComplaint, setActiveComplaint] = useState<ComplaintRow | null>(null);
+  const [activeStatus, setActiveStatus] = useState<ComplaintRow["status"]>("Processing");
+  const [adminNote, setAdminNote] = useState("");
+  const [activeMedia, setActiveMedia] = useState<{ url: string; mime_type: string; name: string }[]>([]);
+  const [mediaLoading, setMediaLoading] = useState(false);
+  const [updatingComplaint, setUpdatingComplaint] = useState(false);
+  const complaintsQuery = useQuery({
+    queryKey: ["customer-care-complaints-admin"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("customer_care_complaints").select("*").order("created_at", { ascending: false }).limit(100);
+      if (error) throw error;
+      return (data ?? []) as ComplaintRow[];
+    },
+    staleTime: 15_000,
+    refetchInterval: 30_000,
+  });
+  const complaints = complaintsQuery.data ?? [];
+  const filteredComplaints = statusFilter === "All" ? complaints : complaints.filter((item) => item.status === statusFilter);
+  const complaintCounts = {
+    Processing: complaints.filter((item) => item.status === "Processing").length,
+    Hold: complaints.filter((item) => item.status === "Hold").length,
+    Complete: complaints.filter((item) => item.status === "Complete").length,
+  };
+  useEffect(() => {
+    let cancelled = false;
+    async function loadMedia() {
+      if (!activeComplaint) { setActiveMedia([]); return; }
+      setMediaLoading(true);
+      const items = await Promise.all((activeComplaint.attachments ?? []).map(async (item) => {
+        const { data, error } = await supabase.storage.from("customer-care-media").createSignedUrl(item.path, 60 * 60);
+        return !error && data?.signedUrl ? { url: data.signedUrl, mime_type: item.mime_type, name: item.name } : null;
+      }));
+      if (!cancelled) {
+        setActiveMedia(items.filter((item): item is { url: string; mime_type: string; name: string } => Boolean(item)));
+        setMediaLoading(false);
+      }
+    }
+    void loadMedia();
+    return () => { cancelled = true; };
+  }, [activeComplaint]);
   const { data: rows, isLoading, error } = useQuery({
     queryKey: ["customer-care-settings-admin"],
     queryFn: async () => {
@@ -65,6 +112,28 @@ function CustomerCarePage() {
     setDraft({ ...defaults, ...((merged.customer_care as Partial<CustomerCareSettings> | undefined) ?? {}) });
   }, [rows]);
   const set = (key: keyof CustomerCareSettings, value: string) => setDraft((current) => ({ ...current, [key]: value }));
+  const openComplaint = (item: ComplaintRow) => {
+    setActiveComplaint(item);
+    setActiveStatus(item.status);
+    setAdminNote(item.admin_notes ?? "");
+  };
+  const saveComplaint = async () => {
+    if (!activeComplaint) return;
+    setUpdatingComplaint(true);
+    try {
+      const { error } = await (supabase as any).from("customer_care_complaints")
+        .update({ status: activeStatus, admin_notes: adminNote.trim() || null, updated_at: new Date().toISOString() })
+        .eq("id", activeComplaint.id);
+      if (error) throw error;
+      toast.success("অভিযোগের তথ্য আপডেট হয়েছে");
+      setActiveComplaint(null);
+      await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "অভিযোগ আপডেট করা যায়নি");
+    } finally {
+      setUpdatingComplaint(false);
+    }
+  };
   const save = async () => {
     setSaving(true);
     try {
@@ -94,9 +163,62 @@ function CustomerCarePage() {
           <div><h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Customer Care</h1><p className="mt-1 text-sm text-slate-500">কাস্টমার কেয়ারের অভিযোগ ও পাবলিক পেজ পরিচালনা করুন।</p></div>
         </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex min-h-32 items-start gap-4 rounded-2xl border border-amber-100 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><ClipboardList className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-slate-900">অভিযোগ</h2><p className="mt-1 text-sm leading-6 text-slate-500">অভিযোগ গ্রহণ ও সমাধান ব্যবস্থাপনা পরবর্তী ধাপে যুক্ত হবে।</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">পরবর্তী ধাপ</span></div></div>
+          <a href="#customer-care-inbox" className="flex min-h-32 items-start gap-4 rounded-2xl border border-amber-100 bg-white p-5 shadow-sm transition hover:border-amber-300 hover:shadow-md"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><ClipboardList className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-slate-900">অভিযোগ ইনবক্স</h2><p className="mt-1 text-sm leading-6 text-slate-500">নতুন অভিযোগ দেখুন, যাচাই করুন এবং সমাধানের স্ট্যাটাস আপডেট করুন।</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{complaintCounts.Processing}টি Processing</span></div></a>
           <div className="flex min-h-32 items-start gap-4 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><PanelsTopLeft className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-slate-900">ল্যান্ডিং পেজ</h2><p className="mt-1 text-sm leading-6 text-slate-500">নিচের সেটিংস থেকে কাস্টমারদের জন্য পাবলিক পেজের লেখা ও লিংক নিয়ন্ত্রণ করুন।</p><a href="/customer-care" target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-emerald-700">পেজ দেখুন <ExternalLink className="h-3.5 w-3.5" /></a></div></div>
         </div>
+        <section id="customer-care-inbox" className="overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+            <div><h2 className="font-bold text-slate-900">গ্রাহকের অভিযোগ ইনবক্স</h2><p className="mt-1 text-xs text-slate-500">ওয়েবসাইট থেকে জমা হওয়া অভিযোগ এখানে দেখা ও পরিচালনা করুন।</p></div>
+            <button type="button" onClick={() => complaintsQuery.refetch()} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">রিফ্রেশ</button>
+          </div>
+          <div className="grid grid-cols-3 gap-2 p-4 sm:gap-3 sm:p-5">
+            <div className="rounded-xl bg-blue-50 p-3"><div className="flex items-center gap-1.5 text-[10px] font-bold text-blue-700"><Clock3 className="h-3.5 w-3.5"/> Processing</div><p className="mt-1 text-2xl font-black text-blue-900">{complaintCounts.Processing}</p></div>
+            <div className="rounded-xl bg-amber-50 p-3"><div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-700"><PauseCircle className="h-3.5 w-3.5"/> Hold</div><p className="mt-1 text-2xl font-black text-amber-900">{complaintCounts.Hold}</p></div>
+            <div className="rounded-xl bg-emerald-50 p-3"><div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5"/> Complete</div><p className="mt-1 text-2xl font-black text-emerald-900">{complaintCounts.Complete}</p></div>
+          </div>
+          <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
+            {["All","Processing","Hold","Complete"].map((status) => <button key={status} type="button" onClick={() => setStatusFilter(status)} className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${statusFilter === status ? "bg-[#174c35] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{status === "All" ? "সব অভিযোগ" : status}</button>)}
+          </div>
+          <div className="divide-y divide-slate-100 border-t border-slate-100">
+            {complaintsQuery.isLoading ? <p className="p-5 text-sm text-slate-500">অভিযোগ লোড হচ্ছে…</p> : null}
+            {complaintsQuery.error ? <p className="p-5 text-sm text-red-600">অভিযোগ লোড করা যায়নি: {complaintsQuery.error instanceof Error ? complaintsQuery.error.message : "Unknown error"}</p> : null}
+            {!complaintsQuery.isLoading && !complaintsQuery.error && filteredComplaints.length === 0 ? <div className="p-8 text-center"><ClipboardList className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm font-semibold text-slate-600">এই তালিকায় কোনো অভিযোগ নেই</p></div> : null}
+            {filteredComplaints.map((item) => (
+              <div key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-black text-emerald-800">CC-{String(item.created_at).slice(2,10).replaceAll("-","")}-{String(item.complaint_no).padStart(6,"0")}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.status === "Complete" ? "bg-emerald-100 text-emerald-800" : item.status === "Hold" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}`}>{item.status}</span></div>
+                  <p className="mt-1.5 truncate text-sm font-bold text-slate-900">{item.customer_name} · {item.phone}</p>
+                  <p className="mt-0.5 truncate text-xs text-slate-500">{item.category}{item.order_id ? ` · অর্ডার: ${item.order_id}` : ""}</p>
+                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{item.details}</p>
+                  <p className="mt-1 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("bn-BD")} · {(item.attachments ?? []).length}টি মিডিয়া</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <select aria-label="অভিযোগের স্ট্যাটাস" value={item.status} onChange={async (e) => { const { error } = await (supabase as any).from("customer_care_complaints").update({ status: e.target.value, updated_at: new Date().toISOString() }).eq("id", item.id); if (error) toast.error(error.message); else { toast.success("স্ট্যাটাস আপডেট হয়েছে"); await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] }); } }} className="min-h-10 min-w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select>
+                  <button type="button" onClick={() => openComplaint(item)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#174c35] px-3 text-xs font-bold text-white"><Eye className="h-3.5 w-3.5"/> বিস্তারিত</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+        {activeComplaint ? (
+          <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setActiveComplaint(null); }}>
+            <section role="dialog" aria-modal="true" className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6"><div><p className="text-[10px] font-bold tracking-wider text-emerald-700">CUSTOMER CARE COMPLAINT</p><h2 className="mt-1 text-lg font-black text-slate-900">CC-{String(activeComplaint.created_at).slice(2,10).replaceAll("-","")}-{String(activeComplaint.complaint_no).padStart(6,"0")}</h2></div><button type="button" onClick={() => setActiveComplaint(null)} aria-label="বন্ধ করুন" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700"><X className="h-5 w-5"/></button></header>
+              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {[["নাম",activeComplaint.customer_name],["মোবাইল",activeComplaint.phone],["অর্ডার আইডি",activeComplaint.order_id || "—"],["অভিযোগের ধরন",activeComplaint.category],["ঠিকানা",activeComplaint.address],["জমার সময়",new Date(activeComplaint.created_at).toLocaleString("bn-BD")]].map(([label,value]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-semibold text-slate-500">{label}</p><p className="mt-1 break-words text-sm font-semibold text-slate-800">{value}</p></div>)}
+                </div>
+                <div><p className="text-xs font-bold text-slate-600">সমস্যার বিস্তারিত</p><p className="mt-1 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-800">{activeComplaint.details}</p></div>
+                <div><p className="text-xs font-bold text-slate-600">ছবি / ভিডিও ({(activeComplaint.attachments ?? []).length})</p>
+                  {mediaLoading ? <p className="mt-2 text-xs text-slate-500">মিডিয়া লোড হচ্ছে…</p> : null}
+                  {activeMedia.length ? <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">{activeMedia.map((media) => <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{media.mime_type.startsWith("video/") ? <video src={media.url} controls playsInline className="h-32 w-full bg-black object-contain"/> : <img src={media.url} alt={media.name} className="h-32 w-full object-cover"/>}<p className="truncate px-2 py-1.5 text-[10px] text-slate-600">{media.name}</p></a>)}</div> : !mediaLoading && <p className="mt-2 text-xs text-slate-400">কোনো মিডিয়া যুক্ত নেই</p>}
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অভিযোগের স্ট্যাটাস</span><select value={activeStatus} onChange={(e) => setActiveStatus(e.target.value as ComplaintRow["status"])} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select></label><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অ্যাডমিন নোট / সমাধানের তথ্য</span><textarea rows={2} value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="সমাধানের তথ্য লিখুন…" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"/></label></div>
+              </div>
+              <footer className="shrink-0 border-t border-slate-100 bg-white p-4 sm:px-6"><button type="button" onClick={saveComplaint} disabled={updatingComplaint} className="w-full rounded-xl bg-[#174c35] px-4 py-3 text-sm font-bold text-white disabled:opacity-60">{updatingComplaint ? "সংরক্ষণ হচ্ছে…" : "পরিবর্তন সংরক্ষণ করুন"}</button></footer>
+            </section>
+          </div>
+        ) : null}
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4"><div><h2 className="font-bold text-slate-900">ল্যান্ডিং পেজের কনটেন্ট</h2><p className="mt-1 text-xs text-slate-500">এখানে পরিবর্তন করলে পাবলিক Customer Care পেজে দেখাবে।</p></div><a href="/customer-care" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700"><Eye className="h-4 w-4" /> Preview</a></div>
           <div className="space-y-5 p-5">
