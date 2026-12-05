@@ -150,45 +150,43 @@ function CustomerCarePage() {
   return (
     <AdminLayout>
       <section className="mx-auto max-w-5xl space-y-5">
-        <div className="flex items-center gap-3 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm sm:p-6">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><Headset className="h-6 w-6" /></div>
-          <div><h1 className="text-xl font-bold text-slate-900 sm:text-2xl">Customer Care</h1><p className="mt-1 text-sm text-slate-500">কাস্টমার কেয়ারের অভিযোগ ও পাবলিক পেজ পরিচালনা করুন।</p></div>
-        </div>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <a href="#customer-care-inbox" className="flex min-h-32 items-start gap-4 rounded-2xl border border-amber-100 bg-white p-5 shadow-sm transition hover:border-amber-300 hover:shadow-md"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><ClipboardList className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-slate-900">অভিযোগ ইনবক্স</h2><p className="mt-1 text-sm leading-6 text-slate-500">নতুন অভিযোগ দেখুন, যাচাই করুন এবং সমাধানের স্ট্যাটাস আপডেট করুন।</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{complaintCounts.Processing}টি Processing</span></div></a>
           <div className="flex min-h-32 items-start gap-4 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><PanelsTopLeft className="h-5 w-5" /></div><div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-slate-900">ল্যান্ডিং পেজ</h2><p className="mt-1 text-sm leading-6 text-slate-500">পাবলিক Customer Care পেজের কনটেন্ট পরিচালনা করুন।</p><div className="mt-3 flex flex-wrap items-center gap-2"><a href="/customer-care" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">পেজ দেখুন <ExternalLink className="h-3.5 w-3.5" /></a><button type="button" onClick={() => setContentEditorOpen(true)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800"><Save className="h-3.5 w-3.5" /> এডিট</button></div></div></div>
         </div>
-        <section id="customer-care-inbox" className="overflow-hidden rounded-2xl border border-amber-100 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-            <div><h2 className="font-bold text-slate-900">গ্রাহকের অভিযোগ ইনবক্স</h2><p className="mt-1 text-xs text-slate-500">ওয়েবসাইট থেকে জমা হওয়া অভিযোগ এখানে দেখা ও পরিচালনা করুন।</p></div>
-            <button type="button" onClick={() => complaintsQuery.refetch()} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700">রিফ্রেশ</button>
+        <section id="customer-care-inbox" className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_12px_36px_-26px_rgba(15,23,42,.35)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#123d2a] to-[#1c5a3d] px-4 py-5 text-white sm:px-6">
+            <div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl border border-white/15 bg-white/10"><ClipboardList className="h-5 w-5 text-[#e7c779]" /></span><div><p className="text-[10px] font-bold tracking-[.16em] text-emerald-100/75">CUSTOMER SUPPORT</p><h2 className="mt-0.5 text-lg font-black">গ্রাহকের অভিযোগ ইনবক্স</h2><p className="mt-0.5 text-[11px] text-emerald-50/75">অভিযোগ যাচাই, স্ট্যাটাস ও সমাধান পরিচালনা করুন</p></div></div>
+            <button type="button" onClick={() => complaintsQuery.refetch()} disabled={complaintsQuery.isFetching} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3.5 py-2.5 text-xs font-bold text-white transition hover:bg-white/15 disabled:opacity-60"><span className={complaintsQuery.isFetching ? "animate-spin" : ""}>↻</span> {complaintsQuery.isFetching ? "লোড হচ্ছে…" : "রিফ্রেশ"}</button>
           </div>
-          <div className="grid grid-cols-3 gap-2 p-4 sm:gap-3 sm:p-5">
-            <div className="rounded-xl bg-blue-50 p-3"><div className="flex items-center gap-1.5 text-[10px] font-bold text-blue-700"><Clock3 className="h-3.5 w-3.5"/> Processing</div><p className="mt-1 text-2xl font-black text-blue-900">{complaintCounts.Processing}</p></div>
-            <div className="rounded-xl bg-amber-50 p-3"><div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-700"><PauseCircle className="h-3.5 w-3.5"/> Hold</div><p className="mt-1 text-2xl font-black text-amber-900">{complaintCounts.Hold}</p></div>
-            <div className="rounded-xl bg-emerald-50 p-3"><div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5"/> Complete</div><p className="mt-1 text-2xl font-black text-emerald-900">{complaintCounts.Complete}</p></div>
+          <div className="grid grid-cols-3 gap-2.5 border-b border-slate-100 bg-slate-50/70 p-3 sm:gap-4 sm:p-5">
+            <div className="rounded-2xl border border-blue-100 bg-white p-3 shadow-sm sm:p-4"><div className="flex items-center gap-1.5 text-[10px] font-bold text-blue-700 sm:text-xs"><Clock3 className="h-3.5 w-3.5"/> Processing</div><p className="mt-2 text-2xl font-black tabular-nums text-slate-900 sm:text-3xl">{complaintCounts.Processing}</p><p className="mt-0.5 text-[9px] text-slate-400 sm:text-[10px]">চলমান অভিযোগ</p></div>
+            <div className="rounded-2xl border border-amber-100 bg-white p-3 shadow-sm sm:p-4"><div className="flex items-center gap-1.5 text-[10px] font-bold text-amber-700 sm:text-xs"><PauseCircle className="h-3.5 w-3.5"/> Hold</div><p className="mt-2 text-2xl font-black tabular-nums text-slate-900 sm:text-3xl">{complaintCounts.Hold}</p><p className="mt-0.5 text-[9px] text-slate-400 sm:text-[10px]">অপেক্ষমাণ অভিযোগ</p></div>
+            <div className="rounded-2xl border border-emerald-100 bg-white p-3 shadow-sm sm:p-4"><div className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 sm:text-xs"><CheckCircle2 className="h-3.5 w-3.5"/> Complete</div><p className="mt-2 text-2xl font-black tabular-nums text-slate-900 sm:text-3xl">{complaintCounts.Complete}</p><p className="mt-0.5 text-[9px] text-slate-400 sm:text-[10px]">সমাধান সম্পন্ন</p></div>
           </div>
-          <div className="flex flex-wrap gap-2 px-4 pb-4 sm:px-5">
-            {["All","Processing","Hold","Complete"].map((status) => <button key={status} type="button" onClick={() => setStatusFilter(status)} className={`rounded-full px-3.5 py-2 text-xs font-bold transition ${statusFilter === status ? "bg-[#174c35] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}>{status === "All" ? "সব অভিযোগ" : status}</button>)}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-5">
+            <div><h3 className="text-sm font-extrabold text-slate-800">অভিযোগের তালিকা</h3><p className="mt-0.5 text-[10px] text-slate-400">মোট {complaints.length}টি অভিযোগ</p></div>
+            <div className="flex max-w-full flex-wrap gap-1.5 rounded-xl bg-slate-100 p-1">
+              {["All","Processing","Hold","Complete"].map((status) => <button key={status} type="button" onClick={() => setStatusFilter(status)} className={`rounded-lg px-3 py-2 text-[10px] font-bold transition sm:text-xs ${statusFilter === status ? "bg-white text-[#174c35] shadow-sm" : "text-slate-500 hover:text-slate-800"}`}>{status === "All" ? "সব" : status}</button>)}
+            </div>
           </div>
-          <div className="divide-y divide-slate-100 border-t border-slate-100">
-            {complaintsQuery.isLoading ? <p className="p-5 text-sm text-slate-500">অভিযোগ লোড হচ্ছে…</p> : null}
-            {complaintsQuery.error ? <p className="p-5 text-sm text-red-600">অভিযোগ লোড করা যায়নি: {complaintsQuery.error instanceof Error ? complaintsQuery.error.message : "Unknown error"}</p> : null}
-            {!complaintsQuery.isLoading && !complaintsQuery.error && filteredComplaints.length === 0 ? <div className="p-8 text-center"><ClipboardList className="mx-auto h-8 w-8 text-slate-300"/><p className="mt-2 text-sm font-semibold text-slate-600">এই তালিকায় কোনো অভিযোগ নেই</p></div> : null}
+          <div className="border-t border-slate-100">
+            {complaintsQuery.isLoading ? <p className="p-6 text-center text-sm text-slate-500">অভিযোগ লোড হচ্ছে…</p> : null}
+            {complaintsQuery.error ? <p className="p-6 text-sm text-red-600">অভিযোগ লোড করা যায়নি: {complaintsQuery.error instanceof Error ? complaintsQuery.error.message : "Unknown error"}</p> : null}
+            {!complaintsQuery.isLoading && !complaintsQuery.error && filteredComplaints.length === 0 ? <div className="p-10 text-center"><span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-400"><ClipboardList className="h-6 w-6"/></span><p className="mt-3 text-sm font-bold text-slate-700">এই তালিকায় কোনো অভিযোগ নেই</p><p className="mt-1 text-xs text-slate-400">নতুন অভিযোগ এলে এখানে দেখা যাবে।</p></div> : null}
             {filteredComplaints.map((item) => (
-              <div key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2"><span className="text-xs font-black text-emerald-800">CC-{String(item.created_at).slice(2,10).replaceAll("-","")}-{String(item.complaint_no).padStart(6,"0")}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${item.status === "Complete" ? "bg-emerald-100 text-emerald-800" : item.status === "Hold" ? "bg-amber-100 text-amber-800" : "bg-blue-100 text-blue-800"}`}>{item.status}</span></div>
-                  <p className="mt-1.5 truncate text-sm font-bold text-slate-900">{item.customer_name} · {item.phone}</p>
-                  <p className="mt-0.5 truncate text-xs text-slate-500">{item.category}{item.order_id ? ` · অর্ডার: ${item.order_id}` : ""}</p>
-                  <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-500">{item.details}</p>
-                  <p className="mt-1 text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("bn-BD")} · {(item.attachments ?? []).length}টি মিডিয়া</p>
+              <article key={item.id} className="grid gap-3 border-b border-slate-100 px-4 py-4 transition hover:bg-slate-50/70 last:border-b-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-5">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><span className="rounded-md bg-slate-100 px-2 py-1 text-[10px] font-extrabold tracking-wide text-slate-600">CC-{String(item.created_at).slice(2,10).replaceAll("-","")}-{String(item.complaint_no).padStart(6,"0")}</span><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold ${item.status === "Complete" ? "bg-emerald-50 text-emerald-700" : item.status === "Hold" ? "bg-amber-50 text-amber-700" : "bg-blue-50 text-blue-700"}`}><span className={`h-1.5 w-1.5 rounded-full ${item.status === "Complete" ? "bg-emerald-500" : item.status === "Hold" ? "bg-amber-500" : "bg-blue-500"}`}/>{item.status}</span><span className="text-[10px] text-slate-400">{new Date(item.created_at).toLocaleString("bn-BD")}</span></div>
+                  <p className="mt-2 truncate text-sm font-extrabold text-slate-900">{item.customer_name}</p>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500"><span>{item.phone}</span><span>{item.category}</span>{item.order_id ? <span>অর্ডার: {item.order_id}</span> : null}<span>{(item.attachments ?? []).length}টি মিডিয়া</span></div>
+                  <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{item.details}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-2">
-                  <select aria-label="অভিযোগের স্ট্যাটাস" value={item.status} onChange={async (e) => { const { error } = await (supabase as any).from("customer_care_complaints").update({ status: e.target.value, updated_at: new Date().toISOString() }).eq("id", item.id); if (error) toast.error(error.message); else { toast.success("স্ট্যাটাস আপডেট হয়েছে"); await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] }); } }} className="min-h-10 min-w-28 rounded-lg border border-slate-200 bg-white px-2 text-xs font-semibold text-slate-700"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select>
-                  <button type="button" onClick={() => openComplaint(item)} className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#174c35] px-3 text-xs font-bold text-white"><Eye className="h-3.5 w-3.5"/> বিস্তারিত</button>
+                <div className="flex items-center gap-2 sm:justify-end">
+                  <select aria-label="অভিযোগের স্ট্যাটাস" value={item.status} onChange={async (e) => { const { error } = await (supabase as any).from("customer_care_complaints").update({ status: e.target.value, updated_at: new Date().toISOString() }).eq("id", item.id); if (error) toast.error(error.message); else { toast.success("স্ট্যাটাস আপডেট হয়েছে"); await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] }); } }} className="min-h-10 min-w-28 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 sm:flex-none"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select>
+                  <button type="button" onClick={() => openComplaint(item)} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#174c35] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#226344]"><Eye className="h-3.5 w-3.5"/> বিস্তারিত</button>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         </section>
