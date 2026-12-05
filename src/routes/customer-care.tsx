@@ -117,53 +117,43 @@ function CustomerCareLanding() {
               <ChevronRight className="relative h-5 w-5 shrink-0 text-white/50 sm:absolute sm:right-5 sm:top-5" />
             </button>
 
-            <div className="group relative isolate flex min-h-[154px] flex-col gap-3 overflow-hidden rounded-[25px] border border-[#e7d9b7] bg-gradient-to-br from-[#fffdf7] via-[#fbf5e7] to-[#f0e4c8] p-5 text-left shadow-[0_15px_38px_-25px_rgba(119,88,33,.45)] sm:min-h-[180px]">
-              <span className="pointer-events-none absolute -right-9 -top-10 h-36 w-36 rounded-full bg-[#dfc98f]/25 blur-2xl transition duration-500 group-hover:scale-125" />
-              <span className="cc-float relative flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-[20px] bg-[#e4d09c] text-[#765a22] shadow-sm"><Sprout className="h-7 w-7" /></span>
-              <span className="relative flex items-center gap-3"><span className="cc-float flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[18px] bg-[#e4d09c] text-[#765a22] shadow-sm"><Sprout className="h-6 w-6" /></span><span className="min-w-0"><span className="block text-[19px] font-black tracking-tight text-[#4a3b1e]">নতুন বীজ কিনুন</span><span className="mt-1 block text-[11px] leading-5 text-[#776b50]">দেশি ও বিদেশ থেকে আমদানিকৃত ইম্পোর্টেড বীজ সংগ্রহ করুন।</span></span></span>
-              <div className="relative grid grid-cols-2 gap-2 text-[10px] font-extrabold text-[#725a2b] sm:grid-cols-3">
-                <a href="/" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">হোম পেজ <ArrowRight className="ml-1 inline h-3 w-3" /></a>
-                <a href="/shop" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">সকল বীজ <ArrowRight className="ml-1 inline h-3 w-3" /></a>
-                <a href="/offers" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">সকল অফার <ArrowRight className="ml-1 inline h-3 w-3" /></a>
-                <a href="/about" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">আমাদের সম্পর্কে</a>
-                <a href="/contact" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">যোগাযোগ</a>
-                <a href="/profile" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">আমার অ্যাকাউন্ট</a>
+            <div className="relative flex min-h-[154px] flex-col justify-between gap-3 overflow-hidden rounded-[25px] border border-[#e7d9b7] bg-gradient-to-br from-[#fffdf7] to-[#f3e9d2] p-4 shadow-[0_12px_30px_-23px_rgba(119,88,33,.5)] sm:min-h-[180px] sm:p-5">
+              <div className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-[#dfc98f]/25 blur-2xl" />
+              <div className="relative flex items-center gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#e8d8ad] text-[#765a22]"><Sprout className="h-5 w-5" /></span>
+                <div className="min-w-0"><h3 className="text-[17px] font-black tracking-tight text-[#4a3b1e]">নতুন বীজ কিনুন</h3><p className="mt-1 text-[11px] leading-[1.65] text-[#776b50]">দেশি ও বিদেশি আমদানিকৃত বীজ সংগ্রহ করুন।</p></div>
               </div>
+              <a href="/shop" className="relative inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl bg-[#173f2d] px-4 text-[12px] font-extrabold text-white shadow-sm transition hover:bg-[#24583d] active:scale-[.98]">কিনুন <ArrowRight className="h-4 w-4" /></a>
             </div>
           </section>
 
-          <section className="cc-rise mt-8 overflow-hidden rounded-[26px] border border-[#e1e9df] bg-white shadow-[0_14px_35px_-28px_rgba(20,60,40,.45)]">
-            <div className="border-b border-[#edf1eb] px-5 py-5 sm:px-6">
-              <p className="text-[9px] font-black tracking-[.2em] text-emerald-700">SEED CARE & SUPPORT</p>
-              <h2 className="mt-1 text-xl font-black tracking-tight text-[#173b2b]">কেনাকাটার আগে ও পরে যা জানা জরুরি</h2>
-              <p className="mt-1.5 text-[11px] leading-5 text-slate-500">গ্যারান্টি, বপন ও অর্ডার সংক্রান্ত প্রয়োজনীয় তথ্য এক জায়গায়।</p>
+          <section className="cc-rise mt-7 overflow-hidden rounded-[26px] border border-[#dfe9df] bg-white shadow-[0_14px_35px_-28px_rgba(20,60,40,.45)]">
+            <div className="flex items-center gap-3 border-b border-[#edf1eb] px-4 py-4 sm:px-5">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#edf5ed] text-[#24583d]"><ShieldCheck className="h-5 w-5" /></span>
+              <div><p className="text-[9px] font-extrabold tracking-[.16em] text-emerald-700">OUR COMMITMENT</p><h2 className="mt-0.5 text-[17px] font-black text-[#173b2b]">বীজের গ্যারান্টি ও প্রয়োজনীয় তথ্য</h2></div>
             </div>
-            <div className="grid grid-cols-1 gap-2.5 p-4 sm:grid-cols-3 sm:p-5">
-              <div className="rounded-2xl bg-[#f0f6ef] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-emerald-800 shadow-sm"><ShieldCheck className="h-5 w-5" /></span><h3 className="mt-3 text-[13px] font-extrabold text-[#214631]">বীজের গ্যারান্টি</h3><p className="mt-1 text-[10px] leading-5 text-[#65766a]">বীজ থেকে চারা না হলে প্রযোজ্য শর্ত অনুযায়ী টাকা ফেরতের সহায়তা।</p></div>
-              <div className="rounded-2xl bg-[#f8f5eb] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-[#80652e] shadow-sm"><Sprout className="h-5 w-5" /></span><h3 className="mt-3 text-[13px] font-extrabold text-[#514323]">বপন ও পরিচর্যা</h3><p className="mt-1 text-[10px] leading-5 text-[#7a705b]">বীজের ধরন অনুযায়ী বপন, পানি ও পরিচর্যার নিয়ম মেনে চলুন।</p></div>
-              <div className="rounded-2xl bg-[#f1f4f7] p-4"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-slate-700 shadow-sm"><MessageCircle className="h-5 w-5" /></span><h3 className="mt-3 text-[13px] font-extrabold text-slate-700">সহজ অভিযোগ</h3><p className="mt-1 text-[10px] leading-5 text-slate-500">অর্ডার আইডি ও সমস্যার বিবরণ দিলে যাচাই করতে সুবিধা হবে।</p></div>
-            </div>
-            <div className="px-4 pb-5 sm:px-5">
-              <div className="overflow-hidden rounded-2xl border border-[#e7ece6]">
-                <div className="grid grid-cols-[.82fr_1.5fr] bg-[#173f2d] px-3.5 py-3 text-[10px] font-extrabold text-white"><span>বিষয়</span><span>যা জানা প্রয়োজন</span></div>
-                <div className="divide-y divide-[#edf1eb] text-[10px] leading-5">
-                  <div className="grid grid-cols-[.82fr_1.5fr] gap-2 px-3.5 py-3"><span className="font-bold text-[#315740]">গ্যারান্টি</span><span className="text-slate-600">বীজ বপনের নিয়ম ও প্রযোজ্য শর্ত অনুসরণ করে সমস্যা হলে অভিযোগ জানান।</span></div>
-                  <div className="grid grid-cols-[.82fr_1.5fr] gap-2 bg-[#fafcf9] px-3.5 py-3"><span className="font-bold text-[#315740]">প্রয়োজনীয় তথ্য</span><span className="text-slate-600">মোবাইল নম্বর, অর্ডার আইডি এবং প্রয়োজনে পণ্যের ছবি।</span></div>
-                  <div className="grid grid-cols-[.82fr_1.5fr] gap-2 px-3.5 py-3"><span className="font-bold text-[#315740]">অফার</span><span className="text-slate-600">২৪ প্রকারের সঙ্গে আরও ২৪ প্রকার ফ্রি; মোট ৪৮ প্রকার বীজ।</span></div>
+            <div className="p-4 sm:p-5">
+              <div className="rounded-2xl border border-[#dce9dc] bg-gradient-to-r from-[#f2f8f1] to-[#fbfcf8] p-4">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-800 shadow-sm"><ShieldCheck className="h-5 w-5" /></span>
+                  <div className="min-w-0"><h3 className="text-[14px] font-black text-[#214631]">বীজ থেকে চারা না হলে?</h3><p className="mt-1 text-[11px] leading-5 text-[#65766a]">বপনের নিয়ম অনুসরণ করার পরও সমস্যা হলে অর্ডার আইডি ও প্রয়োজনীয় তথ্যসহ অভিযোগ জানান। প্রযোজ্য শর্ত অনুযায়ী সহায়তা ও টাকা ফেরতের বিষয়টি যাচাই করা হবে।</p><p className="mt-2 text-[9px] font-semibold text-[#8a987f]">পণ্যের নির্দিষ্ট গ্যারান্টি নীতিমালা প্রযোজ্য।</p></div>
                 </div>
               </div>
-              <p className="mt-2 px-1 text-[9px] leading-4 text-slate-400">গ্যারান্টি ও টাকা ফেরতের ক্ষেত্রে পণ্যের নির্দিষ্ট শর্তাবলি প্রযোজ্য।</p>
+              <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <div className="flex items-start gap-2.5 rounded-xl bg-[#f8faf7] px-3.5 py-3"><Sprout className="mt-0.5 h-4 w-4 shrink-0 text-[#64836a]" /><div><p className="text-[11px] font-extrabold text-[#315740]">বপন ও পরিচর্যা</p><p className="mt-1 text-[10px] leading-5 text-slate-500">বীজের প্যাকেটের নির্দেশনা মেনে বপন, পানি ও পরিচর্যা করুন।</p></div></div>
+                <div className="flex items-start gap-2.5 rounded-xl bg-[#f8faf7] px-3.5 py-3"><MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#64836a]" /><div><p className="text-[11px] font-extrabold text-[#315740]">অভিযোগ জানাতে</p><p className="mt-1 text-[10px] leading-5 text-slate-500">মোবাইল নম্বর, অর্ডার আইডি ও সমস্যার ছবি থাকলে যুক্ত করুন।</p></div></div>
+              </div>
             </div>
           </section>
 
           <section className="cc-rise mt-5 rounded-[26px] border border-[#e1e9df] bg-white p-4 shadow-[0_14px_35px_-28px_rgba(20,60,40,.45)] sm:p-5">
-            <div className="mb-4 flex items-end justify-between gap-3 px-1">
-              <div><p className="text-[9px] font-black tracking-[.2em] text-emerald-700">HELP CENTER</p><h2 className="mt-1 text-xl font-black tracking-tight text-[#173b2b]">সাধারণ জিজ্ঞাসা</h2><p className="mt-1 text-[10px] text-slate-500">কাস্টমারদের সচরাচর প্রশ্নের উত্তর</p></div>
-              <span className="rounded-full bg-[#edf5ed] px-3 py-1.5 text-[9px] font-bold text-emerald-800">{faqs.length} টি প্রশ্ন</span>
+            <div className="mb-4 flex items-center justify-between gap-3 border-b border-[#edf1eb] px-1 pb-4">
+              <div className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#edf5ed] text-[#24583d]"><MessageCircle className="h-5 w-5" /></span><div><p className="text-[9px] font-extrabold tracking-[.16em] text-emerald-700">HELP CENTER</p><h2 className="mt-0.5 text-[17px] font-black tracking-tight text-[#173b2b]">সাধারণ জিজ্ঞাসা</h2><p className="mt-0.5 text-[10px] text-slate-500">আপনার প্রয়োজনীয় প্রশ্নের উত্তর</p></div></div>
+              <span className="shrink-0 rounded-full border border-[#e2ebe1] bg-[#f7faf6] px-2.5 py-1.5 text-[9px] font-bold text-emerald-800">{faqs.length} টি</span>
             </div>
             <div className="space-y-2">
               {faqs.map((faq, i) => (
-                <div key={i} className={`overflow-hidden rounded-2xl border transition-colors ${openFaq === i ? "border-[#b9d1bd] bg-[#f6faf5]" : "border-[#e9eee8] bg-white"}`}>
+                <div key={i} className={`overflow-hidden rounded-xl border transition-all duration-200 ${openFaq === i ? "border-[#c8dac8] bg-[#f7faf6] shadow-[0_5px_18px_-14px_rgba(23,59,43,.35)]" : "border-[#edf0eb] bg-white hover:border-[#d9e5d8]"}`}>
                   <button type="button" aria-expanded={openFaq === i} onClick={() => setOpenFaq(openFaq === i ? null : i)} className="flex min-h-[54px] w-full items-center gap-3 px-4 py-3 text-left">
                     <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-black ${openFaq === i ? "bg-[#174c35] text-white" : "bg-[#eef4ed] text-[#52745b]"}`}>{String(i + 1).padStart(2, "0")}</span>
                     <span className="flex-1 text-[11px] font-extrabold leading-5 text-[#294534]">{faq.q}</span>
