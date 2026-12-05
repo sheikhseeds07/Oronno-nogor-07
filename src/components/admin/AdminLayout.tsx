@@ -308,9 +308,9 @@ export function AdminLayout({ children, headerExtra }: { children: React.ReactNo
   }, [collapsed, mounted]);
   useEffect(() => { if (!initialized) return; if (!user) navigate({ to: "/login" as any }); }, [user, initialized, navigate]);
   // Denied page → silently land on the first module the CEO granted (no error screen).
-  const allowedNav = isSuperAdmin ? NAV : NAV.filter((n) => permissions[n.perm] === true);
+  const allowedNav = isSuperAdmin ? NAV : NAV.filter((n) => permissions[n.perm] === true || (n.perm === "customer_care" && isAdmin));
   const pagePerm = requiredPermFor(loc.pathname);
-  const pageAllowed = isSuperAdmin || (pagePerm !== null && permissions[pagePerm] === true);
+  const pageAllowed = isSuperAdmin || (pagePerm !== null && (permissions[pagePerm] === true || (loc.pathname.startsWith("/admin/customer-care") && isAdmin)));
   const firstAllowed = allowedNav[0]?.to;
   useEffect(() => {
     if (!initialized || !isStaff || pageAllowed || !firstAllowed) return;
