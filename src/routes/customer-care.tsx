@@ -1,13 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowDown, ArrowRight, Check, ChevronRight, ImagePlus, MessageCircle, ShieldCheck, Sparkles, Sprout, X } from "lucide-react";
+import { ArrowDown, ArrowRight, Check, ChevronRight, ImagePlus, MessageCircle, ShieldCheck, Sparkles, Sprout, Truck, X } from "lucide-react";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { SafeImage } from "@/components/SafeImage";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 
-type FAQ = { q: string; a: string };\ntype CustomerCareSettings = { hero_image?: string; shop_url?: string; faqs?: FAQ[] };
+type FAQ = { q: string; a: string };
+type CustomerCareSettings = { hero_image?: string; shop_url?: string; faqs?: FAQ[] };
 type OfferPage = { hero_image?: string | null; products?: { images?: string[] | null } | null } | null;
 type ComplaintDraft = { name: string; phone: string; orderId: string; address: string; category: string; details: string };
 
@@ -40,10 +41,12 @@ function CustomerCareLanding() {
   });
   const [complaintOpen, setComplaintOpen] = useState(false);
   const [draft, setDraft] = useState<ComplaintDraft>({ name: "", phone: "", orderId: "", address: "", category: "", details: "" });
-  const [attachmentName, setAttachmentName] = useState("");\n  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [attachmentName, setAttachmentName] = useState("");
+  const [openFaq, setOpenFaq] = useState<number | null>(0);
   const cfg = { ...defaults, ...((settingsData?.settings?.customer_care as CustomerCareSettings | undefined) ?? {}) };
   const page = offerPage as OfferPage | undefined;
-  const offerImage = validMediaUrl(page?.hero_image || page?.products?.images?.[0] || cfg.hero_image);\n  const faqs = Array.isArray(cfg.faqs) && cfg.faqs.length ? cfg.faqs : defaultFaqs;
+  const offerImage = validMediaUrl(page?.hero_image || page?.products?.images?.[0] || cfg.hero_image);
+  const faqs = Array.isArray(cfg.faqs) && cfg.faqs.length ? cfg.faqs : defaultFaqs;
   const update = (key: keyof ComplaintDraft, value: string) => setDraft((old) => ({ ...old, [key]: value }));
 
   return (
@@ -90,7 +93,7 @@ function CustomerCareLanding() {
                   <h1 className="mt-2 max-w-[480px] text-[clamp(27px,7.3vw,43px)] font-black leading-[1.14] tracking-[-.045em]">২৪ প্রকার বীজের সাথে <span className="text-[#f3d68f]">আরও ২৪ প্রকার ফ্রি!</span></h1>
                   <div className="mt-4 flex flex-wrap items-center gap-2">
                     <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[11px] font-black text-[#19452e] shadow-xl"><Sprout className="h-4 w-4 text-emerald-700" /> মোট ৪৮ প্রকার বীজ</span>
-                    <span className="text-[10px] font-semibold text-white/75">বিস্তারিত অফার দেখতে ট্যাপ করুন</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e7c779]/45 bg-[#e7c779]/15 px-3.5 py-2 text-[10px] font-extrabold text-[#f7e7bd]"><Truck className="h-3.5 w-3.5" /> সারা দেশে ডেলিভারি চার্জ ফ্রি</span>
                   </div>
                   <a href={cfg.shop_url} className="cc-shimmer mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#e7c779] px-5 text-[14px] font-black text-[#193b29] shadow-[0_10px_30px_-12px_rgba(0,0,0,.55)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#f2d995] active:scale-[.98] sm:w-auto sm:min-w-[220px]">অফারটি দেখুন <ArrowRight className="h-4 w-4" /></a>
                 </div>
@@ -114,12 +117,18 @@ function CustomerCareLanding() {
               <ChevronRight className="relative h-5 w-5 shrink-0 text-white/50 sm:absolute sm:right-5 sm:top-5" />
             </button>
 
-            <a href={cfg.shop_url} className="group relative isolate flex min-h-[154px] items-center gap-4 overflow-hidden rounded-[25px] border border-[#e7d9b7] bg-gradient-to-br from-[#fffdf7] via-[#fbf5e7] to-[#f0e4c8] p-5 text-left shadow-[0_15px_38px_-25px_rgba(119,88,33,.45)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_45px_-22px_rgba(119,88,33,.45)] active:scale-[.985] sm:min-h-[180px] sm:flex-col sm:items-start sm:justify-between">
+            <div className="group relative isolate flex min-h-[154px] flex-col gap-3 overflow-hidden rounded-[25px] border border-[#e7d9b7] bg-gradient-to-br from-[#fffdf7] via-[#fbf5e7] to-[#f0e4c8] p-5 text-left shadow-[0_15px_38px_-25px_rgba(119,88,33,.45)] sm:min-h-[180px]">
               <span className="pointer-events-none absolute -right-9 -top-10 h-36 w-36 rounded-full bg-[#dfc98f]/25 blur-2xl transition duration-500 group-hover:scale-125" />
               <span className="cc-float relative flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-[20px] bg-[#e4d09c] text-[#765a22] shadow-sm"><Sprout className="h-7 w-7" /></span>
-              <span className="relative min-w-0 flex-1 sm:w-full"><span className="block text-[19px] font-black tracking-tight text-[#4a3b1e]">নতুন বীজ কিনুন</span><span className="mt-1 block text-[11px] leading-5 text-[#776b50]">বিশেষ ২৪+২৪ অফারসহ পছন্দের বীজ অর্ডার করুন।</span><span className="mt-3 inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#806126]">বীজ ও অফার দেখুন <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-1" /></span></span>
-              <ChevronRight className="relative h-5 w-5 shrink-0 text-[#9d8755]/60 sm:absolute sm:right-5 sm:top-5" />
-            </a>
+              <span className="relative flex items-center gap-3"><span className="cc-float flex h-[50px] w-[50px] shrink-0 items-center justify-center rounded-[18px] bg-[#e4d09c] text-[#765a22] shadow-sm"><Sprout className="h-6 w-6" /></span><span className="min-w-0"><span className="block text-[19px] font-black tracking-tight text-[#4a3b1e]">নতুন বীজ কিনুন</span><span className="mt-1 block text-[11px] leading-5 text-[#776b50]">দেশি ও বিদেশ থেকে আমদানিকৃত ইম্পোর্টেড বীজ সংগ্রহ করুন।</span></span></span>
+              <div className="relative grid grid-cols-2 gap-2 text-[10px] font-extrabold text-[#725a2b] sm:grid-cols-3">
+                <a href="/" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">হোম পেজ <ArrowRight className="ml-1 inline h-3 w-3" /></a>
+                <a href="/shop" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">সকল বীজ <ArrowRight className="ml-1 inline h-3 w-3" /></a>
+                <a href="/offers" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">সকল অফার <ArrowRight className="ml-1 inline h-3 w-3" /></a>
+                <a href="/about" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">আমাদের সম্পর্কে</a>
+                <a href="/contact" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">যোগাযোগ</a>
+                <a href="/profile" className="rounded-xl border border-[#e5d6b4] bg-white/75 px-3 py-2.5 transition hover:bg-white">আমার অ্যাকাউন্ট</a>
+              </div>
           </section>
 
           <section className="cc-rise mt-8 overflow-hidden rounded-[26px] border border-[#e1e9df] bg-white shadow-[0_14px_35px_-28px_rgba(20,60,40,.45)]">
