@@ -65,6 +65,8 @@ function CustomerCarePage() {
   const [adminNote, setAdminNote] = useState("");
   const [activeMedia, setActiveMedia] = useState<{ url: string; mime_type: string; name: string }[]>([]);
   const [updatingComplaint, setUpdatingComplaint] = useState(false);
+  const [pendingStatusChange, setPendingStatusChange] = useState<{ complaint: ComplaintRow; status: ComplaintRow["status"] } | null>(null);
+  const [confirmingStatusChange, setConfirmingStatusChange] = useState(false);
   const complaintsQuery = useQuery({
     queryKey: ["customer-care-complaints-admin"],
     queryFn: async () => {
@@ -107,6 +109,23 @@ function CustomerCarePage() {
       mime_type: attachment.mime_type,
       name: attachment.name,
     })).filter((media) => Boolean(media.url)));
+  };
+  const confirmQuickStatusChange = async () => {
+    if (!pendingStatusChange) return;
+    setConfirmingStatusChange(true);
+    try {
+      const { error } = await (supabase as any).from("customer_care_complaints")
+        .update({ status: pendingStatusChange.status, updated_at: new Date().toISOString() })
+        .eq("id", pendingStatusChange.complaint.id);
+      if (error) throw error;
+      toast.success("স্ট্যাটাস আপডেট হয়েছে");
+      setPendingStatusChange(null);
+      await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "স্ট্যাটাস পরিবর্তন করা যায়নি");
+    } finally {
+      setConfirmingStatusChange(false);
+    }
   };
   const saveComplaint = async () => {
     if (!activeComplaint) return;
@@ -183,13 +202,30 @@ function CustomerCarePage() {
                   <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-500">{item.details}</p>
                 </div>
                 <div className="flex items-center gap-2 sm:justify-end">
-                  <select aria-label="অভিযোগের স্ট্যাটাস" value={item.status} onChange={async (e) => { const { error } = await (supabase as any).from("customer_care_complaints").update({ status: e.target.value, updated_at: new Date().toISOString() }).eq("id", item.id); if (error) toast.error(error.message); else { toast.success("স্ট্যাটাস আপডেট হয়েছে"); await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] }); } }} className="min-h-10 min-w-28 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 sm:flex-none"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select>
+                  <select aria-label="অভিযোগের স্ট্যাটাস" value={item.status} onChange={(e) => { const nextStatus = e.target.value as ComplaintRow["status"]; if (nextStatus !== item.status) setPendingStatusChange({ complaint: item, status: nextStatus }); }} className="min-h-10 min-w-28 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-emerald-500 sm:flex-none"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select>
                   <button type="button" onClick={() => openComplaint(item)} className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#174c35] px-4 text-xs font-bold text-white shadow-sm transition hover:bg-[#226344]"><Eye className="h-3.5 w-3.5"/> বিস্তারিত</button>
                 </div>
               </article>
             ))}
           </div>
         </section>
+        {pendingStatusChange ? (
+          <div className="fixed inset-0 z-[700] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget && !confirmingStatusChange) setPendingStatusChange(null); }}>
+            <section role="alertdialog" aria-modal="true" aria-labelledby="status-confirm-title" className="w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl">
+              <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-4">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><CheckCircle2 className="h-5 w-5" /></span>
+                <div><h2 id="status-confirm-title" className="text-base font-extrabold text-slate-900">স্ট্যাটাস পরিবর্তন করুন?</h2><p className="mt-0.5 text-xs text-slate-500">আপনি কি নিশ্চিতভাবে স্ট্যাটাসটি পরিবর্তন করতে চান?</p></div>
+              </div>
+              <div className="space-y-3 px-5 py-4">
+                <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs font-semibold text-slate-500">{pendingStatusChange.complaint.customer_name}</p><p className="mt-1 text-sm font-bold text-slate-800">{pendingStatusChange.complaint.status}<span className="mx-2 text-slate-400">→</span><span className="text-emerald-700">{pendingStatusChange.status}</span></p></div>
+                <div className="flex gap-2">
+                  <button type="button" disabled={confirmingStatusChange} onClick={() => setPendingStatusChange(null)} className="min-h-11 flex-1 rounded-xl border border-slate-200 px-4 text-sm font-bold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">ক্যানসেল</button>
+                  <button type="button" disabled={confirmingStatusChange} onClick={confirmQuickStatusChange} className="min-h-11 flex-1 rounded-xl bg-[#174c35] px-4 text-sm font-bold text-white transition hover:bg-[#226344] disabled:opacity-60">{confirmingStatusChange ? "আপডেট হচ্ছে…" : "কনফার্ম করুন"}</button>
+                </div>
+              </div>
+            </section>
+          </div>
+        ) : null}
         {activeComplaint ? (
           <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setActiveComplaint(null); }}>
             <section role="dialog" aria-modal="true" className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
