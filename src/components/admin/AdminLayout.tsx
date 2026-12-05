@@ -24,7 +24,7 @@ const NAV: NavItem[] = [
   { to: "/admin/landing-pages", label: "Landing Pages", icon: Globe, perm: "landing_pages", tone: "from-cyan-400 to-blue-600" },
   { to: "/admin/employees", label: "Employees", icon: UserCog, perm: "employees", tone: "from-green-400 to-emerald-600" },
   { to: "/admin/all-api", label: "All APIs", icon: Layers, perm: "all_api", tone: "from-indigo-400 to-violet-600" },
-  { to: "/admin/customer-care", label: "Customer Care", icon: Headset, perm: "all_api", tone: "from-emerald-400 to-teal-600" },
+  { to: "/admin/customer-care", label: "Customer Care", icon: Headset, perm: "customer_care", tone: "from-emerald-400 to-teal-600" },
   { to: "/admin/settings", label: "Settings", icon: Settings, perm: "settings", tone: "from-slate-300 to-slate-500" },
 ];
 
@@ -49,7 +49,7 @@ const ROUTE_PERMS: { prefix: string; perm: keyof Permissions }[] = [
   { prefix: "/admin/landing-template", perm: "landing_pages" },
   { prefix: "/admin/employees", perm: "employees" },
   { prefix: "/admin/all-api", perm: "all_api" },
-  { prefix: "/admin/customer-care", perm: "all_api" },
+  { prefix: "/admin/customer-care", perm: "customer_care" },
   { prefix: "/admin/integrations", perm: "all_api" },
   { prefix: "/admin/meta-ad-account", perm: "all_api" },
   { prefix: "/admin/courier", perm: "all_api" },

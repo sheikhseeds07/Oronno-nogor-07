@@ -7,6 +7,7 @@ import { SafeImage } from "@/components/SafeImage";
 import { r2MediaUrl } from "@/lib/r2-media";
 import { supabase } from "@/lib/personal-supabase/client";
 import { toast } from "sonner";
+import { useAuth } from "@/lib/auth";
 
 type FAQ = { q: string; a: string };
 type CustomerCareSettings = {
@@ -56,6 +57,7 @@ function Field({ label, value, onChange, placeholder, multiline = false }: { lab
 
 function CustomerCarePage() {
   const qc = useQueryClient();
+  const { isAdmin } = useAuth();
   const [draft, setDraft] = useState<CustomerCareSettings>(defaults);
   const [saving, setSaving] = useState(false);
   const [contentEditorOpen, setContentEditorOpen] = useState(false);
@@ -93,12 +95,13 @@ function CustomerCarePage() {
       return (data ?? []) as SettingsRow[];
     },
     staleTime: 60_000,
+    enabled: isAdmin,
   });
   useEffect(() => {
-    if (!rows) return;
+    if (!isAdmin || !rows) return;
     const merged = rows.reduce((acc, row) => ({ ...acc, ...((row.settings ?? {}) as Record<string, unknown>) }), {} as Record<string, unknown>);
     setDraft({ ...defaults, ...((merged.customer_care as Partial<CustomerCareSettings> | undefined) ?? {}) });
-  }, [rows]);
+  }, [isAdmin, rows]);
   const set = (key: keyof CustomerCareSettings, value: string) => setDraft((current) => ({ ...current, [key]: value }));
   const openComplaint = (item: ComplaintRow) => {
     setActiveComplaint(item);
@@ -145,6 +148,7 @@ function CustomerCarePage() {
     }
   };
   const save = async () => {
+    if (!isAdmin) { toast.error("শুধু অ্যাডমিন এই পেজের কনটেন্ট পরিবর্তন করতে পারবেন"); return; }
     setSaving(true);
     try {
       const latestRows = rows ?? [];
@@ -171,7 +175,7 @@ function CustomerCarePage() {
       <section className="mx-auto max-w-5xl space-y-5">
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <a href="#customer-care-inbox" className="flex min-h-32 items-start gap-4 rounded-2xl border border-amber-100 bg-white p-5 shadow-sm transition hover:border-amber-300 hover:shadow-md"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700"><ClipboardList className="h-5 w-5" /></div><div><h2 className="text-lg font-bold text-slate-900">অভিযোগ ইনবক্স</h2><p className="mt-1 text-sm leading-6 text-slate-500">নতুন অভিযোগ দেখুন, যাচাই করুন এবং সমাধানের স্ট্যাটাস আপডেট করুন।</p><span className="mt-2 inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">{complaintCounts.Processing}টি Processing</span></div></a>
-          <div className="flex min-h-32 items-start gap-4 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><PanelsTopLeft className="h-5 w-5" /></div><div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-slate-900">ল্যান্ডিং পেজ</h2><p className="mt-1 text-sm leading-6 text-slate-500">পাবলিক Customer Care পেজের কনটেন্ট পরিচালনা করুন।</p><div className="mt-3 flex flex-wrap items-center gap-2"><a href="/customer-care" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">পেজ দেখুন <ExternalLink className="h-3.5 w-3.5" /></a><button type="button" onClick={() => setContentEditorOpen(true)} className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800"><Save className="h-3.5 w-3.5" /> এডিট</button></div></div></div>
+          {isAdmin ? <div className="flex min-h-32 items-start gap-4 rounded-2xl border border-emerald-100 bg-white p-5 shadow-sm"><div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><PanelsTopLeft className="h-5 w-5" /></div><div className="min-w-0 flex-1"><h2 className="text-lg font-bold text-slate-900">ল্যান্ডিং পেজ</h2><p className="mt-1 text-sm leading-6 text-slate-500">পাবলিক Customer Care পেজের কনটেন্ট পরিচালনা করুন।</p><div className="mt-3 flex flex-wrap items-center gap-2"><a href="/customer-care" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700">পেজ দেখুন <ExternalLink className="h-3.5 w-3.5" /></a><button type="button" onClick={() => setContentEditorOpen(true)} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-3 py-2 text-xs font-bold text-white shadow-sm hover:bg-emerald-800"><Save className="h-3.5 w-3.5" /> এডিট</button></div></div></div> : null}
         </div>
         <section id="customer-care-inbox" className="overflow-hidden rounded-[22px] border border-slate-200 bg-white shadow-[0_12px_36px_-26px_rgba(15,23,42,.35)]">
           <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#123d2a] to-[#1c5a3d] px-4 py-5 text-white sm:px-6">
@@ -244,7 +248,7 @@ function CustomerCarePage() {
             </section>
           </div>
         ) : null}
-        {contentEditorOpen ? (
+        {isAdmin && contentEditorOpen ? (
           <div className="fixed inset-0 z-[600] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget && !saving) setContentEditorOpen(false); }}>
             <section role="dialog" aria-modal="true" aria-labelledby="customer-care-content-title" className="relative flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
               <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6">
