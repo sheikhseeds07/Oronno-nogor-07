@@ -265,6 +265,11 @@ function CustomerCareLanding() {
                       ))}
                     </div>
                   ) : null}
+                  </div>
+                </form>
+              </section>
+            </div>
+          ) : null}
       </main>
     </SiteLayout>
   );
