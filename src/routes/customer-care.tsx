@@ -41,7 +41,26 @@ function CustomerCareLanding() {
   });
   const [complaintOpen, setComplaintOpen] = useState(false);
   const [draft, setDraft] = useState<ComplaintDraft>({ name: "", phone: "", orderId: "", address: "", category: "", details: "" });
-  const [attachmentName, setAttachmentName] = useState("");
+  const [attachments, setAttachments] = useState<{ file: File; previewUrl: string }[]>([]);
+  const addAttachments = (files: FileList | null) => {
+    if (!files?.length) return;
+    const remaining = Math.max(0, 5 - attachments.length);
+    const selected = Array.from(files).slice(0, remaining);
+    const additions = selected.map((file) => ({ file, previewUrl: URL.createObjectURL(file) }));
+    setAttachments((old) => [...old, ...additions]);
+  };
+  const removeAttachment = (index: number) => {
+    setAttachments((old) => {
+      const item = old[index];
+      if (item) URL.revokeObjectURL(item.previewUrl);
+      return old.filter((_, i) => i !== index);
+    });
+  };
+  const closeComplaint = () => {
+    attachments.forEach((item) => URL.revokeObjectURL(item.previewUrl));
+    setAttachments([]);
+    setComplaintOpen(false);
+  };
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const cfg = { ...defaults, ...((settingsData?.settings?.customer_care as CustomerCareSettings | undefined) ?? {}) };
   const page = offerPage as OfferPage | undefined;
@@ -169,25 +188,48 @@ function CustomerCareLanding() {
         </div>
 
         {complaintOpen ? (
-          <div className="fixed inset-0 z-[400] flex items-end justify-center bg-[#071b12]/70 p-0 backdrop-blur-md sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setComplaintOpen(false); }}>
-            <section role="dialog" aria-modal="true" aria-labelledby="customer-care-complaint-title" className="cc-rise relative flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[30px] bg-[#f8fbf8] shadow-[0_30px_100px_rgba(0,0,0,.4)] sm:max-h-[90vh] sm:rounded-[30px]">
-              <div className="shrink-0 bg-[#123d2a] px-5 pb-5 pt-5 text-white sm:px-6">
-                <div className="flex items-start justify-between gap-3"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#e7c779] text-[#173b2b]"><MessageCircle className="h-5 w-5" /></span><div><p className="text-[9px] font-extrabold tracking-[.18em] text-[#e7c779]">SHEIKH SEEDS SUPPORT</p><h2 id="customer-care-complaint-title" className="mt-1 text-xl font-black">আপনার অভিযোগ জানান</h2></div></div><button type="button" onClick={() => setComplaintOpen(false)} aria-label="বন্ধ করুন" className="flex h-9 w-9 items-center justify-center rounded-full border border-white/20 bg-white/10"><X className="h-4 w-4" /></button></div>
-                <p className="mt-3 text-[11px] leading-5 text-emerald-50/80">নিচের তথ্যগুলো দিয়ে আপনার সমস্যাটি আমাদের জানান।</p>
-              </div>
-              <form className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-5 py-5 sm:px-6" onSubmit={(event) => event.preventDefault()}>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <label className="block space-y-1.5"><span className="text-[11px] font-bold text-slate-700">আপনার পূর্ণ নাম *</span><input required autoComplete="name" value={draft.name} onChange={(e) => update("name", e.target.value)} placeholder="নাম লিখুন" className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100" /></label>
-                  <label className="block space-y-1.5"><span className="text-[11px] font-bold text-slate-700">মোবাইল নম্বর *</span><input required type="tel" inputMode="tel" autoComplete="tel" value={draft.phone} onChange={(e) => update("phone", e.target.value)} placeholder="01XXXXXXXXX" className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100" /></label>
-                  <label className="block space-y-1.5"><span className="text-[11px] font-bold text-slate-700">অর্ডার আইডি <span className="font-normal text-slate-400">(ঐচ্ছিক)</span></span><input value={draft.orderId} onChange={(e) => update("orderId", e.target.value)} placeholder="অর্ডার নম্বর" className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100" /></label>
-                  <label className="block space-y-1.5"><span className="text-[11px] font-bold text-slate-700">অভিযোগের ধরন *</span><select required value={draft.category} onChange={(e) => update("category", e.target.value)} className="h-12 w-full rounded-2xl border border-slate-200 bg-white px-4 text-sm text-slate-700 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100"><option value="">সমস্যা নির্বাচন করুন</option>{issueTypes.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+          <div className="fixed inset-0 z-[400] flex items-end justify-center bg-[#071b12]/75 p-2 backdrop-blur-md sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeComplaint(); }}>
+            <section role="dialog" aria-modal="true" aria-labelledby="customer-care-complaint-title" className="cc-rise relative flex max-h-[calc(100dvh-16px)] w-full max-w-lg flex-col overflow-hidden rounded-[26px] bg-[#f8fbf8] shadow-[0_30px_100px_rgba(0,0,0,.4)] sm:max-h-[min(90vh,820px)] sm:rounded-[30px]">
+              <div className="shrink-0 bg-[#123d2a] px-4 pb-3.5 pt-4 text-white sm:px-6 sm:pb-5 sm:pt-5">
+                <div className="flex items-center gap-3 pr-1">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e7c779] text-[#173b2b] sm:h-11 sm:w-11 sm:rounded-2xl"><MessageCircle className="h-5 w-5" /></span>
+                  <div className="min-w-0 flex-1"><p className="text-[9px] font-extrabold tracking-[.16em] text-[#e7c779]">SHEIKH SEEDS SUPPORT</p><h2 id="customer-care-complaint-title" className="mt-0.5 text-lg font-black leading-tight sm:text-xl">আপনার অভিযোগ জানান</h2></div>
+                  <button type="button" onClick={closeComplaint} aria-label="পপআপ বন্ধ করুন" title="বন্ধ করুন" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-white/35 bg-white/15 text-white shadow-lg transition hover:bg-white/25 active:scale-95 focus:outline-none focus-visible:ring-4 focus-visible:ring-[#e7c779]/60"><X className="h-6 w-6" strokeWidth={2.8} /></button>
                 </div>
-                <label className="block space-y-1.5"><span className="text-[11px] font-bold text-slate-700">সম্পূর্ণ ঠিকানা *</span><textarea required rows={2} autoComplete="street-address" value={draft.address} onChange={(e) => update("address", e.target.value)} placeholder="গ্রাম/এলাকা, উপজেলা, জেলা" className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100" /></label>
-                <label className="block space-y-1.5"><span className="text-[11px] font-bold text-slate-700">সমস্যার বিস্তারিত *</span><textarea required rows={4} value={draft.details} onChange={(e) => update("details", e.target.value)} placeholder="আপনার সমস্যাটি বিস্তারিত লিখুন..." className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100" /></label>
-                <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/70 p-3.5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-emerald-700"><ImagePlus className="h-5 w-5" /></span><span className="min-w-0 flex-1"><span className="block text-[11px] font-bold text-slate-700">ছবি যুক্ত করুন <span className="font-normal text-slate-400">(ঐচ্ছিক)</span></span><span className="mt-0.5 block truncate text-[10px] text-slate-500">{attachmentName || "সমস্যার ছবি নির্বাচন করুন"}</span></span><input type="file" accept="image/*" className="sr-only" onChange={(e) => setAttachmentName(e.target.files?.[0]?.name || "")} /><span className="rounded-xl bg-white px-3 py-2 text-[10px] font-bold text-emerald-800">বাছাই করুন</span></label>
+                <p className="mt-2.5 pl-1 text-[10px] leading-5 text-emerald-50/85 sm:text-[11px]">নিচের তথ্যগুলো দিয়ে আপনার সমস্যাটি আমাদের জানান।</p>
+              </div>
+              <form className="min-h-0 flex-1 space-y-2.5 overflow-y-auto overscroll-contain px-4 py-3.5 [scrollbar-width:thin] sm:space-y-3 sm:px-6 sm:py-5" onSubmit={(event) => event.preventDefault()}>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
+                  <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">আপনার পূর্ণ নাম *</span><input required autoComplete="name" value={draft.name} onChange={(e) => update("name", e.target.value)} placeholder="নাম লিখুন" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:h-12 sm:rounded-2xl sm:px-4" /></label>
+                  <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">মোবাইল নম্বর *</span><input required type="tel" inputMode="tel" autoComplete="tel" value={draft.phone} onChange={(e) => update("phone", e.target.value)} placeholder="01XXXXXXXXX" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:h-12 sm:rounded-2xl sm:px-4" /></label>
+                  <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">অর্ডার আইডি <span className="font-normal text-slate-400">(ঐচ্ছিক)</span></span><input value={draft.orderId} onChange={(e) => update("orderId", e.target.value)} placeholder="অর্ডার নম্বর" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm outline-none transition focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:h-12 sm:rounded-2xl sm:px-4" /></label>
+                  <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">অভিযোগের ধরন *</span><select required value={draft.category} onChange={(e) => update("category", e.target.value)} className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-700 outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:h-12 sm:rounded-2xl sm:px-4"><option value="">সমস্যা নির্বাচন করুন</option>{issueTypes.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+                </div>
+                <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">সম্পূর্ণ ঠিকানা *</span><textarea required rows={2} autoComplete="street-address" value={draft.address} onChange={(e) => update("address", e.target.value)} placeholder="গ্রাম/এলাকা, উপজেলা, জেলা" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:rounded-2xl sm:px-4" /></label>
+                <label className="block space-y-1"><span className="text-[11px] font-bold text-slate-700">সমস্যার বিস্তারিত *</span><textarea required rows={3} value={draft.details} onChange={(e) => update("details", e.target.value)} placeholder="আপনার সমস্যাটি বিস্তারিত লিখুন..." className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100 sm:rounded-2xl sm:px-4" /></label>
+                <div className="rounded-2xl border border-dashed border-emerald-300 bg-emerald-50/70 p-3">
+                  <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-emerald-700"><ImagePlus className="h-5 w-5" /></span>
+                    <div className="min-w-0 flex-1"><p className="text-[11px] font-bold text-slate-700">ছবি বা ভিডিও যুক্ত করুন <span className="font-normal text-slate-400">(ঐচ্ছিক)</span></p><p className="mt-0.5 text-[10px] text-slate-500">সর্বোচ্চ ৫টি ফাইল · ছবি ও ভিডিও</p></div>
+                    <label className="shrink-0 cursor-pointer rounded-xl bg-white px-3 py-2.5 text-[10px] font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-100">ফাইল বাছাই<input type="file" accept="image/*,video/*" multiple disabled={attachments.length >= 5} className="sr-only" onChange={(e) => { addAttachments(e.target.files); e.currentTarget.value = ""; }} /></label>
+                  </div>
+                  {attachments.length > 0 ? (
+                    <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                      {attachments.map((item, index) => (
+                        <div key={item.previewUrl} className="relative min-w-0 overflow-hidden rounded-xl border border-emerald-100 bg-white">
+                          {item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-[76px] w-full bg-slate-900 object-cover" muted playsInline preload="metadata" /> : <img src={item.previewUrl} alt={item.file.name} className="h-[76px] w-full object-cover" />}
+                          {item.file.type.startsWith("video/") ? <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[8px] font-bold text-white">ভিডিও</span> : null}
+                          <button type="button" onClick={() => removeAttachment(index)} aria-label={item.file.name + " সরান"} className="absolute right-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/70 text-white shadow"><X className="h-3.5 w-3.5" /></button>
+                          <p className="truncate px-1.5 py-1 text-[8px] text-slate-500">{item.file.name}</p>
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
+                  <p className="mt-2 text-[9px] text-slate-500">{attachments.length}/৫টি ফাইল নির্বাচিত{attachments.length >= 5 ? " · সর্বোচ্চ সীমা পূর্ণ" : " · আরও " + (5 - attachments.length) + "টি যোগ করতে পারবেন"}</p>
+                </div>
                 <div className="flex items-start gap-2 rounded-xl bg-[#edf4ed] px-3 py-2.5 text-[10px] leading-5 text-[#54705d]"><Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" /> আপনার তথ্য শুধুমাত্র অভিযোগ সংক্রান্ত সহায়তার জন্য ব্যবহার করা হবে।</div>
               </form>
-              <div className="shrink-0 border-t border-slate-100 bg-white px-5 py-4 sm:px-6"><button type="button" disabled className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#174c35] px-4 text-sm font-black text-white opacity-55"><MessageCircle className="h-4 w-4" /> অভিযোগ জমা দেওয়ার ব্যবস্থা শিগগিরই চালু হবে</button><p className="mt-2 text-center text-[9px] text-slate-400">ফর্মের ডিজাইন প্রস্তুত · অভিযোগ সংরক্ষণের ব্যবস্থা এখনো যুক্ত হয়নি</p></div>
+              <div className="shrink-0 border-t border-slate-100 bg-white px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-6 sm:py-4"><button type="button" disabled className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#174c35] px-4 text-xs font-black text-white opacity-55 sm:min-h-12 sm:rounded-2xl sm:text-sm"><MessageCircle className="h-4 w-4" /> অভিযোগ জমা দেওয়ার ব্যবস্থা শিগগিরই চালু হবে</button><p className="mt-1.5 text-center text-[9px] text-slate-400">ফর্মের ডিজাইন প্রস্তুত · অভিযোগ সংরক্ষণের ব্যবস্থা এখনো যুক্ত হয়নি</p></div>
             </section>
           </div>
         ) : null}
