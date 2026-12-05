@@ -74,7 +74,7 @@ function CustomerCareLanding() {
               <div className="flex h-10 w-10 items-center justify-center rounded-[14px] bg-[#153e2c] text-[#e9cf91] shadow-lg shadow-emerald-950/10"><Sprout className="h-5 w-5" /></div>
               <div><p className="text-[13px] font-black tracking-[.12em] text-[#173b2b]">SHEIKH SEEDS</p><p className="mt-0.5 text-[9px] font-bold tracking-[.2em] text-[#789080]">CUSTOMER CARE</p></div>
             </div>
-            <div className="flex items-center gap-1.5 rounded-full border border-emerald-100 bg-white/80 px-3 py-2 text-[10px] font-bold text-emerald-800 shadow-sm"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> আমরা পাশে আছি</div>
+            <div className="flex items-center gap-1.5 rounded-full border border-emerald-100 bg-white/80 px-3 py-2 text-[10px] font-bold text-emerald-800 shadow-sm"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> আপনার পাশে আমরা আছি</div>
           </header>
 
           <section className="cc-rise cc-delay-1 relative isolate overflow-hidden rounded-[30px] bg-[#103725] shadow-[0_24px_65px_-30px_rgba(15,58,39,.7)] ring-1 ring-black/[.04] sm:rounded-[34px]">
