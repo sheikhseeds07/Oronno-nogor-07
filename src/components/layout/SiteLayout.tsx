@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useRouterState } from "@tanstack/react-router";
 import { TopBar } from "./TopBar";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
@@ -39,7 +40,10 @@ export function SiteLayout({ children }: Props) {
     };
   }, [queryClient]);
 
-  const pathname = typeof window !== "undefined" ? window.location.pathname : "";
+  // Resolve the route from TanStack Router so SSR and the browser agree on the
+  // first render. Reading window.location here made clean-shell pages briefly
+  // render the legacy site header/footer during a hard refresh.
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const isProfile = pathname === "/profile";
   const isCart = pathname === "/cart";
   const isCheckout = pathname === "/checkout";
