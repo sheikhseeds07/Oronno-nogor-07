@@ -75,7 +75,8 @@ const LANDING_CHECKOUT_GROUP_STYLE = `
 const REF_STYLE = `
 
 /* Scoped mobile performance tuning; original landing background is preserved. */
-.seedcombo-copy-smooth .seedcombo-copy-subtitle{white-space:pre-line;display:block;max-width:310px;margin:13px auto 1px;padding:8px 14px;line-height:1.45;}\n.seedcombo-copy-smooth .lp-premium-header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.98)}
+.seedcombo-copy-smooth .seedcombo-copy-subtitle{white-space:pre-line;display:block;max-width:310px;margin:13px auto 1px;padding:8px 14px;line-height:1.45;}
+.seedcombo-copy-smooth .lp-premium-header{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(255,255,255,.98)}
 .seedcombo-copy-smooth .lp-ref-cta,
 .seedcombo-copy-smooth .lp-ref-cta::after,
 .seedcombo-copy-smooth .lp-fancy-ico,
