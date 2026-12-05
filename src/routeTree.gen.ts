@@ -23,6 +23,7 @@ import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAllApiRouteImport } from './routes/admin/all-api'
+import { Route as AdminCustomerCareRouteImport } from './routes/admin/customer-care'
 import { Route as AdminBannersRouteImport } from './routes/admin/banners'
 import { Route as AdminCategoriesRouteImport } from './routes/admin/categories'
 import { Route as AdminCourierRouteImport } from './routes/admin/courier'
@@ -129,6 +130,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminAllApiRoute = AdminAllApiRouteImport.update({
   id: '/admin/all-api',
   path: '/admin/all-api',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminCustomerCareRoute = AdminCustomerCareRouteImport.update({
+  id: '/admin/customer-care',
+  path: '/admin/customer-care',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminBannersRoute = AdminBannersRouteImport.update({
@@ -331,6 +337,7 @@ export interface FileRoutesByFullPath {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/all-api': typeof AdminAllApiRoute
+  '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -384,6 +391,7 @@ export interface FileRoutesByTo {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/all-api': typeof AdminAllApiRoute
+  '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -438,6 +446,7 @@ export interface FileRoutesById {
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/all-api': typeof AdminAllApiRoute
+  '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -493,6 +502,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/admin/all-api'
+    | '/admin/customer-care'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -546,6 +556,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/admin/all-api'
+    | '/admin/customer-care'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -599,6 +610,7 @@ export interface FileRouteTypes {
     | '/shop'
     | '/sitemap.xml'
     | '/admin/all-api'
+    | '/admin/customer-care'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -1069,6 +1081,7 @@ const rootRouteChildren: RootRouteChildren = {
   ShopRoute: ShopRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AdminAllApiRoute: AdminAllApiRoute,
+  AdminCustomerCareRoute: AdminCustomerCareRoute,
   AdminBannersRoute: AdminBannersRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
   AdminCourierRoute: AdminCourierRoute,

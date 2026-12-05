@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth, type Permissions } from "@/lib/auth";
 import { supabase } from "@/lib/personal-supabase/client";
 import { readPublicSettingsCache, writePublicSettingsCache } from "@/lib/public-settings-cache";
-import { LayoutDashboard, Package, ShoppingBag, Users, FolderTree, Image as ImageIcon, Settings, Globe, UserCog, LogOut, Repeat2, Menu, X, Layers, FileSpreadsheet, PanelLeftClose, PanelLeftOpen, ChevronRight, Sparkles, Leaf } from "lucide-react";
+import { LayoutDashboard, Package, ShoppingBag, Users, FolderTree, Image as ImageIcon, Settings, Globe, UserCog, LogOut, Repeat2, Menu, X, Layers, FileSpreadsheet, PanelLeftClose, PanelLeftOpen, ChevronRight, Sparkles, Leaf, Headset } from "lucide-react";
 import { NewOrderNotifier } from "@/components/admin/NewOrderNotifier";
 import { AdminOrderStability } from "@/components/admin/AdminOrderStability";
 import { PresswayyCard } from "@/components/admin/PresswayyCard";
@@ -24,6 +24,7 @@ const NAV: NavItem[] = [
   { to: "/admin/landing-pages", label: "Landing Pages", icon: Globe, perm: "landing_pages", tone: "from-cyan-400 to-blue-600" },
   { to: "/admin/employees", label: "Employees", icon: UserCog, perm: "employees", tone: "from-green-400 to-emerald-600" },
   { to: "/admin/all-api", label: "All APIs", icon: Layers, perm: "all_api", tone: "from-indigo-400 to-violet-600" },
+  { to: "/admin/customer-care", label: "Customer Care", icon: Headset, perm: "all_api", tone: "from-emerald-400 to-teal-600" },
   { to: "/admin/settings", label: "Settings", icon: Settings, perm: "settings", tone: "from-slate-300 to-slate-500" },
 ];
 
@@ -48,6 +49,7 @@ const ROUTE_PERMS: { prefix: string; perm: keyof Permissions }[] = [
   { prefix: "/admin/landing-template", perm: "landing_pages" },
   { prefix: "/admin/employees", perm: "employees" },
   { prefix: "/admin/all-api", perm: "all_api" },
+  { prefix: "/admin/customer-care", perm: "all_api" },
   { prefix: "/admin/integrations", perm: "all_api" },
   { prefix: "/admin/meta-ad-account", perm: "all_api" },
   { prefix: "/admin/courier", perm: "all_api" },
