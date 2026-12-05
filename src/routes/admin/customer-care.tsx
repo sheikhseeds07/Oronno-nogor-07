@@ -1,8 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { ClipboardList, Headset, PanelsTopLeft, Save, ExternalLink, Eye, X, Image as ImageIcon, Video, Clock3, CheckCircle2, PauseCircle } from "lucide-react";
+import { ClipboardList, Headset, PanelsTopLeft, Save, ExternalLink, Eye, X, Clock3, CheckCircle2, PauseCircle } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { SafeImage } from "@/components/SafeImage";
+import { r2MediaUrl } from "@/lib/r2-media";
 import { supabase } from "@/lib/personal-supabase/client";
 import { toast } from "sonner";
 
@@ -61,7 +63,6 @@ function CustomerCarePage() {
   const [activeStatus, setActiveStatus] = useState<ComplaintRow["status"]>("Processing");
   const [adminNote, setAdminNote] = useState("");
   const [activeMedia, setActiveMedia] = useState<{ url: string; mime_type: string; name: string }[]>([]);
-  const [mediaLoading, setMediaLoading] = useState(false);
   const [updatingComplaint, setUpdatingComplaint] = useState(false);
   const complaintsQuery = useQuery({
     queryKey: ["customer-care-complaints-admin"],
@@ -80,23 +81,7 @@ function CustomerCarePage() {
     Hold: complaints.filter((item) => item.status === "Hold").length,
     Complete: complaints.filter((item) => item.status === "Complete").length,
   };
-  useEffect(() => {
-    let cancelled = false;
-    async function loadMedia() {
-      if (!activeComplaint) { setActiveMedia([]); return; }
-      setMediaLoading(true);
-      const items = await Promise.all((activeComplaint.attachments ?? []).map(async (item) => {
-        const { data, error } = await supabase.storage.from("customer-care-media").createSignedUrl(item.path, 60 * 60);
-        return !error && data?.signedUrl ? { url: data.signedUrl, mime_type: item.mime_type, name: item.name } : null;
-      }));
-      if (!cancelled) {
-        setActiveMedia(items.filter((item): item is { url: string; mime_type: string; name: string } => Boolean(item)));
-        setMediaLoading(false);
-      }
-    }
-    void loadMedia();
-    return () => { cancelled = true; };
-  }, [activeComplaint]);
+
   const { data: rows, isLoading, error } = useQuery({
     queryKey: ["customer-care-settings-admin"],
     queryFn: async () => {
@@ -116,6 +101,11 @@ function CustomerCarePage() {
     setActiveComplaint(item);
     setActiveStatus(item.status);
     setAdminNote(item.admin_notes ?? "");
+    setActiveMedia((item.attachments ?? []).map((attachment) => ({
+      url: r2MediaUrl(attachment.path, "/media") ?? "",
+      mime_type: attachment.mime_type,
+      name: attachment.name,
+    })).filter((media) => Boolean(media.url)));
   };
   const saveComplaint = async () => {
     if (!activeComplaint) return;
@@ -210,8 +200,7 @@ function CustomerCarePage() {
                 </div>
                 <div><p className="text-xs font-bold text-slate-600">সমস্যার বিস্তারিত</p><p className="mt-1 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-800">{activeComplaint.details}</p></div>
                 <div><p className="text-xs font-bold text-slate-600">ছবি / ভিডিও ({(activeComplaint.attachments ?? []).length})</p>
-                  {mediaLoading ? <p className="mt-2 text-xs text-slate-500">মিডিয়া লোড হচ্ছে…</p> : null}
-                  {activeMedia.length ? <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">{activeMedia.map((media) => <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{media.mime_type.startsWith("video/") ? <video src={media.url} controls playsInline className="h-32 w-full bg-black object-contain"/> : <img src={media.url} alt={media.name} className="h-32 w-full object-cover"/>}<p className="truncate px-2 py-1.5 text-[10px] text-slate-600">{media.name}</p></a>)}</div> : !mediaLoading && <p className="mt-2 text-xs text-slate-400">কোনো মিডিয়া যুক্ত নেই</p>}
+                  {activeMedia.length ? <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">{activeMedia.map((media) => <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{media.mime_type.startsWith("video/") ? <video src={media.url} controls playsInline className="h-32 w-full bg-black object-contain"/> : <SafeImage src={media.url} alt={media.name} className="h-32 w-full object-cover"/>}<p className="truncate px-2 py-1.5 text-[10px] text-slate-600">{media.name}</p></a>)}</div> : <p className="mt-2 text-xs text-slate-400">কোনো মিডিয়া যুক্ত নেই</p>}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অভিযোগের স্ট্যাটাস</span><select value={activeStatus} onChange={(e) => setActiveStatus(e.target.value as ComplaintRow["status"])} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select></label><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অ্যাডমিন নোট / সমাধানের তথ্য</span><textarea rows={2} value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="সমাধানের তথ্য লিখুন…" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"/></label></div>
               </div>

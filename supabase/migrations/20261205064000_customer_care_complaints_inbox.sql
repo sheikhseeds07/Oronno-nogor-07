@@ -22,12 +22,3 @@ create policy customer_care_admin_update on public.customer_care_complaints
   for update to authenticated
   using (public.is_admin((select auth.uid())) or public.has_permission((select auth.uid()), 'all_api'))
   with check (public.is_admin((select auth.uid())) or public.has_permission((select auth.uid()), 'all_api'));
-insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('customer-care-media', 'customer-care-media', false, 26214400,
-  array['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime','video/x-m4v'])
-on conflict (id) do update set public = false, file_size_limit = 26214400,
-  allowed_mime_types = excluded.allowed_mime_types;
-create policy customer_care_media_admin_read on storage.objects
-  for select to authenticated
-  using (bucket_id = 'customer-care-media' and
-    (public.is_admin((select auth.uid())) or public.has_permission((select auth.uid()), 'all_api')));

@@ -1,6 +1,6 @@
 export const PUBLIC_MEDIA_BUCKETS = new Set([
   "product-images", "category-images", "banners", "site-assets", "landing-images",
-  "review-images", "customer-profiles", "community-media", "blog-images", "public-assets",
+  "review-images", "customer-profiles", "community-media", "customer-care-media", "blog-images", "public-assets",
 ]);
 const LEGACY_STORAGE_HOSTS = new Set([
   "bvuhvzccziuniujeogng.supabase.co", "frtzlibogmethppqmhtr.supabase.co",

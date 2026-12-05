@@ -80,12 +80,20 @@ function CustomerCareLanding() {
     if (submitting) return;
     setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append("payload", JSON.stringify(draft));
-      attachments.forEach(({ file }) => formData.append("files", file, file.name));
-      const { data, error } = await supabase.functions.invoke("customer-care-submit", { body: formData });
-      if (error) throw error;
-      if (!data?.success) throw new Error(data?.error || "অভিযোগ জমা করা যায়নি।");
+      let uploadedAttachments: { path: string; name: string; mime_type: string; size: number }[] = [];
+      if (attachments.length) {
+        const uploadForm = new FormData();
+        attachments.forEach(({ file }) => uploadForm.append("files", file, file.name));
+        const uploadResponse = await fetch("/api/customer-care/upload", { method: "POST", body: uploadForm });
+        const uploadResult = await uploadResponse.json();
+        if (!uploadResponse.ok) throw new Error(uploadResult?.error || "ছবি/ভিডিও আপলোড করা যায়নি।");
+        uploadedAttachments = uploadResult.attachments ?? [];
+      }
+      const { data, error } = await supabase.functions.invoke("customer-care-submit", { body: { ...draft, attachments: uploadedAttachments } });
+      if (error || !data?.success) {
+        if (uploadedAttachments.length) await fetch("/api/customer-care/upload", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ paths: uploadedAttachments.map((item) => item.path) }) }).catch(() => undefined);
+        throw error ?? new Error(data?.error || "অভিযোগ জমা করা যায়নি।");
+      }
       toast.success("আপনার অভিযোগ জমা হয়েছে", { description: `Complaint ID: ${data.complaint_code}` });
       setDraft({ name: "", phone: "", orderId: "", address: "", category: "", details: "" });
       closeComplaint();
