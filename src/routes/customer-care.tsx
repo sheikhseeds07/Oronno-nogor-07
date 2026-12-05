@@ -91,7 +91,6 @@ function CustomerCareLanding() {
       }
       const { data, error } = await supabase.functions.invoke("customer-care-submit", { body: { ...draft, attachments: uploadedAttachments } });
       if (error || !data?.success) {
-        if (uploadedAttachments.length) await fetch("/api/customer-care/upload", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ paths: uploadedAttachments.map((item) => item.path) }) }).catch(() => undefined);
         throw error ?? new Error(data?.error || "অভিযোগ জমা করা যায়নি।");
       }
       toast.success("আপনার অভিযোগ জমা হয়েছে", { description: `Complaint ID: ${data.complaint_code}` });
@@ -258,7 +257,7 @@ function CustomerCareLanding() {
                     <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
                       {attachments.map((item, index) => (
                         <div key={item.previewUrl} className="relative min-w-0 overflow-hidden rounded-xl border border-emerald-100 bg-white">
-                          {item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-[72px] w-full bg-slate-900 object-cover" muted playsInline preload="metadata" /> : <img src={item.previewUrl} alt={item.file.name} className="h-[72px] w-full object-cover" />}
+                          {item.file.type.startsWith("video/") ? <video src={item.previewUrl} className="h-[72px] w-full bg-slate-900 object-cover" muted playsInline preload="metadata" /> : <div role="img" aria-label={item.file.name} style={{ backgroundImage: `url("${item.previewUrl}")` }} className="h-[72px] w-full bg-cover bg-center" />}
                           {item.file.type.startsWith("video/") ? <span className="absolute bottom-1 left-1 rounded bg-black/65 px-1.5 py-0.5 text-[8px] font-bold text-white">ভিডিও</span> : null}
                           <button type="button" onClick={() => removeAttachment(index)} disabled={submitting} aria-label={item.file.name + " সরান"} className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full border border-white/60 bg-black/75 text-white shadow-lg"><X className="h-4 w-4" /></button>
                           <p className="truncate px-1.5 py-1 text-[8px] text-slate-500">{item.file.name}</p>
