@@ -91,15 +91,15 @@ function CustomerCareLanding() {
                 <div className="absolute inset-x-0 bottom-0 p-5 pb-5 text-white sm:p-7 sm:pb-7">
                   <p className="text-[10px] font-extrabold tracking-[.16em] text-[#f1d895] sm:text-xs">এক প্যাকেজে দ্বিগুণ আয়োজন</p>
                   <h1 className="mt-2 max-w-[480px] text-[clamp(27px,7.3vw,43px)] font-black leading-[1.14] tracking-[-.045em]">২৪ প্রকার বীজের সাথে <span className="text-[#f3d68f]">আরও ২৪ প্রকার ফ্রি!</span></h1>
-                  <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[11px] font-black text-[#19452e] shadow-xl"><Sprout className="h-4 w-4 text-emerald-700" /> মোট ৪৮ প্রকার বীজ</span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e7c779]/45 bg-[#e7c779]/15 px-3.5 py-2 text-[10px] font-extrabold text-[#f7e7bd]"><Truck className="h-3.5 w-3.5" /> সারা দেশে ডেলিভারি চার্জ ফ্রি</span>
+                  <div className="mt-4 flex flex-col items-start gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3.5 py-2 text-[11px] font-black text-[#19452e] shadow-xl"><Sprout className="h-4 w-4 text-emerald-700" /> একসাথে মোট ৪৮ প্রকার সবজির বীজ।</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-[#e7c779]/45 bg-[#e7c779]/15 px-3.5 py-2 text-[10px] font-extrabold text-[#f7e7bd]"><Truck className="h-3.5 w-3.5" /> সারাদেশে ডেলিভারি চার্জও ফ্রী</span>
                   </div>
                   <a href={cfg.shop_url} className="cc-shimmer mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#e7c779] px-5 text-[14px] font-black text-[#193b29] shadow-[0_10px_30px_-12px_rgba(0,0,0,.55)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#f2d995] active:scale-[.98] sm:w-auto sm:min-w-[220px]">অফারটি দেখুন <ArrowRight className="h-4 w-4" /></a>
                 </div>
               </div>
             ) : (
-              <div className="relative p-6 pb-7 text-white sm:p-8"><span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold">SHEIKH SEEDS SPECIAL OFFER</span><h1 className="mt-6 text-3xl font-black leading-tight">২৪ প্রকার বীজের সাথে <span className="text-[#f3d68f]">আরও ২৪ প্রকার ফ্রি!</span></h1><p className="mt-3 text-sm text-emerald-50">একসাথে মোট ৪৮ প্রকার সবজির বীজ।</p><a href={cfg.shop_url} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-[#e7c779] px-5 text-sm font-black text-[#193b29]">অফারটি দেখুন <ArrowRight className="h-4 w-4" /></a></div>
+              <div className="relative p-6 pb-7 text-white sm:p-8"><span className="rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10px] font-bold">SHEIKH SEEDS SPECIAL OFFER</span><h1 className="mt-6 text-3xl font-black leading-tight">২৪ প্রকার বীজের সাথে <span className="text-[#f3d68f]">আরও ২৪ প্রকার ফ্রি!</span></h1><p className="mt-3 text-sm font-semibold text-emerald-50">একসাথে মোট ৪৮ প্রকার সবজির বীজ।</p><p className="mt-1.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#f3d68f]"><Truck className="h-3.5 w-3.5" /> সারাদেশে ডেলিভারি চার্জও ফ্রী</p><a href={cfg.shop_url} className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-2xl bg-[#e7c779] px-5 text-sm font-black text-[#193b29]">অফারটি দেখুন <ArrowRight className="h-4 w-4" /></a></div>
             )}
             <div className="flex items-center justify-center gap-2 border-t border-white/10 bg-[#0b2d1e] px-3 py-3 text-[10px] font-semibold text-emerald-50/90"><ShieldCheck className="h-4 w-4 text-[#e7c779]" /> Sheikh Seeds-এর বিশেষ বীজ কম্বো অফার</div>
           </section>
