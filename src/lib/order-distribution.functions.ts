@@ -86,10 +86,12 @@ export const saveOrderDistributionSettings = createServerFn({ method: "POST" }).
     order_distribution_enabled: data.enabled,
     order_distribution_include_incomplete: data.includeIncomplete,
   };
-  const latestRow = rows[rows.length - 1];
   const now = new Date().toISOString();
-  const result = latestRow?.id
-    ? await supabaseAdmin.from("site_settings").update({ settings: settings as never, updated_at: now }).eq("id", latestRow.id)
+  // The database assignment trigger reads site_settings with LIMIT 1.
+  // Keep the master switch consistent across every settings row so the
+  // employee who saves it gets the same behavior as the CEO panel.
+  const result = rows.length
+    ? await supabaseAdmin.from("site_settings").update({ settings: settings as never, updated_at: now }).not("id", "is", null)
     : await supabaseAdmin.from("site_settings").insert({ settings: settings as never, updated_at: now });
   if (result.error) throw new Error(result.error.message);
 
