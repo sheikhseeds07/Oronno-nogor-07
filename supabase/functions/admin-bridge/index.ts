@@ -10,7 +10,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
     "access-control-allow-methods": "POST, OPTIONS",
   },
 });
-const permissionKeys = ["dashboard","orders","order_import","products","offers","categories","customers","banners","coupons","landing_pages","employees","all_api","settings","dash_visitors","dash_web_orders","dash_incomplete","dash_confirmed_sales","dash_stock_alerts","dash_ads","dash_top_selling","dash_employee_perf","dash_stock_control","dash_hourly","customer_care"] as const;
+const permissionKeys = ["dashboard","orders","order_import","products","offers","categories","customers","banners","coupons","landing_pages","employees","order_division","all_api","settings","dash_visitors","dash_web_orders","dash_incomplete","dash_confirmed_sales","dash_stock_alerts","dash_ads","dash_top_selling","dash_employee_perf","dash_stock_control","dash_hourly","customer_care"] as const;
 const validUuid = (s: string) => s.length === 36 && s[8] === "-" && s[13] === "-" && s[18] === "-" && s[23] === "-";
 
 Deno.serve(async (req) => {
