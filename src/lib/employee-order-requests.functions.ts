@@ -20,24 +20,28 @@ export const getEmployeeOrderRequests = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const current = await requireActiveEmployee(context.userId);
     const db = supabaseAdmin as any;
-    const [{ data: employees, error: employeesError }, { data: requests, error: requestsError }, { data: assigned, error: assignedError }] = await Promise.all([
+    const [{ data: employees, error: employeesError }, { data: employeeRoles, error: rolesError }, { data: requests, error: requestsError }, { data: assigned, error: assignedError }] = await Promise.all([
       db.from("employees").select("user_id,name").eq("is_active", true).not("user_id", "is", null).order("name"),
-      db.from("employee_order_requests").select("id,requester_id,recipient_id,requested_count,status,order_ids,created_at,responded_at").or(`requester_id.eq.${context.userId},recipient_id.eq.${context.userId}`).order("created_at", { ascending: false }).limit(100),
+      db.from("user_roles").select("user_id").eq("role", "employee"),
+      db.from("employee_order_requests").select("id,requester_id,recipient_id,requested_count,status,order_ids,created_at,responded_at").or("requester_id.eq." + context.userId + ",recipient_id.eq." + context.userId).order("created_at", { ascending: false }).limit(100),
       db.from("orders").select("assigned_to").eq("status", "web_pending").not("assigned_to", "is", null),
     ]);
     if (employeesError) throw new Error(employeesError.message);
+    if (rolesError) throw new Error(rolesError.message);
     if (requestsError) throw new Error(requestsError.message);
     if (assignedError) throw new Error(assignedError.message);
 
+    const employeeRoleIds = new Set((employeeRoles ?? []).map((row: any) => String(row.user_id)));
+    const activeEmployees = (employees ?? []).filter((employee: any) => employeeRoleIds.has(String(employee.user_id)));
     const counts = new Map<string, number>();
     for (const order of assigned ?? []) {
       const id = String(order.assigned_to);
       counts.set(id, (counts.get(id) ?? 0) + 1);
     }
-    const names = new Map((employees ?? []).map((e: any) => [String(e.user_id), String(e.name ?? "Employee")]));
+    const names = new Map(activeEmployees.map((e: any) => [String(e.user_id), String(e.name ?? "Employee")]));
     return {
       currentAvailable: counts.get(context.userId) ?? 0,
-      employees: (employees ?? [])
+      employees: activeEmployees
         .filter((e: any) => String(e.user_id) !== context.userId)
         .map((e: any) => ({ userId: String(e.user_id), name: String(e.name ?? "Employee"), availableOrders: counts.get(String(e.user_id)) ?? 0 })),
       requests: (requests ?? []).map((request: any) => ({
@@ -61,9 +65,13 @@ export const createEmployeeOrderRequest = createServerFn({ method: "POST" })
     await requireActiveEmployee(context.userId);
     if (data.recipientId === context.userId) throw new Error("নিজের কাছে রিকোয়েস্ট পাঠানো যাবে না");
     const db = supabaseAdmin as any;
-    const recipient = await db.from("employees").select("user_id").eq("user_id", data.recipientId).eq("is_active", true).maybeSingle();
-    if (recipient.error) throw new Error(recipient.error.message);
-    if (!recipient.data) throw new Error("নির্বাচিত এমপ্লয়ি সক্রিয় নেই");
+    const [{ data: recipient, error: recipientError }, { data: recipientRole, error: recipientRoleError }] = await Promise.all([
+      db.from("employees").select("user_id").eq("user_id", data.recipientId).eq("is_active", true).maybeSingle(),
+      db.from("user_roles").select("role").eq("user_id", data.recipientId).maybeSingle(),
+    ]);
+    if (recipientError) throw new Error(recipientError.message);
+    if (recipientRoleError) throw new Error(recipientRoleError.message);
+    if (!recipient || recipientRole?.role !== "employee") throw new Error("নির্বাচিত এমপ্লয়ি সক্রিয় নেই");
     const { data: request, error } = await db.from("employee_order_requests").insert({
       requester_id: context.userId,
       recipient_id: data.recipientId,
