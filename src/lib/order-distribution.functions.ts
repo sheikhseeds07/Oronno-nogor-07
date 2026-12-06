@@ -27,7 +27,7 @@ export const getAssignedOrders = createServerFn({ method: "POST" }).middleware([
     .from("orders")
     .select("id,invoice_no,customer_name,customer_phone,total,status,created_at,assigned_to")
     .eq("assigned_to", data.userId)
-    .eq("status", PROCESSING_STATUS)
+    .in("status", [...PROCESSING_STATUSES])
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) throw new Error(error.message);
@@ -47,12 +47,20 @@ export const saveOrderDistributionMembers = createServerFn({ method: "POST" }).m
       { onConflict: "user_id" },
     );
     if (error) throw new Error(error.message);
-    const keepIds = activeMembers.map((m) => m.user_id);
-    const { error: deleteError } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "in", "(" + keepIds.join(",") + ")");
-    if (deleteError) throw new Error(deleteError.message);
-  } else {
-    const { error } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "is", null);
-    if (error) throw new Error(error.message);
+    // Keep every employee row, including unchecked employees. The enabled flag
+    // alone controls eligibility for the round-robin queue; saving a checkbox
+    // must never remove an employee from the configuration table.
+    const { data: savedRows, error: verifyError } = await supabaseAdmin
+      .from("order_distribution_members")
+      .select("user_id,enabled")
+      .in("user_id", activeMembers.map((m) => m.user_id));
+    if (verifyError) throw new Error(verifyError.message);
+    const savedMap = new Map((savedRows ?? []).map((row) => [row.user_id, row.enabled]));
+    for (const member of activeMembers) {
+      if (savedMap.get(member.user_id) !== member.enabled) {
+        throw new Error("Employee eligibility settings could not be verified. Please save again.");
+      }
+    }
   }
   return { ok: true };
 });
@@ -95,12 +103,20 @@ export const saveOrderDistributionSettings = createServerFn({ method: "POST" }).
       { onConflict: "user_id" },
     );
     if (error) throw new Error(error.message);
-    const keepIds = activeMembers.map((member) => member.user_id);
-    const { error: deleteError } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "in", "(" + keepIds.join(",") + ")");
-    if (deleteError) throw new Error(deleteError.message);
-  } else {
-    const { error } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "is", null);
-    if (error) throw new Error(error.message);
+    // Keep every employee row, including unchecked employees. The enabled flag
+    // alone controls eligibility for the round-robin queue; saving a checkbox
+    // must never remove an employee from the configuration table.
+    const { data: savedRows, error: verifyError } = await supabaseAdmin
+      .from("order_distribution_members")
+      .select("user_id,enabled")
+      .in("user_id", activeMembers.map((member) => member.user_id));
+    if (verifyError) throw new Error(verifyError.message);
+    const savedMap = new Map((savedRows ?? []).map((row) => [row.user_id, row.enabled]));
+    for (const member of activeMembers) {
+      if (savedMap.get(member.user_id) !== member.enabled) {
+        throw new Error("Employee eligibility settings could not be verified. Please save again.");
+      }
+    }
   }
   return { ok: true };
 });
