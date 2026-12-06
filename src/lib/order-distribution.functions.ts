@@ -110,15 +110,21 @@ export const getOrderAssignmentCounts = createServerFn({ method: "POST" })
   .inputValidator(Members.pick({ members: true }))
   .handler(async ({ data, context }) => {
     await assertPermission(context.userId, "order_division");
-    const counts: Record<string, number> = {};
-    await Promise.all(data.members.map(async (member) => {
-      const { count, error } = await supabaseAdmin
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("assigned_to", member.user_id)
-        .eq("status", PROCESSING_STATUS);
-      if (error) throw new Error(error.message);
-      counts[member.user_id] = count ?? 0;
-    }));
+    const memberIds = data.members.map((member) => member.user_id);
+    const counts: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]));
+    if (!memberIds.length) return counts;
+
+    // Fetch all active Processing assignments in one query, then aggregate by assignee.
+    const { data: assignedRows, error } = await supabaseAdmin
+      .from("orders")
+      .select("assigned_to")
+      .in("assigned_to", memberIds)
+      .in("status", [...PROCESSING_STATUSES]);
+    if (error) throw new Error(error.message);
+    for (const row of assignedRows ?? []) {
+      if (row.assigned_to && Object.prototype.hasOwnProperty.call(counts, row.assigned_to)) {
+        counts[row.assigned_to] += 1;
+      }
+    }
     return counts;
   });
