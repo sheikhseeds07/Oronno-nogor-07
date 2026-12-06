@@ -22,19 +22,25 @@ async function loadAuthz(userId: string): Promise<CachedAuthz> {
   if (cached && cached.expiresAt > Date.now()) return cached;
   if (cached) authzCache.delete(userId);
 
-  const { data: rawAccess, error } = await supabaseAdmin.rpc("get_my_staff_access");
-  if (error) throw new Error(error.message);
-  const access = rawAccess && typeof rawAccess === "object"
-    ? rawAccess as Record<string, unknown>
-    : {};
-  if (access.user_id !== userId) throw new Error("Unauthorized");
+  // Use the authenticated user id supplied by the server middleware explicitly.
+  // Calling get_my_staff_access() through the service-role client makes auth.uid()
+  // NULL, which incorrectly rejects legitimate staff permission checks.
+  const [{ data: roleRows, error: roleError }, { data: permissionRow, error: permissionError }] = await Promise.all([
+    supabaseAdmin.from("user_roles").select("role").eq("user_id", userId),
+    supabaseAdmin.from("employee_permissions").select("*").eq("user_id", userId).maybeSingle(),
+  ]);
+  if (roleError) throw new Error(roleError.message);
+  if (permissionError) throw new Error(permissionError.message);
 
-  const role = typeof access.role === "string" ? access.role : null;
+  const role = (roleRows ?? []).map((row) => row.role as string).sort((a, b) => {
+    const priority: Record<string, number> = { super_admin: 1, admin: 2, employee: 3 };
+    return (priority[a] ?? 4) - (priority[b] ?? 4);
+  })[0] ?? null;
   const isSuperAdmin = role === "super_admin";
   const isAdmin = isSuperAdmin || role === "admin";
   const isStaff = isAdmin || role === "employee";
-  const permissions = access.permissions && typeof access.permissions === "object"
-    ? access.permissions as PermissionMap
+  const permissions = permissionRow && typeof permissionRow === "object"
+    ? permissionRow as PermissionMap
     : {};
 
   const value = {
