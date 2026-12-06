@@ -9,8 +9,6 @@ const MemberId = z.object({ userId: z.string().uuid() });
 const Members = z.object({ members: z.array(z.object({ user_id: z.string().uuid(), name: z.string().min(1), enabled: z.boolean(), position: z.number().int().min(0) })).max(100) });
 const DistributionSettings = Members.extend({ enabled: z.boolean(), includeIncomplete: z.boolean() });
 
-const PROCESSING_STATUSES = ["web_pending", "pending"] as const;
-
 export const getOrderDistributionSnapshot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
@@ -65,7 +63,7 @@ export const getAssignedOrders = createServerFn({ method: "POST" }).middleware([
     .from("orders")
     .select("id,invoice_no,customer_name,customer_phone,total,status,created_at,assigned_to")
     .eq("assigned_to", data.userId)
-    .in("status", [...PROCESSING_STATUSES])
+    .eq("status", "web_pending")
     .order("created_at", { ascending: false })
     .limit(500);
   if (error) throw new Error(error.message);
@@ -170,17 +168,17 @@ export const getOrderAssignmentCounts = createServerFn({ method: "POST" })
     const counts: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]));
     if (!memberIds.length) return counts;
 
-    // Count only Web Pending orders, matching the exact queue shown in the Order Division table.
-    const { data: assignedRows, error } = await supabaseAdmin
-      .from("orders")
-      .select("assigned_to")
-      .in("assigned_to", memberIds)
-      .eq("status", "web_pending");
-    if (error) throw new Error(error.message);
-    for (const row of assignedRows ?? []) {
-      if (row.assigned_to && Object.prototype.hasOwnProperty.call(counts, row.assigned_to)) {
-        counts[row.assigned_to] += 1;
-      }
-    }
+    // Exact per-employee counts avoid PostgREST row limits and exclude
+    // legacy "pending" rows; the Order Division queue is specifically web_pending.
+    const results = await Promise.all(memberIds.map(async (userId) => {
+      const { count, error } = await supabaseAdmin
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("assigned_to", userId)
+        .eq("status", "web_pending");
+      if (error) throw new Error(error.message);
+      return [userId, count ?? 0] as const;
+    }));
+    for (const [userId, count] of results) counts[userId] = count;
     return counts;
   });
