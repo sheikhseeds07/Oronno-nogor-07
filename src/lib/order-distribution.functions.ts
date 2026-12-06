@@ -14,40 +14,12 @@ export const getOrderDistributionSnapshot = createServerFn({ method: "POST" })
   .handler(async ({ context }) => {
     await assertPermission(context.userId, "order_division");
 
-    // Read employees and configuration with the server role so every
-    // authorized viewer (CEO or employee) receives the same complete list.
-    const [{ data: employees, error: employeesError }, { data: memberRows, error: membersError }, { data: settingsRows, error: settingsError }, { data: roleRows, error: rolesError }] = await Promise.all([
-      supabaseAdmin.from("employees").select("user_id,name").eq("is_active", true).not("user_id", "is", null).order("name"),
-      supabaseAdmin.from("order_distribution_members").select("user_id,name,enabled,position").order("position", { ascending: true }),
-      supabaseAdmin.from("site_settings").select("settings").order("updated_at", { ascending: true }),
-      supabaseAdmin.from("user_roles").select("user_id,role").in("role", ["employee", "admin"]),
-    ]);
-    if (employeesError) throw new Error(employeesError.message);
-    if (membersError) throw new Error(membersError.message);
-    if (settingsError) throw new Error(settingsError.message);
-    if (rolesError) throw new Error(rolesError.message);
-
-    const assignableIds = new Set((roleRows ?? []).map((row) => row.user_id));
-    const configured = new Map((memberRows ?? []).map((row) => [row.user_id, row]));
-    const members = (employees ?? []).filter((employee) => employee.user_id && assignableIds.has(employee.user_id)).map((employee, index) => {
-      const saved = configured.get(employee.user_id!);
-      return {
-        user_id: employee.user_id!,
-        name: employee.name || saved?.name || "Employee",
-        enabled: saved?.enabled === true,
-        position: saved?.position ?? index,
-      };
-    }).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
-
-    const mergedSettings = (settingsRows ?? []).reduce(
-      (merged, row) => ({ ...merged, ...((row.settings ?? {}) as Record<string, unknown>) }),
-      {} as Record<string, unknown>,
-    );
-    return {
-      members,
-      enabled: mergedSettings.order_distribution_enabled === true,
-      includeIncomplete: mergedSettings.order_distribution_include_incomplete !== false,
-    };
+    // The normal server client carries the employee's JWT and therefore remains
+    // subject to employee RLS. Use a narrowly scoped SECURITY DEFINER RPC that
+    // validates auth.uid() + order_division permission and returns the shared roster.
+    const { data, error } = await supabaseAdmin.rpc("get_order_distribution_snapshot" as never);
+    if (error) throw new Error(error.message);
+    return data as { members: Array<{ user_id: string; name: string; enabled: boolean; position: number }>; enabled: boolean; includeIncomplete: boolean };
   });
 
 export const bulkAssignOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Ids.parse).handler(async ({ data, context }) => {
