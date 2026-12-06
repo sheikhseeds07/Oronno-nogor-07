@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { assertAdminOrPermission } from "@/lib/_admin-guard.server";
+import { assertPermission } from "@/lib/_admin-guard.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
@@ -12,7 +12,7 @@ const DistributionSettings = Members.extend({ enabled: z.boolean(), includeIncom
 const PROCESSING_STATUS = "web_pending" as const;
 
 export const bulkAssignOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Ids.parse).handler(async ({ data, context }) => {
-  await assertAdminOrPermission(context.userId, "employees");
+  await assertPermission(context.userId, "order_division");
   const { data: employee, error: employeeError } = await supabaseAdmin.from("employees").select("user_id").eq("user_id", data.userId).eq("is_active", true).maybeSingle();
   if (employeeError) throw new Error(employeeError.message);
   if (!employee?.user_id) throw new Error("Selected employee is not active");
@@ -22,7 +22,7 @@ export const bulkAssignOrders = createServerFn({ method: "POST" }).middleware([r
 });
 
 export const getAssignedOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(MemberId).handler(async ({ data, context }) => {
-  await assertAdminOrPermission(context.userId, "employees");
+  await assertPermission(context.userId, "order_division");
   const { data: orders, error } = await supabaseAdmin
     .from("orders")
     .select("id,invoice_no,customer_name,customer_phone,total,status,created_at,assigned_to")
@@ -35,7 +35,7 @@ export const getAssignedOrders = createServerFn({ method: "POST" }).middleware([
 });
 
 export const saveOrderDistributionMembers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Members.parse).handler(async ({ data, context }) => {
-  await assertAdminOrPermission(context.userId, "employees");
+  await assertPermission(context.userId, "order_division");
   const { data: employees, error: employeesError } = await supabaseAdmin.from("employees").select("user_id,name").eq("is_active", true).not("user_id", "is", null);
   if (employeesError) throw new Error(employeesError.message);
   const allowed = new Set((employees ?? []).map(e => e.user_id).filter(Boolean));
@@ -48,7 +48,7 @@ export const saveOrderDistributionMembers = createServerFn({ method: "POST" }).m
 });
 
 export const saveOrderDistributionSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(DistributionSettings.parse).handler(async ({ data, context }) => {
-  await assertAdminOrPermission(context.userId, "employees");
+  await assertPermission(context.userId, "order_division");
 
   // site_settings can contain multiple rows. Merge them in the same order
   // used by the settings UI, then update the newest row without deleting data.
@@ -90,7 +90,7 @@ export const getOrderAssignmentCounts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator(Members.pick({ members: true }))
   .handler(async ({ data, context }) => {
-    await assertAdminOrPermission(context.userId, "employees");
+    await assertPermission(context.userId, "order_division");
     const counts: Record<string, number> = {};
     await Promise.all(data.members.map(async (member) => {
       const { count, error } = await supabaseAdmin
