@@ -15,6 +15,7 @@ export function EmployeeOrderRequests() {
   const [recipientId, setRecipientId] = useState("");
   const [requestedCount, setRequestedCount] = useState("10");
   const [selectedByRequest, setSelectedByRequest] = useState<Record<string, string[]>>({});
+  const [modeByRequest, setModeByRequest] = useState<Record<string, "auto" | "manual">>({});
   const [saving, setSaving] = useState(false);
   const { data, isLoading, refetch } = useQuery({
     queryKey: ["employee-order-requests"],
@@ -73,7 +74,7 @@ export function EmployeeOrderRequests() {
     // Empty selection intentionally requests automatic selection by the database RPC.
     setSaving(true);
     try {
-      const result = await respond({ data: { requestId, accept, orderIds: accept ? orderIds : [] } });
+      const result = await respond({ data: { requestId, accept, orderIds: accept ? ((modeByRequest[requestId] ?? "auto") === "manual" ? orderIds : []) : [] } });
       toast.success(accept ? `${digits(result.transferred)}টি অর্ডার স্থানান্তর হয়েছে` : "রিকোয়েস্ট Reject করা হয়েছে");
       setSelectedByRequest(prev => { const next = { ...prev }; delete next[requestId]; return next; });
       await refreshAll();
@@ -121,25 +122,30 @@ export function EmployeeOrderRequests() {
             <div><div className="text-xs font-black text-slate-800">{request.requesterName}</div><div className="mt-1 text-[10px] text-slate-500">{digits(limit)}টি Web Pending অর্ডার চেয়েছেন</div><div className="mt-1 text-[9px] text-slate-400">{dateLabel(request.created_at)}</div></div>
             <span className="rounded-full bg-amber-50 px-2 py-1 text-[9px] font-bold text-amber-700">Pending</span>
           </div>
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <div className="mb-2 flex items-center justify-between gap-2"><div className="flex items-center gap-1.5 text-[10px] font-bold text-slate-700"><ClipboardList className="h-3.5 w-3.5"/> আপনার অর্ডার বাছাই করুন</div><span className="text-[10px] font-black text-emerald-700">{digits(selected.length)} / {digits(limit)}</span></div>
-            {pendingOrders.length === 0 ? <div className="py-3 text-center text-[10px] text-slate-400">আপনার কাছে বর্তমানে Web Pending অর্ডার নেই। তালিকা রিফ্রেশ করুন।</div> :
-              <div className="max-h-72 space-y-1 overflow-y-auto">
-                {pendingOrders.map((order: any) => {
-                  const checked = selected.includes(order.id);
-                  const disabled = !checked && selected.length >= limit;
-                  return <label key={order.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 ${checked ? "border-emerald-200 bg-emerald-50" : "border-slate-100 bg-white"} ${disabled ? "opacity-50" : ""}`}>
-                    <input type="checkbox" checked={checked} disabled={saving || disabled} onChange={() => toggleOrder(request.id, order.id, limit)} className="h-4 w-4 accent-emerald-600"/>
-                    <span className="min-w-0 flex-1"><span className="block truncate text-[10px] font-bold text-slate-700">{order.customer_name || "Customer"} · {order.invoice_no || order.id.slice(0,8)}</span><span className="block text-[9px] text-slate-400">{order.customer_phone || "ফোন নেই"}</span></span>
-                    <span className="text-[9px] text-slate-400">{new Date(order.created_at).toLocaleDateString("bn-BD")}</span>
-                  </label>;
-                })}
+          <div className="space-y-2.5">
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => { setModeByRequest(p => ({...p,[request.id]:"auto"})); setSelectedByRequest(p => ({...p,[request.id]:[]})); }} className={`rounded-xl border-2 p-3 text-left transition ${(modeByRequest[request.id] ?? "auto")==="auto" ? "border-emerald-500 bg-emerald-50 shadow-sm" : "border-slate-200 bg-white"}`}>
+                <span className="flex items-center justify-between gap-1"><span className="text-sm font-extrabold text-slate-900">অটো নির্বাচন</span><span className={`flex h-5 w-5 items-center justify-center rounded-full border ${(modeByRequest[request.id] ?? "auto")==="auto" ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300"}`}>{(modeByRequest[request.id] ?? "auto")==="auto" && <Check className="h-3.5 w-3.5"/>}</span></span>
+                <span className="mt-1 block text-xs font-semibold text-emerald-800">{digits(limit)}টি অর্ডার নিজে বেছে নেবে</span>
+              </button>
+              <button type="button" onClick={() => setModeByRequest(p => ({...p,[request.id]:"manual"}))} className={`rounded-xl border-2 p-3 text-left transition ${(modeByRequest[request.id] ?? "auto")==="manual" ? "border-sky-500 bg-sky-50 shadow-sm" : "border-slate-200 bg-white"}`}>
+                <span className="flex items-center justify-between gap-1"><span className="text-sm font-extrabold text-slate-900">নিজে বাছাই</span><span className={`flex h-5 w-5 items-center justify-center rounded-full border ${(modeByRequest[request.id] ?? "auto")==="manual" ? "border-sky-600 bg-sky-600 text-white" : "border-slate-300"}`}>{(modeByRequest[request.id] ?? "auto")==="manual" && <Check className="h-3.5 w-3.5"/>}</span></span>
+                <span className="mt-1 block text-xs font-semibold text-sky-800">পছন্দমতো অর্ডার নির্বাচন</span>
+              </button>
+            </div>
+            {(modeByRequest[request.id] ?? "auto")==="auto" ? <div className="flex items-center justify-between rounded-xl bg-emerald-50 px-3 py-3"><span className="text-sm font-bold text-emerald-900">অটোমেটিকভাবে পাঠানো হবে</span><span className="text-xl font-black text-emerald-700">{digits(limit)}টি</span></div> :
+              <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
+                <div className="mb-2 flex items-center justify-between"><span className="text-sm font-bold text-slate-800">অর্ডার নির্বাচন করুন</span><span className="text-sm font-black text-sky-700">{digits(selected.length)} / {digits(limit)}</span></div>
+                {pendingOrders.length===0 ? <div className="py-4 text-center text-sm text-slate-500">আপনার কাছে বর্তমানে Web Pending অর্ডার নেই।</div> :
+                <div className="max-h-60 space-y-1 overflow-y-auto">{pendingOrders.map((order:any)=>{const checked=selected.includes(order.id); const disabled=!checked&&selected.length>=limit; return <label key={order.id} className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2.5 ${checked?"border-emerald-300 bg-emerald-50":"border-slate-200 bg-white"} ${disabled?"opacity-50":""}`}>
+                  <input type="checkbox" checked={checked} disabled={saving||disabled} onChange={()=>toggleOrder(request.id,order.id,limit)} className="h-4 w-4 accent-emerald-600"/>
+                  <span className="min-w-0 flex-1"><span className="block truncate text-sm font-bold text-slate-800">{order.customer_name||"Customer"} · {order.invoice_no||order.id.slice(0,8)}</span><span className="block text-xs text-slate-500">{order.customer_phone||"ফোন নেই"}</span></span>
+                  <span className="text-xs text-slate-400">{new Date(order.created_at).toLocaleDateString("bn-BD")}</span></label>;})}</div>}
               </div>}
-            <div className="mt-2 text-[9px] text-slate-400">সর্বোচ্চ {digits(limit)}টি; কিছু নির্বাচন না করলে সিস্টেম আপনার পুরোনো Web Pending থেকে স্বয়ংক্রিয়ভাবে অর্ডার বেছে নেবে।</div>
           </div>
-          <div className="flex flex-wrap justify-end gap-2">
-            <button onClick={() => void answerRequest(request.id, false)} disabled={saving} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-[10px] font-bold text-rose-700 disabled:opacity-50"><X className="h-3 w-3"/> Reject</button>
-            <button onClick={() => void answerRequest(request.id, true)} disabled={saving} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50"><Check className="h-3 w-3"/> {selected.length ? `${digits(selected.length)}টি অর্ডার Accept` : `সেরা ${digits(limit)}টি অটো নির্বাচন করে Accept` }</button>
+          <div className="grid grid-cols-[auto_1fr] gap-2">
+            <button onClick={() => void answerRequest(request.id, false)} disabled={saving} className="inline-flex items-center justify-center gap-1 rounded-xl border border-rose-200 bg-white px-3 py-3 text-sm font-bold text-rose-700 disabled:opacity-50"><X className="h-3 w-3"/> Reject</button>
+            <button onClick={() => void answerRequest(request.id, true)} disabled={saving} className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-600 px-3 py-3 text-sm font-extrabold text-white shadow-sm disabled:opacity-50"><Check className="h-3 w-3"/> {(modeByRequest[request.id] ?? "auto")==="manual" ? (selected.length ? `${digits(selected.length)}টি অর্ডার Accept` : "অর্ডার বেছে নিন") : `${digits(limit)}টি অর্ডার পাঠান` }</button>
           </div>
         </div>;
       })}
