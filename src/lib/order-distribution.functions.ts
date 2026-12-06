@@ -24,55 +24,38 @@ export const getOrderDistributionSnapshot = createServerFn({ method: "POST" })
 
 export const bulkAssignOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Ids.parse).handler(async ({ data, context }) => {
   await assertPermission(context.userId, "order_division");
-  const { data: employee, error: employeeError } = await supabaseAdmin.from("employees").select("user_id").eq("user_id", data.userId).eq("is_active", true).maybeSingle();
-  if (employeeError) throw new Error(employeeError.message);
-  if (!employee?.user_id) throw new Error("Selected employee is not active");
-  const { error } = await supabaseAdmin.from("orders").update({ assigned_to: data.userId, updated_at: new Date().toISOString() }).in("id", data.ids).eq("status", "web_pending");
+  const { data: result, error } = await supabaseAdmin.rpc("bulk_reassign_order_division_orders" as never, {
+    p_order_ids: data.ids as never,
+    p_target_user_id: data.userId,
+  } as never);
   if (error) throw new Error(error.message);
-  return { ok: true, count: data.ids.length };
+  return result as { ok: boolean; count: number };
 });
 
-export const getAssignedOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(MemberId).handler(async ({ data, context }) => {
+export const getAssignedOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(MemberId.parse).handler(async ({ data, context }) => {
   await assertPermission(context.userId, "order_division");
-  const { data: orders, error } = await supabaseAdmin
-    .from("orders")
-    .select("id,invoice_no,customer_name,customer_phone,total,status,created_at,assigned_to")
-    .eq("assigned_to", data.userId)
-    .eq("status", "web_pending")
-    .order("created_at", { ascending: false })
-    .limit(500);
+  const { data: orders, error } = await supabaseAdmin.rpc("get_order_division_assigned_orders" as never, {
+    p_user_id: data.userId,
+  } as never);
   if (error) throw new Error(error.message);
-  return orders ?? [];
+  return (orders ?? []) as AssignedOrder[];
 });
 
 export const saveOrderDistributionMembers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Members.parse).handler(async ({ data, context }) => {
   await assertPermission(context.userId, "order_division");
-  const { data: employees, error: employeesError } = await supabaseAdmin.from("employees").select("user_id,name").eq("is_active", true).not("user_id", "is", null);
-  if (employeesError) throw new Error(employeesError.message);
-  const allowed = new Set((employees ?? []).map(e => e.user_id).filter(Boolean));
-  const now = new Date().toISOString();
-  const activeMembers = data.members.filter((m) => allowed.has(m.user_id));
-  if (activeMembers.length) {
-    const { error } = await supabaseAdmin.from("order_distribution_members").upsert(
-      activeMembers.map((m) => ({ ...m, updated_at: now })),
-      { onConflict: "user_id" },
-    );
-    if (error) throw new Error(error.message);
-    // Keep every employee row, including unchecked employees. The enabled flag
-    // alone controls eligibility for the round-robin queue; saving a checkbox
-    // must never remove an employee from the configuration table.
-    const { data: savedRows, error: verifyError } = await supabaseAdmin
-      .from("order_distribution_members")
-      .select("user_id,enabled")
-      .in("user_id", activeMembers.map((m) => m.user_id));
-    if (verifyError) throw new Error(verifyError.message);
-    const savedMap = new Map((savedRows ?? []).map((row) => [row.user_id, row.enabled]));
-    for (const member of activeMembers) {
-      if (savedMap.get(member.user_id) !== member.enabled) {
-        throw new Error("Employee eligibility settings could not be verified. Please save again.");
-      }
-    }
-  }
+  const { data: snapshot, error: snapshotError } = await supabaseAdmin.rpc("get_order_distribution_snapshot" as never);
+  if (snapshotError) throw new Error(snapshotError.message);
+  const current = snapshot as { members: Array<{ user_id: string; name: string; enabled: boolean; position: number }> };
+  const merged = current.members.map((member) => {
+    const incoming = data.members.find((item) => item.user_id === member.user_id);
+    return incoming ? { ...member, ...incoming } : member;
+  });
+  const { error } = await supabaseAdmin.rpc("save_order_distribution_settings" as never, {
+    p_members: merged as never,
+    p_enabled: true,
+    p_include_incomplete: true,
+  } as never);
+  if (error) throw new Error(error.message);
   return { ok: true };
 });
 
@@ -95,20 +78,10 @@ export const getOrderAssignmentCounts = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertPermission(context.userId, "order_division");
     const memberIds = data.members.map((member) => member.user_id);
-    const counts: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]));
-    if (!memberIds.length) return counts;
-
-    // Exact per-employee counts avoid PostgREST row limits and exclude
-    // legacy "pending" rows; the Order Division queue is specifically web_pending.
-    const results = await Promise.all(memberIds.map(async (userId) => {
-      const { count, error } = await supabaseAdmin
-        .from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("assigned_to", userId)
-        .eq("status", "web_pending");
-      if (error) throw new Error(error.message);
-      return [userId, count ?? 0] as const;
-    }));
-    for (const [userId, count] of results) counts[userId] = count;
-    return counts;
+    if (!memberIds.length) return {};
+    const { data: counts, error } = await supabaseAdmin.rpc("get_order_assignment_counts" as never, {
+      p_user_ids: memberIds as never,
+    } as never);
+    if (error) throw new Error(error.message);
+    return counts as Record<string, number>;
   });
