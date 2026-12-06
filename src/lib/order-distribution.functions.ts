@@ -9,14 +9,14 @@ const MemberId = z.object({ userId: z.string().uuid() });
 const Members = z.object({ members: z.array(z.object({ user_id: z.string().uuid(), name: z.string().min(1), enabled: z.boolean(), position: z.number().int().min(0) })).max(100) });
 const DistributionSettings = Members.extend({ enabled: z.boolean(), includeIncomplete: z.boolean() });
 
-const PROCESSING_STATUS = "web_pending" as const;
+const PROCESSING_STATUSES = ["web_pending", "pending"] as const;
 
 export const bulkAssignOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Ids.parse).handler(async ({ data, context }) => {
   await assertPermission(context.userId, "order_division");
   const { data: employee, error: employeeError } = await supabaseAdmin.from("employees").select("user_id").eq("user_id", data.userId).eq("is_active", true).maybeSingle();
   if (employeeError) throw new Error(employeeError.message);
   if (!employee?.user_id) throw new Error("Selected employee is not active");
-  const { error } = await supabaseAdmin.from("orders").update({ assigned_to: data.userId, updated_at: new Date().toISOString() }).in("id", data.ids).eq("status", PROCESSING_STATUS);
+  const { error } = await supabaseAdmin.from("orders").update({ assigned_to: data.userId, updated_at: new Date().toISOString() }).in("id", data.ids).in("status", [...PROCESSING_STATUSES]);
   if (error) throw new Error(error.message);
   return { ok: true, count: data.ids.length };
 });
@@ -39,9 +39,19 @@ export const saveOrderDistributionMembers = createServerFn({ method: "POST" }).m
   const { data: employees, error: employeesError } = await supabaseAdmin.from("employees").select("user_id,name").eq("is_active", true).not("user_id", "is", null);
   if (employeesError) throw new Error(employeesError.message);
   const allowed = new Set((employees ?? []).map(e => e.user_id).filter(Boolean));
-  for (const m of data.members) {
-    if (!allowed.has(m.user_id)) continue;
-    const { error } = await supabaseAdmin.from("order_distribution_members").upsert({ user_id: m.user_id, name: m.name, enabled: m.enabled, position: m.position, updated_at: new Date().toISOString() });
+  const now = new Date().toISOString();
+  const activeMembers = data.members.filter((m) => allowed.has(m.user_id));
+  if (activeMembers.length) {
+    const { error } = await supabaseAdmin.from("order_distribution_members").upsert(
+      activeMembers.map((m) => ({ ...m, updated_at: now })),
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error(error.message);
+    const keepIds = activeMembers.map((m) => m.user_id);
+    const { error: deleteError } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "in", "(" + keepIds.join(",") + ")");
+    if (deleteError) throw new Error(deleteError.message);
+  } else {
+    const { error } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "is", null);
     if (error) throw new Error(error.message);
   }
   return { ok: true };
@@ -78,9 +88,18 @@ export const saveOrderDistributionSettings = createServerFn({ method: "POST" }).
   const { data: employees, error: employeesError } = await supabaseAdmin.from("employees").select("user_id").eq("is_active", true).not("user_id", "is", null);
   if (employeesError) throw new Error(employeesError.message);
   const allowed = new Set((employees ?? []).map(e => e.user_id).filter(Boolean));
-  for (const member of data.members) {
-    if (!allowed.has(member.user_id)) continue;
-    const { error } = await supabaseAdmin.from("order_distribution_members").upsert({ ...member, updated_at: now });
+  const activeMembers = data.members.filter((member) => allowed.has(member.user_id));
+  if (activeMembers.length) {
+    const { error } = await supabaseAdmin.from("order_distribution_members").upsert(
+      activeMembers.map((member) => ({ ...member, updated_at: now })),
+      { onConflict: "user_id" },
+    );
+    if (error) throw new Error(error.message);
+    const keepIds = activeMembers.map((member) => member.user_id);
+    const { error: deleteError } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "in", "(" + keepIds.join(",") + ")");
+    if (deleteError) throw new Error(deleteError.message);
+  } else {
+    const { error } = await supabaseAdmin.from("order_distribution_members").delete().not("user_id", "is", null);
     if (error) throw new Error(error.message);
   }
   return { ok: true };
