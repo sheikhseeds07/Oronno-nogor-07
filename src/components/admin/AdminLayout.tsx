@@ -23,7 +23,7 @@ const NAV: NavItem[] = [
   { to: "/admin/banners", label: "Banners", icon: ImageIcon, perm: "banners", tone: "from-rose-400 to-red-500" },
   { to: "/admin/landing-pages", label: "Landing Pages", icon: Globe, perm: "landing_pages", tone: "from-cyan-400 to-blue-600" },
   { to: "/admin/employees", label: "Employees", icon: UserCog, perm: "employees", tone: "from-green-400 to-emerald-600" },
-  { to: "/admin/order-division", label: "Order Division", icon: ShoppingBag, perm: "orders", tone: "from-emerald-400 to-teal-600" },
+  { to: "/admin/order-division", label: "Order Division", icon: ShoppingBag, perm: "order_division", tone: "from-emerald-400 to-teal-600" },
   { to: "/admin/all-api", label: "All APIs", icon: Layers, perm: "all_api", tone: "from-indigo-400 to-violet-600" },
   { to: "/admin/customer-care", label: "Customer Care", icon: Headset, perm: "customer_care", tone: "from-emerald-400 to-teal-600" },
   { to: "/admin/settings", label: "Settings", icon: Settings, perm: "settings", tone: "from-slate-300 to-slate-500" },
@@ -34,7 +34,7 @@ const NAV: NavItem[] = [
 // Employees → Permissions. Unmapped pages are denied — there is no fallback.
 const ROUTE_PERMS: { prefix: string; perm: keyof Permissions }[] = [
   { prefix: "/admin/orders", perm: "orders" },
-  { prefix: "/admin/order-division", perm: "orders" },
+  { prefix: "/admin/order-division", perm: "order_division" },
   { prefix: "/admin/order-rate-limit", perm: "orders" },
   { prefix: "/admin/deleted-orders", perm: "orders" },
   { prefix: "/admin/order-import", perm: "order_import" },
