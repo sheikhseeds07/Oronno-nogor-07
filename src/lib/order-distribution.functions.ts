@@ -78,65 +78,15 @@ export const saveOrderDistributionMembers = createServerFn({ method: "POST" }).m
 
 export const saveOrderDistributionSettings = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(DistributionSettings.parse).handler(async ({ data, context }) => {
   await assertPermission(context.userId, "order_division");
-
-  // site_settings can contain multiple rows. Merge them in the same order
-  // used by the settings UI, then update the newest row without deleting data.
-  const { data: currentRows, error: readError } = await supabaseAdmin
-    .from("site_settings")
-    .select("id,settings,updated_at")
-    .order("updated_at", { ascending: true });
-  if (readError) throw new Error(readError.message);
-
-  const rows = currentRows ?? [];
-  const mergedSettings = rows.reduce(
-    (merged, row) => ({ ...merged, ...((row.settings ?? {}) as Record<string, unknown>) }),
-    {} as Record<string, unknown>,
-  );
-  const settings = {
-    ...mergedSettings,
-    order_distribution_enabled: data.enabled,
-    order_distribution_include_incomplete: data.includeIncomplete,
-  };
-  const now = new Date().toISOString();
-  // The database assignment trigger reads site_settings with LIMIT 1.
-  // Keep the master switch consistent across every settings row so the
-  // employee who saves it gets the same behavior as the CEO panel.
-  const result = rows.length
-    ? await supabaseAdmin.from("site_settings").update({ settings: settings as never, updated_at: now }).not("id", "is", null)
-    : await supabaseAdmin.from("site_settings").insert({ settings: settings as never, updated_at: now });
-  if (result.error) throw new Error(result.error.message);
-
-  const [{ data: employees, error: employeesError }, { data: roleRows, error: rolesError }] = await Promise.all([
-    supabaseAdmin.from("employees").select("user_id").eq("is_active", true).not("user_id", "is", null),
-    supabaseAdmin.from("user_roles").select("user_id,role").in("role", ["employee", "admin"]),
-  ]);
-  if (employeesError) throw new Error(employeesError.message);
-  if (rolesError) throw new Error(rolesError.message);
-  const assignableIds = new Set((roleRows ?? []).map((row) => row.user_id));
-  const allowed = new Set((employees ?? []).map(e => e.user_id).filter((id): id is string => !!id && assignableIds.has(id)));
-  const activeMembers = data.members.filter((member) => allowed.has(member.user_id));
-  if (activeMembers.length) {
-    const { error } = await supabaseAdmin.from("order_distribution_members").upsert(
-      activeMembers.map((member) => ({ ...member, updated_at: now })),
-      { onConflict: "user_id" },
-    );
-    if (error) throw new Error(error.message);
-    // Keep every employee row, including unchecked employees. The enabled flag
-    // alone controls eligibility for the round-robin queue; saving a checkbox
-    // must never remove an employee from the configuration table.
-    const { data: savedRows, error: verifyError } = await supabaseAdmin
-      .from("order_distribution_members")
-      .select("user_id,enabled")
-      .in("user_id", activeMembers.map((member) => member.user_id));
-    if (verifyError) throw new Error(verifyError.message);
-    const savedMap = new Map((savedRows ?? []).map((row) => [row.user_id, row.enabled]));
-    for (const member of activeMembers) {
-      if (savedMap.get(member.user_id) !== member.enabled) {
-        throw new Error("Employee eligibility settings could not be verified. Please save again.");
-      }
-    }
-  }
-  return { ok: true };
+  // Employee JWTs are intentionally RLS-scoped. A permission-checked RPC performs
+  // the shared write atomically without allowing employees to bypass RLS elsewhere.
+  const { data: result, error } = await supabaseAdmin.rpc("save_order_distribution_settings" as never, {
+    p_members: data.members as never,
+    p_enabled: data.enabled,
+    p_include_incomplete: data.includeIncomplete,
+  } as never);
+  if (error) throw new Error(error.message);
+  return result as { ok: boolean };
 });
 
 export const getOrderAssignmentCounts = createServerFn({ method: "POST" })
