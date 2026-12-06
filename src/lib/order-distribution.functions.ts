@@ -11,12 +11,50 @@ const DistributionSettings = Members.extend({ enabled: z.boolean(), includeIncom
 
 const PROCESSING_STATUSES = ["web_pending", "pending"] as const;
 
+export const getOrderDistributionSnapshot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertPermission(context.userId, "order_division");
+
+    // Read employees and configuration with the server role so every
+    // authorized viewer (CEO or employee) receives the same complete list.
+    const [{ data: employees, error: employeesError }, { data: memberRows, error: membersError }, { data: settingsRows, error: settingsError }] = await Promise.all([
+      supabaseAdmin.from("employees").select("user_id,name").eq("is_active", true).not("user_id", "is", null).order("name"),
+      supabaseAdmin.from("order_distribution_members").select("user_id,name,enabled,position").order("position", { ascending: true }),
+      supabaseAdmin.from("site_settings").select("settings").order("updated_at", { ascending: true }),
+    ]);
+    if (employeesError) throw new Error(employeesError.message);
+    if (membersError) throw new Error(membersError.message);
+    if (settingsError) throw new Error(settingsError.message);
+
+    const configured = new Map((memberRows ?? []).map((row) => [row.user_id, row]));
+    const members = (employees ?? []).filter((employee) => employee.user_id).map((employee, index) => {
+      const saved = configured.get(employee.user_id!);
+      return {
+        user_id: employee.user_id!,
+        name: employee.name || saved?.name || "Employee",
+        enabled: saved?.enabled === true,
+        position: saved?.position ?? index,
+      };
+    }).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name));
+
+    const mergedSettings = (settingsRows ?? []).reduce(
+      (merged, row) => ({ ...merged, ...((row.settings ?? {}) as Record<string, unknown>) }),
+      {} as Record<string, unknown>,
+    );
+    return {
+      members,
+      enabled: mergedSettings.order_distribution_enabled === true,
+      includeIncomplete: mergedSettings.order_distribution_include_incomplete !== false,
+    };
+  });
+
 export const bulkAssignOrders = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Ids.parse).handler(async ({ data, context }) => {
   await assertPermission(context.userId, "order_division");
   const { data: employee, error: employeeError } = await supabaseAdmin.from("employees").select("user_id").eq("user_id", data.userId).eq("is_active", true).maybeSingle();
   if (employeeError) throw new Error(employeeError.message);
   if (!employee?.user_id) throw new Error("Selected employee is not active");
-  const { error } = await supabaseAdmin.from("orders").update({ assigned_to: data.userId, updated_at: new Date().toISOString() }).in("id", data.ids).in("status", [...PROCESSING_STATUSES]);
+  const { error } = await supabaseAdmin.from("orders").update({ assigned_to: data.userId, updated_at: new Date().toISOString() }).in("id", data.ids).eq("status", "web_pending");
   if (error) throw new Error(error.message);
   return { ok: true, count: data.ids.length };
 });
@@ -132,12 +170,12 @@ export const getOrderAssignmentCounts = createServerFn({ method: "POST" })
     const counts: Record<string, number> = Object.fromEntries(memberIds.map((id) => [id, 0]));
     if (!memberIds.length) return counts;
 
-    // Fetch all active Processing assignments in one query, then aggregate by assignee.
+    // Count only Web Pending orders, matching the exact queue shown in the Order Division table.
     const { data: assignedRows, error } = await supabaseAdmin
       .from("orders")
       .select("assigned_to")
       .in("assigned_to", memberIds)
-      .in("status", [...PROCESSING_STATUSES]);
+      .eq("status", "web_pending");
     if (error) throw new Error(error.message);
     for (const row of assignedRows ?? []) {
       if (row.assigned_to && Object.prototype.hasOwnProperty.call(counts, row.assigned_to)) {
