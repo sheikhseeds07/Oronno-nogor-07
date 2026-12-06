@@ -70,7 +70,7 @@ export function EmployeeOrderRequests() {
 
   const answerRequest = async (requestId: string, accept: boolean) => {
     const orderIds = selectedByRequest[requestId] ?? [];
-    if (accept && orderIds.length === 0) return toast.error("কমপক্ষে একটি অর্ডার নির্বাচন করুন");
+    // Empty selection intentionally requests automatic selection by the database RPC.
     setSaving(true);
     try {
       const result = await respond({ data: { requestId, accept, orderIds: accept ? orderIds : [] } });
@@ -135,11 +135,11 @@ export function EmployeeOrderRequests() {
                   </label>;
                 })}
               </div>}
-            <div className="mt-2 text-[9px] text-slate-400">সর্বোচ্চ {digits(limit)}টি; কম সংখ্যক নির্বাচন করলেও স্থানান্তর করা যাবে।</div>
+            <div className="mt-2 text-[9px] text-slate-400">সর্বোচ্চ {digits(limit)}টি; কিছু নির্বাচন না করলে সিস্টেম আপনার পুরোনো Web Pending থেকে স্বয়ংক্রিয়ভাবে অর্ডার বেছে নেবে।</div>
           </div>
           <div className="flex flex-wrap justify-end gap-2">
             <button onClick={() => void answerRequest(request.id, false)} disabled={saving} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-white px-3 py-2 text-[10px] font-bold text-rose-700 disabled:opacity-50"><X className="h-3 w-3"/> Reject</button>
-            <button onClick={() => void answerRequest(request.id, true)} disabled={saving || selected.length === 0} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50"><Check className="h-3 w-3"/> {digits(selected.length)}টি অর্ডার Accept</button>
+            <button onClick={() => void answerRequest(request.id, true)} disabled={saving} className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-[10px] font-bold text-white disabled:opacity-50"><Check className="h-3 w-3"/> {selected.length ? `${digits(selected.length)}টি অর্ডার Accept` : `সেরা ${digits(limit)}টি অটো নির্বাচন করে Accept` }</button>
           </div>
         </div>;
       })}
