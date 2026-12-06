@@ -16,17 +16,20 @@ export const getOrderDistributionSnapshot = createServerFn({ method: "POST" })
 
     // Read employees and configuration with the server role so every
     // authorized viewer (CEO or employee) receives the same complete list.
-    const [{ data: employees, error: employeesError }, { data: memberRows, error: membersError }, { data: settingsRows, error: settingsError }] = await Promise.all([
+    const [{ data: employees, error: employeesError }, { data: memberRows, error: membersError }, { data: settingsRows, error: settingsError }, { data: roleRows, error: rolesError }] = await Promise.all([
       supabaseAdmin.from("employees").select("user_id,name").eq("is_active", true).not("user_id", "is", null).order("name"),
       supabaseAdmin.from("order_distribution_members").select("user_id,name,enabled,position").order("position", { ascending: true }),
       supabaseAdmin.from("site_settings").select("settings").order("updated_at", { ascending: true }),
+      supabaseAdmin.from("user_roles").select("user_id,role").in("role", ["employee", "admin"]),
     ]);
     if (employeesError) throw new Error(employeesError.message);
     if (membersError) throw new Error(membersError.message);
     if (settingsError) throw new Error(settingsError.message);
+    if (rolesError) throw new Error(rolesError.message);
 
+    const assignableIds = new Set((roleRows ?? []).map((row) => row.user_id));
     const configured = new Map((memberRows ?? []).map((row) => [row.user_id, row]));
-    const members = (employees ?? []).filter((employee) => employee.user_id).map((employee, index) => {
+    const members = (employees ?? []).filter((employee) => employee.user_id && assignableIds.has(employee.user_id)).map((employee, index) => {
       const saved = configured.get(employee.user_id!);
       return {
         user_id: employee.user_id!,
@@ -131,9 +134,14 @@ export const saveOrderDistributionSettings = createServerFn({ method: "POST" }).
     : await supabaseAdmin.from("site_settings").insert({ settings: settings as never, updated_at: now });
   if (result.error) throw new Error(result.error.message);
 
-  const { data: employees, error: employeesError } = await supabaseAdmin.from("employees").select("user_id").eq("is_active", true).not("user_id", "is", null);
+  const [{ data: employees, error: employeesError }, { data: roleRows, error: rolesError }] = await Promise.all([
+    supabaseAdmin.from("employees").select("user_id").eq("is_active", true).not("user_id", "is", null),
+    supabaseAdmin.from("user_roles").select("user_id,role").in("role", ["employee", "admin"]),
+  ]);
   if (employeesError) throw new Error(employeesError.message);
-  const allowed = new Set((employees ?? []).map(e => e.user_id).filter(Boolean));
+  if (rolesError) throw new Error(rolesError.message);
+  const assignableIds = new Set((roleRows ?? []).map((row) => row.user_id));
+  const allowed = new Set((employees ?? []).map(e => e.user_id).filter((id): id is string => !!id && assignableIds.has(id)));
   const activeMembers = data.members.filter((member) => allowed.has(member.user_id));
   if (activeMembers.length) {
     const { error } = await supabaseAdmin.from("order_distribution_members").upsert(
