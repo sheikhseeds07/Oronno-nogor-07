@@ -38,7 +38,7 @@ export const getAssignedOrders = createServerFn({ method: "POST" }).middleware([
     p_user_id: data.userId,
   } as never);
   if (error) throw new Error(error.message);
-  return (orders ?? []) as AssignedOrder[];
+  return (orders ?? []) as Array<{ id: string; invoice_no?: string | null; customer_name?: string | null; customer_phone?: string | null; total?: number | null; status: string; created_at: string; assigned_to: string }>;
 });
 
 export const saveOrderDistributionMembers = createServerFn({ method: "POST" }).middleware([requireSupabaseAuth]).inputValidator(Members.parse).handler(async ({ data, context }) => {
