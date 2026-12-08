@@ -402,7 +402,15 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       {isNutrimix && <style>{`@import url('https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap');
         .nutrimix-page-bg{background:#171D20;color:#F7F5EF;font-family:'Anek Bangla','Hind Siliguri',sans-serif}
         .nutrimix-page-bg>section,.nutrimix-page-bg>div.bg-all-product-surface{background:transparent!important}
-        .nutrimix-page-bg .nutrimix-disp              <div className="mx-auto max-w-2xl px-0.5 sm:px-0">
+        .nutrimix-page-bg .nutrimix-display-font{font-family:'Anek Bangla','Hind Siliguri',sans-serif;letter-spacing:-.025em}
+        .nutrimix-page-bg .nutrimix-section-heading{color:#F7F5EF}
+      `}</style>}
+      <section className={`relative overflow-hidden ${isNutrimix ? "bg-transparent text-[#F7F5EF]" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
+        <div className="all-product-grain absolute inset-0" aria-hidden="true" />
+        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-3 sm:pb-6 sm:pt-4">
+          <div className="text-center">
+            {isNutrimix ? (
+              <div className="mx-auto max-w-2xl px-0.5 sm:px-0">
                 <div className="relative overflow-hidden rounded-[20px] border border-white/10 bg-[linear-gradient(145deg,#26343A_0%,#202A30_58%,#30352F_100%)] px-4 pb-3.5 pt-3.5 shadow-[0_18px_45px_-24px_rgba(0,0,0,.8)] sm:rounded-[25px] sm:px-7 sm:pb-5 sm:pt-4">
                   <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#D8B66B]/80 to-transparent" />
                   <div className="relative">
@@ -419,10 +427,6 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                       <span className="rounded-lg bg-[#263D35] px-2.5 py-1.5 text-[14px] font-extrabold leading-none text-white shadow-sm sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-[18px]">২৪ প্রকার সবজির বীজ</span>
                     </div>
                     {page.hero_subtitle && <div className="mx-auto mt-2 flex max-w-md items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#11191D] px-3 py-2 text-[11px] font-bold leading-tight text-[#F7F5EF] sm:mt-2.5 sm:px-4 sm:py-2.5 sm:text-[14px]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#34463D] text-[#E8CC8A]"><Truck className="h-4 w-4" /></span><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span><span className="ml-0.5 rounded-md bg-[#D6B66F] px-2 py-1 text-[9px] font-black text-[#1E2928] sm:text-[10px]">FREE</span></div>}
-                  </div>
-                </div>
-              </div>
--[#1B6476] bg-[#174E60] px-3 py-2.5 text-[12px] font-extrabold leading-tight text-white shadow-[0_6px_16px_-10px_rgba(20,43,58,.55)] sm:mt-3 sm:px-4 sm:py-3 sm:text-[15px]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/15 text-[#F5D88F]"><Truck className="h-4 w-4" /></span><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span><span className="ml-0.5 rounded-full bg-[#F1D48A] px-2 py-1 text-[9px] font-black text-[#203644] sm:text-[10px]">FREE</span></div>}
                   </div>
                 </div>
               </div>
