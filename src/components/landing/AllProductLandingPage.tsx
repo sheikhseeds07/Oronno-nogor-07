@@ -399,35 +399,28 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     )}
 
     <main>
-      <section className={`relative overflow-hidden ${isNutrimix ? "bg-[linear-gradient(155deg,#FBF8F1_0%,#F3EBDD_52%,#EDE2D0_100%)] text-[#252B2A]" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
+      <section className={`relative overflow-hidden ${isNutrimix ? "bg-[linear-gradient(145deg,#EAF3F7_0%,#DCEAF0_52%,#E8F0F4_100%)] text-[#142B3A]" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
         <div className="all-product-grain absolute inset-0" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-3 sm:pb-6 sm:pt-4">
           <div className="text-center">
             {isNutrimix ? (
               <div className="mx-auto max-w-2xl px-0.5 sm:px-0">
-                <div className="relative overflow-hidden rounded-[22px] border border-[#D8C7A7] bg-[linear-gradient(145deg,#FFFEFA_0%,#F8F2E7_100%)] px-4 pb-4 pt-3.5 shadow-[0_16px_42px_-28px_rgba(71,54,29,.35)] sm:rounded-[28px] sm:px-8 sm:pb-6 sm:pt-5">
-                  <div className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-[#D8B879]/20 blur-3xl" />
-                  <div className="pointer-events-none absolute -bottom-20 -left-12 h-40 w-40 rounded-full bg-[#DDA58B]/15 blur-3xl" />
+                <div className="relative overflow-hidden rounded-[22px] border border-[#B8CBD5] bg-white px-4 pb-4 pt-4 shadow-[0_16px_38px_-24px_rgba(20,43,58,.30)] sm:rounded-[26px] sm:px-8 sm:pb-6 sm:pt-5">
+                  <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#1B6476] via-[#D2A64E] to-[#1B6476]" />
                   <div className="relative">
                     <div className="mb-2.5 flex items-center justify-center gap-2 sm:mb-3">
-                      <span className="h-px w-7 bg-[#B88B4A]/60 sm:w-10" />
-                      <span className="text-[10px] font-extrabold tracking-[.12em] text-[#927343] sm:text-xs">NUTRIMIX • GARDEN CARE</span>
-                      <span className="h-px w-7 bg-[#B88B4A]/60 sm:w-10" />
+                      <span className="h-px w-7 bg-[#6C9BA8] sm:w-10" />
+                      <span className="text-[10px] font-bold tracking-[.10em] text-[#397384] sm:text-xs">NUTRIMIX · GARDEN CARE</span>
+                      <span className="h-px w-7 bg-[#6C9BA8] sm:w-10" />
                     </div>
-                    <h1 style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif" }} className="mx-auto max-w-2xl text-[25px] font-black leading-[1.38] tracking-[-0.025em] text-[#28302E] sm:text-[36px] sm:leading-[1.42] md:text-[42px]">{(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="text-[#A66D32]">{part}</span> : <span key={index}>{part}</span>)}</h1>
-                    <div className="mx-auto mt-3 h-[3px] w-14 rounded-full bg-gradient-to-r from-transparent via-[#C49A5B] to-transparent sm:mt-3.5 sm:w-20" aria-hidden="true" />
-                    <div className="mx-auto mt-3.5 max-w-md overflow-hidden rounded-2xl border border-[#D9C39A] bg-white/80 shadow-[0_8px_22px_-18px_rgba(66,48,22,.45)] sm:mt-4">
-                      <div className="flex items-center justify-center gap-2 bg-[#F1E5CF] px-3 py-1.5 text-[10px] font-extrabold tracking-wide text-[#76552C] sm:py-2 sm:text-xs">
-                        <Gift className="h-3.5 w-3.5" />
-                        <span>আপনার অর্ডারের সাথে বিশেষ উপহার</span>
-                      </div>
-                      <div className="flex items-center justify-center gap-2.5 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
-                        <span className="text-[12px] font-bold text-[#5D625D] sm:text-[15px]">ফ্রিতে পাচ্ছেন</span>
-                        <span className="text-[25px] font-black leading-none tracking-tight text-[#A66D32] sm:text-[32px]">২৪</span>
-                        <span className="text-[14px] font-extrabold text-[#303A35] sm:text-[18px]">প্রকার বীজ</span>
-                      </div>
+                    <h1 className="mx-auto max-w-2xl text-[25px] font-extrabold leading-[1.38] tracking-[-0.02em] text-[#142B3A] sm:text-[36px] sm:leading-[1.4] md:text-[42px]">{(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="text-[#08758A]">{part}</span> : <span key={index}>{part}</span>)}</h1>
+                    <div className="mx-auto mt-3 h-1 w-14 rounded-full bg-[#D2A64E] sm:mt-3.5 sm:w-20" aria-hidden="true" />
+                    <div className="mx-auto mt-3.5 flex max-w-md items-center justify-center gap-2.5 rounded-2xl border border-[#E2C98F] bg-[#FFF9E9] px-3 py-3 sm:mt-4 sm:gap-3 sm:px-4 sm:py-3.5">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F4E5BC] text-[#8A6424]"><Gift className="h-[18px] w-[18px]" /></span>
+                      <span className="text-left text-[12px] font-bold leading-[1.35] text-[#344653] sm:text-[15px]">সাথে ফ্রিতে পাচ্ছেন</span>
+                      <span className="rounded-xl bg-[#D7A943] px-3 py-2 text-[15px] font-extrabold leading-none text-[#172B38] shadow-sm sm:px-4 sm:py-2.5 sm:text-[19px]">২৪ প্রকার সবজির বীজ</span>
                     </div>
-                    {page.hero_subtitle && <div className="mx-auto mt-2.5 flex max-w-md items-center justify-center gap-2 rounded-xl border border-[#D9C39A] bg-[#F4EBD9] px-3 py-2.5 text-[12px] font-extrabold leading-tight text-[#66502F] sm:mt-3 sm:px-4 sm:py-3 sm:text-[15px]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white text-[#A66D32] shadow-sm"><Truck className="h-4 w-4" /></span><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span><span className="ml-0.5 rounded-full bg-[#A66D32] px-2 py-1 text-[9px] font-black text-white sm:text-[10px]">FREE</span></div>}
+                    {page.hero_subtitle && <div className="mx-auto mt-2.5 flex max-w-md items-center justify-center gap-2 rounded-xl border border-[#1B6476] bg-[#174E60] px-3 py-2.5 text-[12px] font-extrabold leading-tight text-white shadow-[0_6px_16px_-10px_rgba(20,43,58,.55)] sm:mt-3 sm:px-4 sm:py-3 sm:text-[15px]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/15 text-[#F5D88F]"><Truck className="h-4 w-4" /></span><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span><span className="ml-0.5 rounded-full bg-[#F1D48A] px-2 py-1 text-[9px] font-black text-[#203644] sm:text-[10px]">FREE</span></div>}
                   </div>
                 </div>
               </div>
