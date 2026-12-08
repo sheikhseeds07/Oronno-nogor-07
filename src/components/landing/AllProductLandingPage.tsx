@@ -419,20 +419,18 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
           <div className="text-center">
             {isNutrimix ? (
               <div className="mx-auto max-w-3xl px-0.5 sm:px-2">
-                <div className="nutrimix-hero-copy relative mx-auto w-full max-w-[760px] overflow-hidden rounded-[24px] border border-[#DCE5E1] bg-[linear-gradient(145deg,#FFFFFF_0%,#F5F8F6_58%,#EEF4F1_100%)] px-3.5 pb-4 pt-4 text-center shadow-[0_16px_40px_-30px_rgba(24,55,43,.38),inset_0_1px_0_rgba(255,255,255,.98)] sm:rounded-[30px] sm:px-7 sm:pb-6 sm:pt-6">
-                  <div className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-[#DDEAE4]/55 blur-3xl" />
-                  <div className="pointer-events-none absolute -bottom-20 -left-12 h-44 w-44 rounded-full bg-[#E7ECE8]/70 blur-3xl" />
+                <div className="nutrimix-hero-copy relative mx-auto w-full max-w-[760px] overflow-hidden rounded-[22px] border border-[#DCE5E1] bg-[linear-gradient(145deg,#FFFFFF_0%,#F7FAF8_58%,#F0F5F2_100%)] px-3.5 pb-4 pt-4 text-center sm:rounded-[28px] sm:px-7 sm:pb-6 sm:pt-6">
                   <div className="relative mx-auto mb-3 flex w-fit items-center gap-2 sm:mb-4">
                     <span className="h-px w-7 bg-[#78968A] sm:w-10" />
                     <span className="rounded-full border border-[#D8E3DE] bg-[#EDF3F0] px-3 py-1 text-[11px] font-extrabold tracking-[.01em] text-[#426456] sm:px-4 sm:py-1.5 sm:text-[13px]">আজকের বিশেষ অফার</span>
                     <span className="h-px w-7 bg-[#78968A] sm:w-10" />
                   </div>
-                  <h1 className="nutrimix-display-font relative mx-auto w-full max-w-4xl text-center font-black tracking-[-.04em] text-[#193B30]">
-                    <span className="block whitespace-nowrap text-[clamp(22px,5.8vw,40px)] leading-[1.32] sm:text-[clamp(34px,4.1vw,46px)] sm:leading-[1.3]">
+                  <h1 className="nutrimix-display-font relative mx-auto w-full max-w-4xl text-center font-black tracking-[-.045em] text-[#193B30]">
+                    <span className="block whitespace-nowrap text-[clamp(25px,6.8vw,44px)] leading-[1.28] sm:text-[clamp(36px,4.4vw,49px)] sm:leading-[1.28]">
                       <span className="text-[#247257]">নিউট্রিমিক্স</span>
                       <span className="ml-1">ব্যবহার করে</span>
                     </span>
-                    <span className="mt-0.5 block whitespace-nowrap text-[clamp(21px,5.45vw,38px)] leading-[1.34] text-[#29483D] sm:mt-1 sm:text-[clamp(32px,3.8vw,43px)]">
+                    <span className="mt-1 block whitespace-nowrap text-[clamp(23px,6.15vw,42px)] leading-[1.3] text-[#29483D] sm:mt-1.5 sm:text-[clamp(34px,4vw,46px)]">
                       <span>আপনার বাগানের </span><span className="text-[#176044]">ফলন দ্বিগুণ</span><span className="ml-1 text-[#D07842]">করুন</span>
                     </span>
                   </h1>
@@ -507,11 +505,11 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
             </div>
           </div>
 
-          <div className={`mx-auto mt-5 grid max-w-xl ${isNutrimix ? "grid-cols-1" : "grid-cols-3"} overflow-hidden rounded-xl border ${isNutrimix ? "border-white/10 bg-white/[0.06] backdrop-blur-sm" : "border-[#DDE5D8] bg-white/75 shadow-[0_8px_24px_-20px_rgba(28,65,43,.35)]"}`}>
-            {!isNutrimix && <div className="px-2.5 py-3 text-center"><ShieldCheck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className="block text-[11px] font-bold leading-4 text-[#617568]">পরীক্ষিত বীজ</span></div>}
-            {!isNutrimix && <div className="border-x border-[#E5E9E0] px-2.5 py-3 text-center"><Truck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className="block text-[11px] font-bold leading-4 text-[#617568]">সারা দেশে ডেলিভারি</span></div>}
-            <div className="px-2.5 py-3 text-center"><Wallet className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "গ্যারান্টি কার্ড সহকারে" : "ক্যাশ অন ডেলিভারি"}</span></div>
-          </div>
+          {!isNutrimix && <div className="mx-auto mt-5 grid max-w-xl grid-cols-3 overflow-hidden rounded-xl border border-[#DDE5D8] bg-white/75 shadow-[0_8px_24px_-20px_rgba(28,65,43,.35)]">
+            <div className="px-2.5 py-3 text-center"><ShieldCheck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className="block text-[11px] font-bold leading-4 text-[#617568]">পরীক্ষিত বীজ</span></div>
+            <div className="border-x border-[#E5E9E0] px-2.5 py-3 text-center"><Truck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className="block text-[11px] font-bold leading-4 text-[#617568]">সারা দেশে ডেলিভারি</span></div>
+            <div className="px-2.5 py-3 text-center"><Wallet className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className="block text-[11px] font-bold leading-4 text-[#617568]">ক্যাশ অন ডেলিভারি</span></div>
+          </div>}
 
           <div className="mx-auto mt-4 max-w-xl text-center">
             <Button size="lg" onClick={handleCta} className="all-product-primary-cta h-13 w-full text-base font-black shadow-xl sm:h-14"><ShoppingBag className="h-5 w-5" />{isNutrimix ? "২৪ প্রকার বীজ ফ্রী নিন" : (page.cta_text || "এখনই অর্ডার করুন")}<span aria-hidden="true">→</span></Button>
