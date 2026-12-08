@@ -430,7 +430,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                       <span className="text-[#247257]">নিউট্রিমিক্স</span>
                       <span className="ml-1">ব্যবহার করে</span>
                     </span>
-                    <span className="mt-1 block whitespace-nowrap text-[clamp(23px,6.15vw,42px)] leading-[1.3] text-[#29483D] sm:mt-1.5 sm:text-[clamp(34px,4vw,46px)]">
+                    <span className="mt-1 block whitespace-nowrap text-[clamp(19px,5.55vw,42px)] leading-[1.3] tracking-[-.055em] text-[#29483D] sm:mt-1.5 sm:text-[clamp(34px,4vw,46px)] sm:tracking-[-.045em]">
                       <span>আপনার বাগানের </span><span className="text-[#176044]">ফলন দ্বিগুণ</span><span className="ml-1 text-[#D07842]">করুন</span>
                     </span>
                   </h1>
