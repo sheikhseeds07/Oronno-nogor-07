@@ -488,9 +488,10 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
             </div>
           </div>
 
-          <div className={`mx-auto mt-5 grid max-w-xl grid-cols-3 overflow-hidden rounded-xl border ${isNutrimix ? "border-white/10 bg-white/[0.06] backdrop-blur-sm" : "border-[#DDE5D8] bg-white/75 shadow-[0_8px_24px_-20px_rgba(28,65,43,.35)]"}`}>
-            <div className="px-2.5 py-3 text-center"><ShieldCheck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "২৪ প্রকার বীজ ফ্রী" : "পরীক্ষিত বীজ"}</span></div>
-            <div className={`border-x px-2.5 py-3 text-center ${isNutrimix ? "border-white/10" : "border-[#E5E9E0]"}`}><Truck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "সারাদেশে হোম ডেলিভারি চার্জ ফ্রী" : "সারা দেশে ডেলিভারি"}</span></div>            <div className="px-2.5 py-3 text-center"><Wallet className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "গ্যারান্টি কার্ড সহকারে" : "ক্যাশ অন ডেলিভারি"}</span></div>
+          <div className={`mx-auto mt-5 grid max-w-xl ${isNutrimix ? "grid-cols-1" : "grid-cols-3"} overflow-hidden rounded-xl border ${isNutrimix ? "border-white/10 bg-white/[0.06] backdrop-blur-sm" : "border-[#DDE5D8] bg-white/75 shadow-[0_8px_24px_-20px_rgba(28,65,43,.35)]"}`}>
+            {!isNutrimix && <div className="px-2.5 py-3 text-center"><ShieldCheck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className="block text-[11px] font-bold leading-4 text-[#617568]">পরীক্ষিত বীজ</span></div>}
+            {!isNutrimix && <div className="border-x border-[#E5E9E0] px-2.5 py-3 text-center"><Truck className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className="block text-[11px] font-bold leading-4 text-[#617568]">সারা দেশে ডেলিভারি</span></div>}
+            <div className="px-2.5 py-3 text-center"><Wallet className="mx-auto mb-1.5 h-5 w-5 text-all-product-success" /><span className={`block text-[11px] font-bold leading-4 ${isNutrimix ? "text-all-product-hero-muted" : "text-[#617568]"}`}>{isNutrimix ? "গ্যারান্টি কার্ড সহকারে" : "ক্যাশ অন ডেলিভারি"}</span></div>
           </div>
 
           <div className="mx-auto mt-4 max-w-xl text-center">
