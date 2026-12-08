@@ -404,28 +404,38 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-3 sm:pb-6 sm:pt-4">
           <div className="text-center">
             {isNutrimix ? (
-              <div className="mx-auto max-w-2xl px-1 sm:px-0">
-                <div className="nutrimix-hero-headline relative overflow-hidden rounded-[22px] border border-all-product-gold/25 bg-gradient-to-br from-white/[0.10] via-all-product-primary/[0.12] to-all-product-gold/[0.10] px-4 py-3 shadow-[0_18px_50px_-28px_rgba(0,0,0,.7)] backdrop-blur-sm sm:rounded-[26px] sm:px-7 sm:py-4">
-                  <div className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-all-product-gold/15 blur-2xl" />
-                  <div className="pointer-events-none absolute -bottom-12 -left-8 h-28 w-28 rounded-full bg-all-product-primary/20 blur-2xl" />
-                  <div className="nutrimix-headline-shine pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/15 to-transparent" />
+              <div className="mx-auto max-w-2xl px-0.5 sm:px-0">
+                <div className="nutrimix-hero-headline relative overflow-hidden rounded-[22px] border border-[#D7B66D]/45 bg-[linear-gradient(145deg,rgba(255,255,255,.13),rgba(20,83,45,.20)_52%,rgba(198,164,90,.13))] px-4 pb-3.5 pt-3 shadow-[0_18px_48px_-26px_rgba(0,0,0,.72)] backdrop-blur-md sm:rounded-[28px] sm:px-7 sm:pb-5 sm:pt-4">
+                  <div className="pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full bg-[#D6B66F]/20 blur-3xl" />
+                  <div className="pointer-events-none absolute -bottom-16 -left-10 h-36 w-36 rounded-full bg-emerald-400/15 blur-3xl" />
+                  <div className="nutrimix-headline-shine pointer-events-none absolute inset-y-0 -left-1/3 w-1/3 skew-x-[-18deg] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
                   <div className="relative">
-                    <h1 style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif", textShadow: "0 2px 18px rgba(0,0,0,.28)" }} className="mx-auto max-w-2xl text-[26px] font-black leading-[1.28] tracking-[-0.02em] text-all-product-hero-foreground sm:text-4xl md:text-5xl">{(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX)$/i.test(part) ? <span key={index} className="text-all-product-gold">{part}</span> : <span key={index}>{part}</span>)}</h1>
-                    <div className="mx-auto mt-2 h-1 w-16 rounded-full bg-gradient-to-r from-all-product-gold/30 via-all-product-gold to-all-product-gold/30 sm:mt-2.5 sm:w-20" aria-hidden="true" />
+                    <div className="mb-2.5 flex justify-center sm:mb-3">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-[#E2C987]/45 bg-[#E2C987]/10 px-3 py-1 text-[10px] font-extrabold tracking-wide text-[#F4D995] shadow-sm sm:text-xs"><Sparkles className="h-3 w-3" /> আপনার বাগানের বিশেষ যত্ন</span>
+                    </div>
+                    <h1 style={{ fontFamily: "'Noto Serif Bengali', 'Hind Siliguri', serif", textShadow: "0 2px 18px rgba(0,0,0,.28)" }} className="mx-auto max-w-2xl text-[25px] font-black leading-[1.34] tracking-[-0.025em] text-white sm:text-[36px] sm:leading-[1.4] md:text-[42px]">{(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="text-[#F2D58F]">{part}</span> : <span key={index}>{part}</span>)}</h1>
+                    <div className="mx-auto mt-2.5 h-1 w-14 rounded-full bg-gradient-to-r from-transparent via-[#E4C477] to-transparent sm:mt-3 sm:w-20" aria-hidden="true" />
+                    <div className="mx-auto mt-3 flex max-w-md items-center justify-center gap-2 rounded-xl border border-[#E2C987]/35 bg-black/15 px-3 py-2 sm:mt-4 sm:gap-2.5 sm:rounded-2xl sm:px-4 sm:py-2.5">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E2C987]/15 text-[#F5D995] ring-1 ring-[#E2C987]/25 sm:h-9 sm:w-9"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
+                      <span className="text-left text-[13px] font-bold leading-[1.35] text-white sm:text-[16px]">সাথে ফ্রিতে পাচ্ছেন</span>
+                      <span className="rounded-lg bg-gradient-to-r from-[#F2D58F] to-[#C6A45A] px-2.5 py-1 text-[15px] font-black leading-none text-[#173D2C] shadow-[0_3px_0_rgba(0,0,0,.18)] sm:rounded-xl sm:px-3 sm:py-1.5 sm:text-[19px]">২৪ প্রকার বীজ</span>
+                    </div>
+                    {page.hero_subtitle && <div className="mx-auto mt-2.5 flex max-w-md items-center justify-center gap-2 rounded-full border border-emerald-200/20 bg-emerald-300/[0.09] px-3 py-2 text-[11px] font-extrabold leading-tight text-emerald-100 sm:mt-3 sm:px-4 sm:py-2.5 sm:text-sm"><Truck className="h-4 w-4 shrink-0 text-[#E7C77E]" /><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span></div>}
                   </div>
                 </div>
                 <style>{`
                   @keyframes nutrimixHeadlineFloat {
-                    0%, 100% { transform: translateY(0); box-shadow: 0 18px 50px -28px rgba(0,0,0,.7), 0 0 0 0 rgba(217,165,58,.20); }
-                    50% { transform: translateY(-2px); box-shadow: 0 20px 52px -28px rgba(0,0,0,.68), 0 0 0 5px rgba(217,165,58,0); }
+                    0%, 100% { transform: translateY(0); box-shadow: 0 18px 48px -26px rgba(0,0,0,.72), 0 0 0 0 rgba(217,165,58,.16); }
+                    50% { transform: translateY(-1px); box-shadow: 0 20px 50px -26px rgba(0,0,0,.68), 0 0 0 4px rgba(217,165,58,0); }
                   }
                   @keyframes nutrimixHeadlineShine {
                     0%, 55% { transform: translateX(0); opacity: 0; }
                     65% { opacity: 1; }
                     85%, 100% { transform: translateX(430%); opacity: 0; }
                   }
-                  .nutrimix-hero-headline { animation: nutrimixHeadlineFloat 3.2s ease-in-out infinite; }
-                  .nutrimix-headline-shine { animation: nutrimixHeadlineShine 4.8s ease-in-out infinite; }                  @media (prefers-reduced-motion: reduce) {
+                  .nutrimix-hero-headline { animation: nutrimixHeadlineFloat 3.8s ease-in-out infinite; }
+                  .nutrimix-headline-shine { animation: nutrimixHeadlineShine 5.2s ease-in-out infinite; }
+                  @media (prefers-reduced-motion: reduce) {
                     .nutrimix-hero-headline, .nutrimix-headline-shine { animation: none !important; }
                   }
                 `}</style>
@@ -474,7 +484,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 );
               })()
             )}
-            {isNutrimix && page.hero_subtitle && <p className="all-product-hero-subtitle mx-auto mt-1.5 max-w-2xl text-[12px] font-extrabold leading-5 text-amber-300 sm:mt-2.5 sm:text-base sm:leading-6">{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</p>}
+
           </div>
 
           <div className="mt-4 sm:mt-5">
