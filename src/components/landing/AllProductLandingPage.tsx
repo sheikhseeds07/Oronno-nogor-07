@@ -474,26 +474,6 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 );
               })()
             )}
-            {isNutrimix && (
-              <>
-                <div className="nutrimix-free-seed-line mx-auto mt-2.5 inline-flex items-center justify-center whitespace-nowrap rounded-full border border-all-product-gold/45 bg-all-product-primary/20 px-4 py-1.5 text-[15px] font-black leading-none text-all-product-hero-foreground shadow-[0_10px_28px_-16px_rgba(0,0,0,.65)] backdrop-blur-sm sm:mt-3 sm:px-6 sm:py-2 sm:text-lg" aria-label="২৪ প্রকারের বীজ ও ডেলিভারি চার্জ ফ্রী">
-                  <span className="text-all-product-gold">২৪ প্রকারের বীজ</span>
-                  <span className="mx-1.5 text-all-product-gold/70">+</span>
-                  <span>ডেলিভারি চার্জ</span>
-                  <span className="ml-1.5 text-all-product-gold">ফ্রী</span>
-                </div>
-                <style>{`
-                  @keyframes nutrimixFreeSeedPulse {
-                    0%, 100% { transform: scale(1); filter: brightness(1); box-shadow: 0 10px 28px -16px rgba(0,0,0,.65), 0 0 0 0 rgba(217,165,58,.28); }
-                    50% { transform: scale(1.018); filter: brightness(1.08); box-shadow: 0 12px 32px -16px rgba(0,0,0,.62), 0 0 0 7px rgba(217,165,58,0); }
-                  }
-                  .nutrimix-free-seed-line { animation: nutrimixFreeSeedPulse 2.2s ease-in-out infinite; }
-                  @media (prefers-reduced-motion: reduce) {
-                    .nutrimix-free-seed-line { animation: none !important; }
-                  }
-                `}</style>
-              </>
-            )}
             {isNutrimix && page.hero_subtitle && <p className="all-product-hero-subtitle mx-auto mt-1.5 max-w-2xl text-[12px] font-extrabold leading-5 text-amber-300 sm:mt-2.5 sm:text-base sm:leading-6">{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</p>}
           </div>
 
