@@ -420,15 +420,12 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
             {isNutrimix ? (
               <div className="mx-auto max-w-3xl px-0.5 sm:px-2">
                 <div className="relative px-1 pb-1 pt-1 text-center sm:px-3 sm:pt-2">
-                  <div className="mx-auto mb-2 inline-flex items-center gap-2 text-[10px] font-extrabold tracking-[.18em] text-[#96712C] sm:mb-2.5 sm:text-xs">
-                    <span className="h-px w-7 bg-[#C7A34D] sm:w-10" />
-                    <span>NUTRIMIX · GARDEN CARE</span>
-                    <span className="h-px w-7 bg-[#C7A34D] sm:w-10" />
+                  <div className="mx-auto mb-2.5 inline-flex items-center rounded-full border border-[#E6CF8A] bg-gradient-to-b from-[#FFF9E8] to-[#F8E9BD] px-4 py-1.5 text-[12px] font-extrabold text-[#76521B] shadow-[0_2px_0_#E7D29A] sm:mb-3 sm:px-5 sm:py-2 sm:text-[14px]">
+                    অফারটি শুধুমাত্র আজকের জন্য
                   </div>
-                  <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[27px] font-black leading-[1.35] tracking-[-.04em] text-[#145638] sm:text-[40px] sm:leading-[1.38] md:text-[46px]">
-                    {(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="text-[#B27A2C]">{part}</span> : <span key={index}>{part}</span>)}
+                  <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[28px] font-black leading-[1.42] tracking-[-.04em] text-[#145638] sm:text-[40px] sm:leading-[1.42] md:text-[46px]">
+                    {(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="nutrimix-display-font mx-[1px] inline-block rounded-[9px] bg-gradient-to-b from-[#FFE99A] to-[#F4C94E] px-2 py-0.5 text-[#5A3B0B] shadow-[0_2px_0_#D7A936,0_4px_8px_-6px_rgba(79,51,7,.45)] sm:mx-1 sm:rounded-xl sm:px-3 sm:py-1">{part}</span> : <span key={index}>{part}</span>)}
                   </h1>
-                  <div className="mx-auto mt-2.5 h-[3px] w-16 rounded-full bg-gradient-to-r from-[#B78A35] via-[#E5C66F] to-[#B78A35] sm:mt-3 sm:w-20" />
                   <div className="mx-auto mt-3 flex w-full max-w-2xl items-center justify-center gap-2 rounded-[13px] border border-[#0E5639] bg-gradient-to-r from-[#064A32] via-[#0B6844] to-[#356D3B] px-2.5 py-2 shadow-[0_6px_16px_-9px_rgba(10,65,42,.55)] sm:mt-3.5 sm:gap-3 sm:rounded-[15px] sm:px-5 sm:py-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F8E6A9] text-[#174B32] sm:h-8 sm:w-8"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
                     <span className="nutrimix-display-font whitespace-nowrap text-[13px] font-extrabold leading-none text-white sm:text-[17px]">২৪ প্রকার সবজির বীজ</span>
