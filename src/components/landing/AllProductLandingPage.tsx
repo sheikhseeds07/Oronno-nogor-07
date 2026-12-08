@@ -424,15 +424,15 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                     <span className="h-1.5 w-1.5 rounded-full bg-[#D6A52E]" />
                     অফারটি শুধুমাত্র আজকের জন্য
                   </div>
-                  <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[27px] font-extrabold leading-[1.48] tracking-[-.035em] text-[#174B32] sm:text-[39px] sm:leading-[1.42] md:text-[44px]">
-                    <span className="block">
-                      <span className="inline-block rounded-[8px] bg-gradient-to-b from-[#FFE88B] via-[#FFD34E] to-[#F4B92E] px-2 py-0.5 text-[#563A0A] shadow-[0_2px_0_#D6A32C] sm:rounded-[10px] sm:px-2.5 sm:py-1">নিউট্রিমিক্স</span>
-                      <span className="mx-1.5">ব্যবহার করে আপনার বাগানের</span>
+                  <h1 className="nutrimix-display-font mx-auto w-full max-w-4xl text-center font-extrabold tracking-[-.035em] text-[#174B32]">
+                    <span className="block whitespace-nowrap text-[clamp(17px,5.05vw,43px)] leading-[1.45] sm:text-[clamp(30px,4.1vw,46px)]">
+                      <span className="inline-block rounded-[8px] bg-gradient-to-b from-[#FFE88B] via-[#FFD34E] to-[#F4B92E] px-1.5 py-0.5 text-[#563A0A] shadow-[0_2px_0_#D6A32C] sm:rounded-[10px] sm:px-2.5 sm:py-1">নিউট্রিমিক্স</span>
+                      <span className="ml-1">ব্যবহার করে আপনার বাগানের</span>
                     </span>
-                    <span className="mt-0.5 block">
-                      <span className="inline-block rounded-[8px] bg-gradient-to-b from-[#FFE88B] via-[#FFD34E] to-[#F4B92E] px-2 py-0.5 text-[#563A0A] shadow-[0_2px_0_#D6A32C] sm:rounded-[10px] sm:px-2.5 sm:py-1">ফলন দ্বিগুণ</span>
-                      <span className="ml-1.5">করুন</span>
+                    <span className="mt-0.5 block whitespace-nowrap text-[clamp(29px,7.8vw,55px)] leading-[1.22] sm:mt-1 sm:text-[clamp(43px,5.4vw,60px)]">
+                      <span className="inline-block rounded-[9px] bg-gradient-to-b from-[#FFE88B] via-[#FFD34E] to-[#F4B92E] px-2.5 py-0.5 text-[#563A0A] shadow-[0_3px_0_#D6A32C] sm:rounded-[12px] sm:px-4 sm:py-1">ফলন দ্বিগুণ</span>
                     </span>
+                    <span className="mt-0.5 block text-[clamp(19px,4.8vw,32px)] leading-tight text-[#286344] sm:mt-1 sm:text-[34px]">করুন</span>
                   </h1>
                   <div className="mx-auto mt-3 flex w-full max-w-2xl items-center justify-center gap-2 rounded-[13px] border border-[#0E5639] bg-gradient-to-r from-[#064A32] via-[#0B6844] to-[#356D3B] px-2.5 py-2 shadow-[0_6px_16px_-9px_rgba(10,65,42,.55)] sm:mt-3.5 sm:gap-3 sm:rounded-[15px] sm:px-5 sm:py-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F8E6A9] text-[#174B32] sm:h-8 sm:w-8"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
