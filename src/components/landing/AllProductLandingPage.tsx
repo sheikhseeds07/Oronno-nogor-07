@@ -420,11 +420,21 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
             {isNutrimix ? (
               <div className="mx-auto max-w-3xl px-0.5 sm:px-2">
                 <div className="relative px-1 pb-1 pt-1 text-center sm:px-3 sm:pt-2">
-                  <div className="mx-auto mb-2.5 inline-flex items-center rounded-full border border-[#E6CF8A] bg-gradient-to-b from-[#FFF9E8] to-[#F8E9BD] px-4 py-1.5 text-[12px] font-extrabold text-[#76521B] shadow-[0_2px_0_#E7D29A] sm:mb-3 sm:px-5 sm:py-2 sm:text-[14px]">
+                  <div className="mx-auto mb-2.5 inline-flex items-center rounded-full border border-[#D6A52E] bg-gradient-to-b from-[#FFF0A8] via-[#FFD95C] to-[#F5B928] px-4 py-1.5 text-[12px] font-black text-[#553707] shadow-[0_3px_0_#D99B1B,0_7px_13px_-8px_rgba(126,78,8,.55)] sm:mb-3 sm:px-5 sm:py-2 sm:text-[14px]">
                     অফারটি শুধুমাত্র আজকের জন্য
                   </div>
-                  <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[28px] font-black leading-[1.42] tracking-[-.04em] text-[#145638] sm:text-[40px] sm:leading-[1.42] md:text-[46px]">
-                    {(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="nutrimix-display-font mx-[1px] inline-block rounded-[9px] bg-gradient-to-b from-[#FFE99A] to-[#F4C94E] px-2 py-0.5 text-[#5A3B0B] shadow-[0_2px_0_#D7A936,0_4px_8px_-6px_rgba(79,51,7,.45)] sm:mx-1 sm:rounded-xl sm:px-3 sm:py-1">{part}</span> : <span key={index}>{part}</span>)}
+                  <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[27px] font-black leading-[1.48] tracking-[-.04em] text-[#145638] sm:text-[40px] sm:leading-[1.48] md:text-[46px]">
+                    {(() => {
+                      const rawHeadline = page.hero_title || page.title;
+                      const hasKorun = /করুন\s*[।.!]?\s*$/.test(rawHeadline);
+                      const headline = hasKorun ? rawHeadline.replace(/\s*করুন\s*[।.!]?\s*$/, "") : rawHeadline;
+                      const marked = headline.split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) =>
+                        /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part)
+                          ? <span key={index} className="nutrimix-display-font mx-[2px] inline-block rounded-[7px] bg-gradient-to-b from-[#FFE66D] via-[#FFC928] to-[#F5A900] px-2 py-0.5 text-[#553607] shadow-[0_2px_0_#D68D00,0_4px_8px_-6px_rgba(111,67,0,.5)] sm:mx-1 sm:rounded-[10px] sm:px-3 sm:py-1">{part}</span>
+                          : <span key={index}>{part}</span>
+                      );
+                      return <><span className="mx-auto line-clamp-2 block max-w-2xl">{marked}</span>{hasKorun && <span className="mt-0.5 block text-[#145638]">করুন</span>}</>;
+                    })()}
                   </h1>
                   <div className="mx-auto mt-3 flex w-full max-w-2xl items-center justify-center gap-2 rounded-[13px] border border-[#0E5639] bg-gradient-to-r from-[#064A32] via-[#0B6844] to-[#356D3B] px-2.5 py-2 shadow-[0_6px_16px_-9px_rgba(10,65,42,.55)] sm:mt-3.5 sm:gap-3 sm:rounded-[15px] sm:px-5 sm:py-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F8E6A9] text-[#174B32] sm:h-8 sm:w-8"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
