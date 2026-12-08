@@ -427,28 +427,25 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                     <span className="rounded-full border border-[#D8E3DE] bg-[#EDF3F0] px-3 py-1 text-[11px] font-extrabold tracking-[.01em] text-[#426456] sm:px-4 sm:py-1.5 sm:text-[13px]">আজকের বিশেষ অফার</span>
                     <span className="h-px w-7 bg-[#78968A] sm:w-10" />
                   </div>
-                  <h1 className="nutrimix-display-font relative mx-auto w-full max-w-4xl text-center font-black tracking-[-.035em] text-[#193B30]">
-                    <span className="block whitespace-nowrap text-[clamp(23px,6.1vw,39px)] leading-[1.42] sm:text-[clamp(34px,4.1vw,46px)] sm:leading-[1.35]">
+                  <h1 className="nutrimix-display-font relative mx-auto w-full max-w-4xl text-center font-black tracking-[-.04em] text-[#193B30]">
+                    <span className="block whitespace-nowrap text-[clamp(22px,5.8vw,40px)] leading-[1.32] sm:text-[clamp(34px,4.1vw,46px)] sm:leading-[1.3]">
                       <span className="text-[#247257]">নিউট্রিমিক্স</span>
-                      <span className="ml-1.5">ব্যবহার করে</span>
+                      <span className="ml-1">ব্যবহার করে</span>
                     </span>
-                    <span className="mt-0.5 block whitespace-nowrap text-[clamp(22px,5.8vw,37px)] leading-[1.4] text-[#29483D] sm:mt-1 sm:text-[clamp(32px,3.8vw,43px)]">আপনার বাগানের</span>
-                    <span className="mt-1 block whitespace-nowrap text-[clamp(37px,10vw,62px)] leading-[1.16] sm:mt-1.5 sm:text-[clamp(52px,5.8vw,70px)]">
-                      <span className="text-[#176044]">ফলন</span>
-                      <span className="ml-1.5 text-[#D07842]">দ্বিগুণ</span>
+                    <span className="mt-0.5 block whitespace-nowrap text-[clamp(21px,5.45vw,38px)] leading-[1.34] text-[#29483D] sm:mt-1 sm:text-[clamp(32px,3.8vw,43px)]">
+                      <span>আপনার বাগানের </span><span className="text-[#176044]">ফলন দ্বিগুণ</span><span className="ml-1 text-[#D07842]">করুন</span>
                     </span>
-                    <span className="mt-0.5 block text-[clamp(21px,5.2vw,32px)] font-bold leading-[1.3] tracking-[-.02em] text-[#526E62] sm:mt-1 sm:text-[34px]">করুন</span>
                   </h1>
                   <div className="relative mx-auto mt-3 h-[3px] w-20 rounded-full bg-[linear-gradient(90deg,transparent,#7DA391_25%,#D07842_50%,#7DA391_75%,transparent)] sm:mt-4 sm:w-28" />
                   <div className="relative mx-auto mt-3 flex w-full max-w-2xl items-center justify-center gap-2 rounded-[13px] border border-[#0E5639] bg-gradient-to-r from-[#064A32] via-[#0B6844] to-[#356D3B] px-2.5 py-2 shadow-[0_6px_16px_-9px_rgba(10,65,42,.55)] sm:mt-3.5 sm:gap-3 sm:rounded-[15px] sm:px-5 sm:py-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F8E6A9] text-[#174B32] sm:h-8 sm:w-8"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
-                    <span className="nutrimix-display-font whitespace-nowrap text-[13px] font-extrabold leading-none text-white sm:text-[17px]">২৪ প্রকার সবজির বীজ</span>
-                    <span className="nutrimix-display-font shrink-0 rounded-lg border border-[#F8D66F] bg-gradient-to-b from-[#FFE78F] to-[#F5C443] px-3 py-1.5 text-[12px] font-black leading-none text-[#593A08] shadow-[0_2px_0_#D5A52F,0_4px_8px_-5px_rgba(65,43,5,.5)] sm:rounded-xl sm:px-4 sm:py-2 sm:text-[15px]">সম্পূর্ণ ফ্রি!</span>
+                    <span className="nutrimix-display-font whitespace-nowrap text-[15px] font-extrabold leading-none text-white sm:text-[18px]">২৪ প্রকার সবজির বীজ</span>
+                    <span className="nutrimix-display-font shrink-0 rounded-lg border border-[#F8D66F] bg-gradient-to-b from-[#FFE78F] to-[#F5C443] px-3 py-1.5 text-[14px] font-black leading-none text-[#593A08] shadow-[0_2px_0_#D5A52F,0_4px_8px_-5px_rgba(65,43,5,.5)] sm:rounded-xl sm:px-4 sm:py-2 sm:text-[15px]">সম্পূর্ণ ফ্রি!</span>
                   </div>
-                  {page.hero_subtitle && <div className="mx-auto mt-2.5 flex max-w-2xl items-center justify-center gap-2.5 rounded-[15px] border border-[#BBD9C3] bg-[linear-gradient(100deg,#E8F6EB_0%,#FFF9E9_100%)] px-2.5 py-2 text-[12px] font-bold leading-tight text-[#174B32] sm:mt-3 sm:gap-3 sm:px-5 sm:py-2.5 sm:text-[15px]">
+                  {page.hero_subtitle && <div className="mx-auto mt-2.5 flex max-w-2xl items-center justify-center gap-2.5 rounded-[15px] border border-[#BBD9C3] bg-[linear-gradient(100deg,#E8F6EB_0%,#FFF9E9_100%)] px-2.5 py-2 text-[14px] font-bold leading-tight text-[#174B32] sm:mt-3 sm:gap-3 sm:px-5 sm:py-2.5 sm:text-[15px]">
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#17613F] text-white sm:h-9 sm:w-9"><Truck className="h-[17px] w-[17px] sm:h-[18px] sm:w-[18px]" /></span>
                     <span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span>
-                    <span className="shrink-0 rounded-lg bg-[#F3C34F] px-2 py-1 text-[10px] font-black text-[#54390C] sm:px-2.5 sm:text-[11px]">FREE</span>
+                    <span className="shrink-0 rounded-lg bg-[#F3C34F] px-2 py-1 text-[11px] font-black text-[#54390C] sm:px-2.5 sm:text-[11px]">FREE</span>
                   </div>}
                 </div>
               </div>
