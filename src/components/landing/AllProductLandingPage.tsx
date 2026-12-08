@@ -398,29 +398,31 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       />
     )}
 
-    <main>
-      <section className={`relative overflow-hidden ${isNutrimix ? "bg-[linear-gradient(145deg,#EAF3F7_0%,#DCEAF0_52%,#E8F0F4_100%)] text-[#142B3A]" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
-        <div className="all-product-grain absolute inset-0" aria-hidden="true" />
-        <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-3 sm:pb-6 sm:pt-4">
-          <div className="text-center">
-            {isNutrimix ? (
-              <div className="mx-auto max-w-2xl px-0.5 sm:px-0">
-                <div className="relative overflow-hidden rounded-[22px] border border-[#B8CBD5] bg-white px-4 pb-4 pt-4 shadow-[0_16px_38px_-24px_rgba(20,43,58,.30)] sm:rounded-[26px] sm:px-8 sm:pb-6 sm:pt-5">
-                  <div className="pointer-events-none absolute inset-x-0 top-0 h-1.5 bg-gradient-to-r from-[#1B6476] via-[#D2A64E] to-[#1B6476]" />
+    <main className={isNutrimix ? "nutrimix-page-bg" : undefined}>
+      {isNutrimix && <style>{`@import url('https://fonts.googleapis.com/css2?family=Anek+Bangla:wght@400;500;600;700;800&display=swap');
+        .nutrimix-page-bg{background:#171D20;color:#F7F5EF;font-family:'Anek Bangla','Hind Siliguri',sans-serif}
+        .nutrimix-page-bg>section,.nutrimix-page-bg>div.bg-all-product-surface{background:transparent!important}
+        .nutrimix-page-bg .nutrimix-disp              <div className="mx-auto max-w-2xl px-0.5 sm:px-0">
+                <div className="relative overflow-hidden rounded-[20px] border border-white/10 bg-[linear-gradient(145deg,#26343A_0%,#202A30_58%,#30352F_100%)] px-4 pb-3.5 pt-3.5 shadow-[0_18px_45px_-24px_rgba(0,0,0,.8)] sm:rounded-[25px] sm:px-7 sm:pb-5 sm:pt-4">
+                  <div className="pointer-events-none absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[#D8B66B]/80 to-transparent" />
                   <div className="relative">
-                    <div className="mb-2.5 flex items-center justify-center gap-2 sm:mb-3">
-                      <span className="h-px w-7 bg-[#6C9BA8] sm:w-10" />
-                      <span className="text-[10px] font-bold tracking-[.10em] text-[#397384] sm:text-xs">NUTRIMIX · GARDEN CARE</span>
-                      <span className="h-px w-7 bg-[#6C9BA8] sm:w-10" />
+                    <div className="mb-2 flex items-center justify-center gap-2 sm:mb-2.5">
+                      <span className="h-px w-6 bg-[#B99B62]/70 sm:w-9" />
+                      <span className="text-[10px] font-bold tracking-[.14em] text-[#D8C18D] sm:text-[11px]">NUTRIMIX · GARDEN CARE</span>
+                      <span className="h-px w-6 bg-[#B99B62]/70 sm:w-9" />
                     </div>
-                    <h1 className="mx-auto max-w-2xl text-[25px] font-extrabold leading-[1.38] tracking-[-0.02em] text-[#142B3A] sm:text-[36px] sm:leading-[1.4] md:text-[42px]">{(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="text-[#08758A]">{part}</span> : <span key={index}>{part}</span>)}</h1>
-                    <div className="mx-auto mt-3 h-1 w-14 rounded-full bg-[#D2A64E] sm:mt-3.5 sm:w-20" aria-hidden="true" />
-                    <div className="mx-auto mt-3.5 flex max-w-md items-center justify-center gap-2.5 rounded-2xl border border-[#E2C98F] bg-[#FFF9E9] px-3 py-3 sm:mt-4 sm:gap-3 sm:px-4 sm:py-3.5">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#F4E5BC] text-[#8A6424]"><Gift className="h-[18px] w-[18px]" /></span>
-                      <span className="text-left text-[12px] font-bold leading-[1.35] text-[#344653] sm:text-[15px]">সাথে ফ্রিতে পাচ্ছেন</span>
-                      <span className="rounded-xl bg-[#D7A943] px-3 py-2 text-[15px] font-extrabold leading-none text-[#172B38] shadow-sm sm:px-4 sm:py-2.5 sm:text-[19px]">২৪ প্রকার সবজির বীজ</span>
+                    <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[26px] font-extrabold leading-[1.32] text-[#FFFDF7] sm:text-[37px] sm:leading-[1.35] md:text-[43px]">{(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="text-[#E6C77F]">{part}</span> : <span key={index}>{part}</span>)}</h1>
+                    <div className="mx-auto mt-2.5 h-[3px] w-12 rounded-full bg-[#C8A45E] sm:mt-3 sm:w-16" aria-hidden="true" />
+                    <div className="mx-auto mt-3 flex max-w-md items-center justify-center gap-2 rounded-xl border border-[#E0C987]/35 bg-[#F5E9C9] px-2.5 py-2 sm:mt-3.5 sm:gap-2.5 sm:px-4 sm:py-2.5">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#E8D5A4] text-[#59451F] sm:h-9 sm:w-9"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
+                      <span className="text-[11px] font-bold leading-tight text-[#51452F] sm:text-[14px]">সাথে ফ্রিতে পাচ্ছেন</span>
+                      <span className="rounded-lg bg-[#263D35] px-2.5 py-1.5 text-[14px] font-extrabold leading-none text-white shadow-sm sm:rounded-xl sm:px-3.5 sm:py-2 sm:text-[18px]">২৪ প্রকার সবজির বীজ</span>
                     </div>
-                    {page.hero_subtitle && <div className="mx-auto mt-2.5 flex max-w-md items-center justify-center gap-2 rounded-xl border border-[#1B6476] bg-[#174E60] px-3 py-2.5 text-[12px] font-extrabold leading-tight text-white shadow-[0_6px_16px_-10px_rgba(20,43,58,.55)] sm:mt-3 sm:px-4 sm:py-3 sm:text-[15px]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/15 text-[#F5D88F]"><Truck className="h-4 w-4" /></span><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span><span className="ml-0.5 rounded-full bg-[#F1D48A] px-2 py-1 text-[9px] font-black text-[#203644] sm:text-[10px]">FREE</span></div>}
+                    {page.hero_subtitle && <div className="mx-auto mt-2 flex max-w-md items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#11191D] px-3 py-2 text-[11px] font-bold leading-tight text-[#F7F5EF] sm:mt-2.5 sm:px-4 sm:py-2.5 sm:text-[14px]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#34463D] text-[#E8CC8A]"><Truck className="h-4 w-4" /></span><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span><span className="ml-0.5 rounded-md bg-[#D6B66F] px-2 py-1 text-[9px] font-black text-[#1E2928] sm:text-[10px]">FREE</span></div>}
+                  </div>
+                </div>
+              </div>
+-[#1B6476] bg-[#174E60] px-3 py-2.5 text-[12px] font-extrabold leading-tight text-white shadow-[0_6px_16px_-10px_rgba(20,43,58,.55)] sm:mt-3 sm:px-4 sm:py-3 sm:text-[15px]"><span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/15 text-[#F5D88F]"><Truck className="h-4 w-4" /></span><span>{page.hero_subtitle.replace(/("([^"]+)")(\s*"\2")+/g, "$1")}</span><span className="ml-0.5 rounded-full bg-[#F1D48A] px-2 py-1 text-[9px] font-black text-[#203644] sm:text-[10px]">FREE</span></div>}
                   </div>
                 </div>
               </div>
@@ -494,7 +496,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         </div>
       </section>
 
-      {(detailRows.length > 0 || C.gallery_images.length > 0) && <section className="bg-all-product-muted-surface py-7"><div className="mx-auto max-w-3xl px-4">
+      {(detailRows.length > 0 || C.gallery_images.length > 0) && <section className={isNutrimix ? "bg-transparent py-7" : "bg-all-product-muted-surface py-7"}><div className="mx-auto max-w-3xl px-4">
         <div className="overflow-hidden rounded-lg border border-all-product-line bg-all-product-surface shadow-all-product">
           <div className="flex items-center justify-center gap-2 border-b border-all-product-line bg-all-product-soft px-3.5 py-2 text-center"><Leaf className="h-4 w-4 shrink-0 text-all-product-primary" /><h2 className="text-[13.5px] font-black leading-5">প্রোডাক্ট বিস্তারিত</h2></div>
           {detailRows.length > 0 && <table className="w-full border-collapse text-left"><tbody>{detailRows.map((row, index) => { const [head, ...rest] = row.split(":"); const value = rest.join(":").trim(); return <tr key={index} className="border-b border-all-product-line/70 last:border-0"><td className="px-4 py-2.5 text-[12.5px] leading-6"><span className="mr-1.5 font-black text-all-product-primary">•</span><span className="font-black">{value ? head.trim() : row}</span>{value && <span className="text-all-product-muted"> — {value}</span>}</td></tr>; })}</tbody></table>}
@@ -505,31 +507,31 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       {isNutrimix && <NutrimixNutrients />}
 
       {isNutrimix && C.extra_image && (
-        <section className="bg-all-product-surface px-4 pt-3 pb-1" aria-label="NUTRIMIX অতিরিক্ত ছবি">
+        <section className="bg-transparent px-4 pt-3 pb-1" aria-label="NUTRIMIX অতিরিক্ত ছবি">
           <div className="mx-auto max-w-3xl">
             <SafeImage src={C.extra_image} alt="NUTRIMIX ব্যবহারের উপকারিতা" loading="eager" className="block h-auto w-full rounded-xl border border-all-product-line object-contain shadow-all-product" />
           </div>
         </section>
       )}
 
-      {(C as LandingContent & { features_image?: string }).features_image && <section className="bg-all-product-surface px-4 py-3" aria-label="প্রোডাক্ট বৈশিষ্ট্যের উপরের ছবি">
+      {(C as LandingContent & { features_image?: string }).features_image && <section className="bg-transparent px-4 py-3" aria-label="প্রোডাক্ট বৈশিষ্ট্যের উপরের ছবি">
         <div className="group relative mx-auto max-w-2xl overflow-hidden rounded-xl border border-all-product-line/70 bg-all-product-soft shadow-[0_12px_30px_-18px_rgba(20,50,32,.35)]">
           <SafeImage src={toImg((C as LandingContent & { features_image?: string }).features_image!, { w: 1200, q: 88 })} alt={`${page.title} — প্রোডাক্ট ছবি`} loading="lazy" className="block h-auto max-h-[680px] w-full object-contain transition-transform duration-500 group-hover:scale-[1.01]" />
         </div>
       </section>}
 
-      <section className="bg-all-product-surface py-7"><div className="mx-auto max-w-3xl px-4">
+      <section className={isNutrimix ? "bg-transparent py-7" : "bg-all-product-surface py-7"}><div className="mx-auto max-w-3xl px-4">
         <div className="overflow-hidden rounded-xl border border-all-product-line bg-all-product-surface shadow-all-product">
           <div className="flex items-center justify-center gap-2 border-b border-all-product-line bg-all-product-soft px-4 py-2.5 text-center"><Sparkles className="h-4 w-4 shrink-0 text-all-product-primary" /><h2 className="text-[13.5px] font-black leading-5">{isNutrimix ? "ব্যবহারের উপকারিতা" : "প্রোডাক্ট বৈশিষ্ট্য"}</h2></div>
           <table className="w-full border-collapse text-left"><tbody>{features.slice(0,6).map((feature, index) => <tr key={index} className="border-b border-all-product-line/50 last:border-0"><td className="px-4 py-3 text-[13.5px] leading-6"><span className="mr-2">{feature.icon || ["🌱","✓","🚚","🛡️","💧","☀️"][index]}</span><span className="font-black">{feature.title}</span>{feature.text && <span className="text-all-product-muted"> — {feature.text}</span>}</td></tr>)}</tbody></table>
         </div>
       </div></section>
 
-      <div className="bg-all-product-surface px-4 pb-2 text-center">
+      <div className={isNutrimix ? "bg-transparent px-4 pb-2 text-center" : "bg-all-product-surface px-4 pb-2 text-center"}>
         <div className="mx-auto max-w-md"><Button size="lg" onClick={handleCta} className="all-product-primary-cta h-12 w-full text-base font-black"><ShoppingBag className="h-5 w-5" />{page.cta_text || "এখনই অর্ডার করুন"}<span aria-hidden="true">→</span></Button></div>
       </div>
 
-      <section className="bg-all-product-muted-surface py-7"><div className="mx-auto max-w-3xl px-4">
+      <section className={isNutrimix ? "bg-transparent py-7" : "bg-all-product-muted-surface py-7"}><div className="mx-auto max-w-3xl px-4">
         <div className="overflow-hidden rounded-xl border border-all-product-line/70 bg-all-product-surface shadow-all-product">
           <div className="flex items-center justify-center gap-2 border-b border-all-product-line/70 bg-all-product-soft px-4 py-2.5 text-center"><ShieldCheck className="h-4 w-4 shrink-0 text-all-product-primary" /><h2 className="text-[13.5px] font-black leading-5">আমাদের থেকে কেন নিবেন</h2></div>
           <table className="w-full border-collapse text-left"><tbody>{why.slice(0,6).map((item, index) => <tr key={index} className="border-b border-all-product-line/40 last:border-0 transition-colors hover:bg-all-product-soft/40"><td className="px-4 py-3.5 text-[13.5px] leading-6"><span className="mr-2">{item.icon || ["💵","🚚","🛡️","☎️","🌱","⭐"][index]}</span><span className="font-black">{item.title}</span>{item.text && <span className="text-all-product-muted"> — {item.text}</span>}</td></tr>)}</tbody></table>
@@ -537,7 +539,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       </div></section>
 
       {isNutrimix && (
-        <div className="bg-all-product-surface px-4 pb-3 pt-1 text-center">
+        <div className="bg-transparent px-4 pb-3 pt-1 text-center">
           <div className="mx-auto max-w-md">
             <Button size="lg" onClick={handleCta} className="all-product-primary-cta h-12 w-full text-base font-black shadow-lg">
               <ShoppingBag className="h-5 w-5" />ফ্রী ডেলিভারিতে অর্ডার করুন<span aria-hidden="true">→</span>
@@ -550,7 +552,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         <NutrimixReviews reviews={page.reviews} themeColor={page.theme_color || undefined} />
       )}
 
-      <section id="all-product-order" className="scroll-mt-20 bg-all-product-checkout py-10 sm:py-14">
+      <section id="all-product-order" className={`scroll-mt-20 ${isNutrimix ? "bg-transparent" : "bg-all-product-checkout"} py-10 sm:py-14`}>
         <div className="mx-auto max-w-3xl px-4">
           <div className="mb-6 text-center">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-all-product-primary px-3 py-1.5 text-xs font-black text-all-product-primary-foreground"><PackageCheck className="h-4 w-4" /> মাত্র ৩০ সেকেন্ডে অর্ডার</span>
@@ -681,7 +683,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       </section>
 
     </main>
-    <div role="contentinfo" className="bg-all-product-hero px-4 py-6 text-center text-xs text-all-product-hero-muted">© {new Date().getFullYear()} {brand} — বিশ্বস্ত বীজ, সুন্দর ভবিষ্যৎ</div>
+    <div role="contentinfo" className={`${isNutrimix ? "bg-[#171D20] text-[#AEB8B1]" : "bg-all-product-hero text-all-product-hero-muted"} px-4 py-6 text-center text-xs`}>© {new Date().getFullYear()} {brand} — বিশ্বস্ত বীজ, সুন্দর ভবিষ্যৎ</div>
      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-all-product-line bg-all-product-surface/95 p-2 backdrop-blur-lg"><div className="mx-auto flex max-w-3xl items-center gap-2">{formInView ? <Button type="submit" form="all-product-order-form" disabled={submitting} className="all-product-primary-cta h-12 flex-1 font-black"><ShieldCheck />{submitting ? "অর্ডার হচ্ছে..." : `অর্ডার টি কনফার্ম করুন — ${taka(total)}`}</Button> : <Button onClick={handleCta} className="all-product-primary-cta h-12 flex-1 font-black"><ShoppingBag />{(page.cta_text || "এখনই অর্ডার করুন").replace(/\\s*[—–-]\\s*৳\\s*[\\d,০-৯]+/g, "").trim()}</Button>}</div></div>
   </div>;
 }
