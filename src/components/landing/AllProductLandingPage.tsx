@@ -405,7 +405,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         .nutrimix-page-bg .nutrimix-display-font{font-family:'Noto Serif Bengali','Hind Siliguri',serif;letter-spacing:-.035em}
         .nutrimix-page-bg .nutrimix-section-heading{color:#174B32}
       `}</style>}
-      <section className={`relative overflow-hidden ${isNutrimix ? "bg-transparent text-[#F7F5EF]" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
+      <section className={`relative overflow-hidden ${isNutrimix ? "bg-transparent text-[#174B32]" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
         <div className="all-product-grain absolute inset-0" aria-hidden="true" />
         <div className="relative mx-auto max-w-3xl px-4 pb-4 pt-3 sm:pb-6 sm:pt-4">
           <div className="text-center">
