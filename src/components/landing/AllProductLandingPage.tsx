@@ -399,7 +399,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     )}
 
     <main className={isNutrimix ? "nutrimix-page-bg" : undefined}>
-      {isNutrimix && <style>{`@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap');
+      {isNutrimix && <style>{`@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;500;600;700;800;900&display=swap');
         .nutrimix-page-bg{background:#F0F7F1!important;color:#173F2C;font-family:'Hind Siliguri',sans-serif;min-height:100vh}
         .nutrimix-page-bg>section{background:transparent!important}
         .nutrimix-page-bg .border-all-product-line{border-color:#D9E5D9!important}
@@ -410,7 +410,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         .nutrimix-page-bg table,.nutrimix-page-bg [role="table"]{background:#FFFFFF!important;color:#244B35!important}
         .nutrimix-page-bg th{background:#E3F0E5!important;color:#174B32!important}
         .nutrimix-page-bg td{background:#FFFFFF!important;color:#31533D!important}
-        .nutrimix-page-bg .nutrimix-display-font{font-family:'Hind Siliguri','Noto Sans Bengali',sans-serif;letter-spacing:-.045em}.nutrimix-page-bg .nutrimix-hero-copy h1{font-synthesis:none;text-wrap:balance}.nutrimix-page-bg .nutrimix-hero-copy{isolation:isolate}@media(max-width:360px){.nutrimix-page-bg .nutrimix-hero-copy{padding-left:9px;padding-right:9px}.nutrimix-page-bg .nutrimix-hero-copy h1>span:first-child{font-size:clamp(14px,4.25vw,16px)}}@media(prefers-reduced-motion:reduce){.nutrimix-page-bg .nutrimix-hero-copy *{animation:none!important;transition:none!important}}
+        .nutrimix-page-bg .nutrimix-display-font{font-family:'Noto Sans Bengali','Hind Siliguri',sans-serif;letter-spacing:-.035em}.nutrimix-page-bg .nutrimix-hero-copy h1{font-synthesis:none}.nutrimix-page-bg .nutrimix-hero-copy{isolation:isolate}
         .nutrimix-page-bg .nutrimix-section-heading{color:#174B32}
       `}</style>}
       <section className={`relative overflow-hidden ${isNutrimix ? "bg-transparent text-[#174B32]" : "bg-[linear-gradient(180deg,#E7ECE8_0%,#DDE5DF_100%)] text-[#17231D]"}`}>
@@ -419,26 +419,27 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
           <div className="text-center">
             {isNutrimix ? (
               <div className="mx-auto max-w-3xl px-0.5 sm:px-2">
-                <div className="nutrimix-hero-copy relative mx-auto w-full max-w-[760px] overflow-hidden rounded-[24px] border border-[#E8DFC9] bg-[linear-gradient(145deg,#FFFEFA_0%,#F8F5EC_52%,#EEF5ED_100%)] px-3.5 pb-4 pt-4 text-center shadow-[0_18px_42px_-30px_rgba(31,68,45,.42),inset_0_1px_0_rgba(255,255,255,.95)] sm:rounded-[30px] sm:px-7 sm:pb-6 sm:pt-6">
-                  <div className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-[#E9D7A5]/25 blur-3xl" />
-                  <div className="pointer-events-none absolute -bottom-20 -left-12 h-44 w-44 rounded-full bg-[#BFD9C4]/35 blur-3xl" />
+                <div className="nutrimix-hero-copy relative mx-auto w-full max-w-[760px] overflow-hidden rounded-[24px] border border-[#DCE5E1] bg-[linear-gradient(145deg,#FFFFFF_0%,#F5F8F6_58%,#EEF4F1_100%)] px-3.5 pb-4 pt-4 text-center shadow-[0_16px_40px_-30px_rgba(24,55,43,.38),inset_0_1px_0_rgba(255,255,255,.98)] sm:rounded-[30px] sm:px-7 sm:pb-6 sm:pt-6">
+                  <div className="pointer-events-none absolute -right-12 -top-16 h-44 w-44 rounded-full bg-[#DDEAE4]/55 blur-3xl" />
+                  <div className="pointer-events-none absolute -bottom-20 -left-12 h-44 w-44 rounded-full bg-[#E7ECE8]/70 blur-3xl" />
                   <div className="relative mx-auto mb-3 flex w-fit items-center gap-2 sm:mb-4">
-                    <span className="h-px w-7 bg-[#B78A35] sm:w-10" />
-                    <span className="rounded-full bg-[#F5EBD2] px-3 py-1 text-[11px] font-extrabold tracking-[.015em] text-[#896321] ring-1 ring-[#E8D6AA] sm:px-4 sm:py-1.5 sm:text-[13px]">আজকের বিশেষ অফার · শুধুমাত্র আজকের জন্য</span>
-                    <span className="h-px w-7 bg-[#B78A35] sm:w-10" />
+                    <span className="h-px w-7 bg-[#78968A] sm:w-10" />
+                    <span className="rounded-full border border-[#D8E3DE] bg-[#EDF3F0] px-3 py-1 text-[11px] font-extrabold tracking-[.01em] text-[#426456] sm:px-4 sm:py-1.5 sm:text-[13px]">আজকের বিশেষ অফার</span>
+                    <span className="h-px w-7 bg-[#78968A] sm:w-10" />
                   </div>
-                  <h1 className="nutrimix-display-font relative mx-auto w-full max-w-4xl text-center font-black tracking-[-.045em] text-[#173F2C]">
-                    <span className="block whitespace-nowrap text-[clamp(16px,4.55vw,34px)] leading-[1.55] sm:text-[clamp(28px,3.7vw,40px)] sm:leading-[1.42]">
-                      <span className="text-[#A87527] underline decoration-[#D9B65D] decoration-[2px] underline-offset-[5px] sm:decoration-[3px] sm:underline-offset-[8px]">নিউট্রিমিক্স</span>
-                      <span className="ml-1">ব্যবহার করে আপনার বাগানের</span>
+                  <h1 className="nutrimix-display-font relative mx-auto w-full max-w-4xl text-center font-black tracking-[-.035em] text-[#193B30]">
+                    <span className="block whitespace-nowrap text-[clamp(23px,6.1vw,39px)] leading-[1.42] sm:text-[clamp(34px,4.1vw,46px)] sm:leading-[1.35]">
+                      <span className="text-[#247257]">নিউট্রিমিক্স</span>
+                      <span className="ml-1.5">ব্যবহার করে</span>
                     </span>
-                    <span className="mt-0.5 block whitespace-nowrap text-[clamp(31px,8.4vw,58px)] leading-[1.2] sm:mt-1 sm:text-[clamp(48px,5.6vw,66px)]">
-                      <span className="text-[#145638]">ফলন</span>
-                      <span className="ml-1.5 inline-block text-[#B27A2C]">দ্বিগুণ</span>
+                    <span className="mt-0.5 block whitespace-nowrap text-[clamp(22px,5.8vw,37px)] leading-[1.4] text-[#29483D] sm:mt-1 sm:text-[clamp(32px,3.8vw,43px)]">আপনার বাগানের</span>
+                    <span className="mt-1 block whitespace-nowrap text-[clamp(37px,10vw,62px)] leading-[1.16] sm:mt-1.5 sm:text-[clamp(52px,5.8vw,70px)]">
+                      <span className="text-[#176044]">ফলন</span>
+                      <span className="ml-1.5 text-[#D07842]">দ্বিগুণ</span>
                     </span>
-                    <span className="mt-0.5 block text-[clamp(18px,4.8vw,29px)] font-bold leading-[1.35] tracking-[-.02em] text-[#557461] sm:mt-1 sm:text-[32px]">করুন</span>
+                    <span className="mt-0.5 block text-[clamp(21px,5.2vw,32px)] font-bold leading-[1.3] tracking-[-.02em] text-[#526E62] sm:mt-1 sm:text-[34px]">করুন</span>
                   </h1>
-                  <div className="relative mx-auto mt-3 h-[3px] w-20 rounded-full bg-[linear-gradient(90deg,transparent,#B78A35_25%,#E5C66F_50%,#B78A35_75%,transparent)] sm:mt-4 sm:w-28" />
+                  <div className="relative mx-auto mt-3 h-[3px] w-20 rounded-full bg-[linear-gradient(90deg,transparent,#7DA391_25%,#D07842_50%,#7DA391_75%,transparent)] sm:mt-4 sm:w-28" />
                   <div className="relative mx-auto mt-3 flex w-full max-w-2xl items-center justify-center gap-2 rounded-[13px] border border-[#0E5639] bg-gradient-to-r from-[#064A32] via-[#0B6844] to-[#356D3B] px-2.5 py-2 shadow-[0_6px_16px_-9px_rgba(10,65,42,.55)] sm:mt-3.5 sm:gap-3 sm:rounded-[15px] sm:px-5 sm:py-2.5">
                     <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#F8E6A9] text-[#174B32] sm:h-8 sm:w-8"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
                     <span className="nutrimix-display-font whitespace-nowrap text-[13px] font-extrabold leading-none text-white sm:text-[17px]">২৪ প্রকার সবজির বীজ</span>
