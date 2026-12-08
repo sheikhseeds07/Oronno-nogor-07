@@ -22,7 +22,6 @@ import { LpOptionalOrderFields } from "@/components/landing/lp-shared";
 import brandLogoFile from "@/assets/logo.jpg";
 import arannyaNogorLogo from "@/assets/arannya-nogor-logo-data";
 import { GuaranteePopup } from "@/components/landing/GuaranteePopup";
-import { NutrimixReviews } from "@/components/landing/NutrimixReviews";
 import { SeedComboNutrimixPopup } from "@/components/landing/CleanLandingPage";
 
 type Product = { id: string; name: string; price: number; sale_price: number | null; images: string[] | null };
@@ -569,14 +568,10 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         </div>
       )}
 
-      {isNutrimix && page.show_reviews !== false && Array.isArray(page.reviews) && page.reviews.length > 0 && (
-        <NutrimixReviews reviews={page.reviews} themeColor={page.theme_color || undefined} />
-      )}
-
       <section id="all-product-order" className={`scroll-mt-20 ${isNutrimix ? "bg-transparent" : "bg-all-product-checkout"} py-10 sm:py-14`}>
         <div className="mx-auto max-w-3xl px-4">
           <div className="mb-6 text-center">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-all-product-primary px-3 py-1.5 text-xs font-black text-all-product-primary-foreground"><PackageCheck className="h-4 w-4" /> মাত্র ৩০ সেকেন্ডে অর্ডার</span>
+            {!isNutrimix && <span className="inline-flex items-center gap-1.5 rounded-full bg-all-product-primary px-3 py-1.5 text-xs font-black text-all-product-primary-foreground"><PackageCheck className="h-4 w-4" /> মাত্র ৩০ সেকেন্ডে অর্ডার</span>}
             <h2 className="mt-3 whitespace-nowrap text-[22px] font-black leading-tight sm:text-3xl">{isNutrimix ? "নিচের ফর্মগুলো পূরণ করুন" : "নিচের ফর্ম গুলো পূরন করুন"}</h2>
             <p className="mt-1 text-sm text-all-product-muted">২-৩ দিনের মধ্যে হোম ডেলিভারি পেয়ে যাবেন</p>
           </div>
