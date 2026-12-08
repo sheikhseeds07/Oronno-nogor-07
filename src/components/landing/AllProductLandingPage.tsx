@@ -340,10 +340,10 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   if (isLoading) return <div className="min-h-screen bg-all-product-surface" aria-hidden="true" />;
   if (!page) return <div className="min-h-screen grid place-items-center bg-all-product-surface text-all-product-ink">পেজ পাওয়া যায়নি</div>;
 
-  return <div className={`all-product-landing min-h-screen text-all-product-ink${isNutrimix ? " nutrimix-smooth" : ""}`} style={!isNutrimix ? { background: "#EEF1EB" } : undefined}>
+  return <div className={`all-product-landing min-h-screen text-all-product-ink${isNutrimix ? " nutrimix-smooth" : ""}`} style={isNutrimix ? { background: "#F0F7F1", color: "#173F2C", minHeight: "100vh" } : { background: "#EEF1EB" }}>
     {isNutrimix && <style>{`
       /* Keep NUTRIMIX touch scrolling and pinch-zoom responsive on mobile devices. */
-      .nutrimix-smooth { -webkit-overflow-scrolling: touch; overscroll-behavior-y: auto; }
+      .nutrimix-smooth { background:#F0F7F1 !important; color:#173F2C !important; -webkit-overflow-scrolling:touch; overscroll-behavior-y:auto; }
       .nutrimix-smooth [class*="backdrop-blur"] { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
       .nutrimix-smooth .nutrimix-hero-headline,
       .nutrimix-smooth .nutrimix-headline-shine,
@@ -400,7 +400,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
 
     <main className={isNutrimix ? "nutrimix-page-bg" : undefined}>
       {isNutrimix && <style>{`@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+Bengali:wght@500;600;700;800;900&family=Hind+Siliguri:wght@400;500;600;700&display=swap');
-        .nutrimix-page-bg{background:#F0F7F1;color:#173F2C;font-family:'Hind Siliguri',sans-serif}
+        .nutrimix-page-bg{background:#F0F7F1!important;color:#173F2C;font-family:'Hind Siliguri',sans-serif;min-height:100vh}
         .nutrimix-page-bg>section{background:transparent!important}
         .nutrimix-page-bg .nutrimix-display-font{font-family:'Noto Serif Bengali','Hind Siliguri',serif;letter-spacing:-.035em}
         .nutrimix-page-bg .nutrimix-section-heading{color:#174B32}
@@ -411,22 +411,22 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
           <div className="text-center">
             {isNutrimix ? (
               <div className="mx-auto max-w-3xl px-0.5 sm:px-2">
-                <div className="relative overflow-hidden rounded-[24px] border border-[#D8E7D9] bg-[linear-gradient(180deg,#FBFEFA_0%,#F5FAF4_100%)] px-3.5 pb-3.5 pt-3.5 shadow-[0_16px_38px_-28px_rgba(22,72,43,.38)] sm:rounded-[30px] sm:px-8 sm:pb-5 sm:pt-5">
+                <div className="relative overflow-hidden rounded-[24px] border border-[#D8E7D9] bg-[linear-gradient(180deg,#FFFFFF_0%,#F7FBF6_100%)] px-3.5 pb-3.5 pt-3.5 shadow-[0_16px_38px_-28px_rgba(22,72,43,.24)] sm:rounded-[30px] sm:px-8 sm:pb-5 sm:pt-5">
                   <div className="pointer-events-none absolute inset-x-10 top-0 h-[3px] rounded-b-full bg-gradient-to-r from-transparent via-[#C9A34E] to-transparent" />
                   <div className="relative">
                     <div className="mx-auto mb-2.5 inline-flex items-center rounded-full border border-[#E6D39A] bg-[#FFF9E8] px-4 py-1.5 text-[12px] font-bold text-[#86601F] shadow-sm sm:mb-3 sm:px-5 sm:py-2 sm:text-[14px]">
                       <span>গাছের যত্নে বিশেষ অফার</span>
                     </div>
-                    <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[27px] font-black leading-[1.42] text-[#174B32] sm:text-[39px] sm:leading-[1.42] md:text-[46px]">
+                    <h1 className="nutrimix-display-font mx-auto max-w-2xl text-[26px] font-black leading-[1.38] tracking-[-.04em] text-[#174B32] sm:text-[39px] sm:leading-[1.4] md:text-[46px]">
                       {(page.hero_title || page.title).split(/(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)/gi).map((part, index) => /^(নিউট্রিমিক্স|NUTRIMIX|ফলন দ্বিগুণ)$/i.test(part) ? <span key={index} className="text-[#B27A18]">{part}</span> : <span key={index}>{part}</span>)}
                     </h1>
                     <div className="mx-auto mt-3 inline-flex max-w-full items-center justify-center rounded-[16px] border border-[#477B56] bg-gradient-to-r from-[#07583D] via-[#08704B] to-[#47743C] px-4 py-2.5 text-center shadow-[0_7px_0_#DCE9D9,0_12px_22px_-16px_rgba(10,67,43,.55)] sm:mt-4 sm:rounded-[19px] sm:px-7 sm:py-3">
                       <span className="nutrimix-display-font text-[21px] font-black leading-tight text-[#FFE18A] sm:text-[30px]">গাছের বৃদ্ধি ও ফলনে বাড়তি যত্ন</span>
                     </div>
-                    <div className="mx-auto mt-3.5 flex max-w-2xl items-center justify-center gap-2.5 rounded-[17px] border border-[#CFE3D2] bg-[linear-gradient(100deg,#EAF7ED_0%,#FFF9E8_100%)] px-2.5 py-2.5 sm:mt-4 sm:gap-3.5 sm:px-5 sm:py-3">
-                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#17613F] text-white shadow-sm sm:h-11 sm:w-11"><Gift className="h-[18px] w-[18px] sm:h-5 sm:w-5" /></span>
-                      <span className="text-left text-[12px] font-bold leading-tight text-[#315A3D] sm:text-[15px]">সাথে ফ্রিতে পাচ্ছেন</span>
-                      <span className="nutrimix-display-font rounded-xl bg-[#F3C34F] px-3 py-1.5 text-[16px] font-black leading-tight text-[#54390C] shadow-sm sm:px-4 sm:py-2 sm:text-[21px]">২৪ প্রকার সবজির বীজ</span>
+                    <div className="mx-auto mt-3.5 flex w-full max-w-2xl items-center justify-center gap-2 rounded-[15px] border border-[#D8E7D9] bg-[linear-gradient(100deg,#EAF7ED_0%,#FFF8E5_100%)] px-2.5 py-2.5 shadow-[0_7px_18px_-16px_rgba(20,75,47,.35)] sm:mt-4 sm:gap-3 sm:px-5 sm:py-3">
+                      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#17613F] text-white sm:h-9 sm:w-9"><Gift className="h-4 w-4 sm:h-[18px] sm:w-[18px]" /></span>
+                      <span className="nutrimix-display-font whitespace-nowrap text-[13px] font-extrabold leading-none text-[#24583A] sm:text-[17px]">২৪ প্রকার সবজির বীজ</span>
+                      <span className="shrink-0 rounded-lg bg-[#F3C34F] px-2.5 py-1.5 text-[12px] font-black leading-none text-[#54390C] sm:px-3.5 sm:py-2 sm:text-[15px]">সম্পূর্ণ ফ্রি!</span>
                     </div>
                     {page.hero_subtitle && <div className="mx-auto mt-2.5 flex max-w-2xl items-center justify-center gap-2.5 rounded-[17px] border border-[#BBD9C3] bg-[linear-gradient(100deg,#E8F6EB_0%,#FFF9E9_100%)] px-2.5 py-2.5 text-[12px] font-bold leading-tight text-[#174B32] shadow-[0_8px_18px_-16px_rgba(20,75,47,.4)] sm:mt-3 sm:gap-3 sm:px-5 sm:py-3 sm:text-[15px]">
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#17613F] text-white sm:h-10 sm:w-10"><Truck className="h-[18px] w-[18px]" /></span>
