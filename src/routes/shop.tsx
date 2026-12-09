@@ -145,14 +145,11 @@ function Shop() {
               </span>
               <div className="min-w-0">
                 <h1 className="text-[13px] font-extrabold leading-snug tracking-[-.01em] text-brand-dark sm:text-sm">{q ? heading : "আপনার পছন্দের পণ্য বেছে নিন"}</h1>
-                <div className="mt-1.5 space-y-2">
-                  <p className="text-[11px] font-medium leading-relaxed text-foreground/70 sm:text-xs">এক জায়গাতেই পেয়ে যান আপনার বাগান ও কৃষিকাজের প্রয়োজনীয় সব পণ্য। পছন্দের পণ্য কার্টে যোগ করে সহজেই অর্ডার সম্পন্ন করুন।</p>
-                  <div className="rounded-xl border border-amber-300/60 bg-gradient-to-r from-amber-50 to-yellow-50 px-2.5 py-2 sm:px-3">
-                    <p className="mb-1 text-[11px] font-extrabold text-amber-900 sm:text-xs">🎁 বিশেষ কেনাকাটার উপহার</p>
-                    <div className="grid gap-1 text-[10px] font-semibold leading-relaxed text-amber-950 sm:grid-cols-2 sm:text-[11px]">
-                      <p>৳৫০০+ কেনাকাটায়: ফ্রি ডেলিভারি + ১ প্যাকেট বীজ উপহার</p>
-                      <p>৳১,০০০+ কেনাকাটায়: ফ্রি ডেলিভারি + ২ প্যাকেট বীজ উপহার</p>
-                    </div>
+                <div className="mt-2 rounded-xl border border-amber-300/70 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 px-3 py-2.5 shadow-[0_4px_14px_-10px_rgba(180,83,9,.35)] sm:px-3.5">
+                  <p className="mb-2 text-xs font-black tracking-tight text-amber-950 sm:text-sm">🎁 বিশেষ কেনাকাটার উপহার</p>
+                  <div className="space-y-1.5 text-[11px] font-semibold leading-relaxed text-amber-950 sm:text-xs">
+                    <p className="flex items-start gap-2"><span className="mt-px text-amber-700">✦</span><span><strong>৳৫০০+ কেনাকাটায়:</strong> ফ্রি ডেলিভারি + ১ প্যাকেট বীজ উপহার</span></p>
+                    <p className="flex items-start gap-2"><span className="mt-px text-amber-700">✦</span><span><strong>৳১,০০০+ কেনাকাটায়:</strong> ফ্রি ডেলিভারি + ২ প্যাকেট বীজ উপহার</span></p>
                   </div>
                 </div>
               </div>
