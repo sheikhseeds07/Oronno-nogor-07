@@ -34,7 +34,7 @@ export function Header() {
   useEffect(() => {
     if (bumpKey === 0) return;
     setBump(true);
-    const t = setTimeout(() => setBump(false), 650);
+    const t = setTimeout(() => setBump(false), 950);
     return () => clearTimeout(t);
   }, [bumpKey]);
 
@@ -83,6 +83,7 @@ export function Header() {
   const nextDelay = () => `${80 + itemIdx++ * 45}ms`;
 
   return <>
+    <style>{`@keyframes cart-added{0%{transform:scale(1)}18%{transform:scale(1.075)}38%{transform:scale(.985)}58%{transform:scale(1.045)}78%{transform:scale(1)}100%{transform:scale(1)}}@keyframes cart-icon-pop{0%{transform:scale(1) rotate(0)}22%{transform:scale(1.3) rotate(-14deg)}45%{transform:scale(.88) rotate(10deg)}68%{transform:scale(1.16) rotate(-5deg)}100%{transform:scale(1) rotate(0)}}@media(prefers-reduced-motion:reduce){[class*="cart-added"],[class*="cart-icon-pop"]{animation:none!important}}`}</style>
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-2xl border-b border-brand-light/50 shadow-[0_4px_20px_rgba(22,101,52,0.08)]">
       {/* colorful gradient hairline */}
       <div className="h-[3px] w-full bg-gradient-to-r from-brand via-lime-400 via-40% to-brand-dark" />
@@ -106,11 +107,11 @@ export function Header() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="পণ্য খুঁজুন" className="w-full h-9 sm:h-10 bg-gradient-to-r from-brand-light/40 to-lime-100/50 border border-brand-light/70 rounded-full pl-10 pr-4 text-[13px] font-medium placeholder:text-brand-dark/50 focus:outline-none focus:bg-white focus:border-brand/70 focus:ring-4 focus:ring-brand/15 transition-all duration-300" />
         </form>
 
-        <button onClick={() => setCartOpen(true)} className={`relative shrink-0 flex items-center gap-0.5 sm:gap-1 rounded-full bg-gradient-to-r from-brand to-brand-dark pl-2.5 sm:pl-3.5 pr-1 py-1 shadow-md shadow-brand/30 hover:shadow-lg hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-300 ${bump ? "ring-4 ring-brand/20 scale-[1.05]" : ""}`} aria-label="অর্ডার কার্ট">
-          <span className="font-extrabold text-white text-[11px] sm:text-[12px] tracking-tight whitespace-nowrap drop-shadow-sm">অর্ডার করুন</span>
-          <ArrowRight className="w-3.5 h-3.5 text-white/90" />
+        <button onClick={() => setCartOpen(true)} className={`relative shrink-0 flex items-center gap-0.5 sm:gap-1 rounded-full bg-gradient-to-r from-brand to-brand-dark pl-2 sm:pl-3 pr-1 py-1 shadow-md shadow-brand/30 hover:shadow-lg hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-300 ${bump ? "ring-4 ring-amber-300/70 animate-[cart-added_.95s_ease-out] z-10" : ""}`} aria-label="অর্ডার কার্ট">
+          <span className="font-extrabold font-[inherit] text-white text-[13px] sm:text-[14px] leading-none tracking-tight whitespace-nowrap drop-shadow-sm">অর্ডার করুন</span>
+          <ArrowRight className="w-3 h-3 text-white/90 shrink-0" />
           <span className="relative flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white shadow-inner">
-            <ShoppingCart className={`w-4 h-4 text-brand-dark ${bump ? "animate-bounce" : ""}`} />
+            <ShoppingCart className={`w-[15px] h-[15px] text-brand-dark ${bump ? "animate-[cart-icon-pop_.85s_ease-in-out]" : ""}`} />
             {count > 0 && <span key={bumpKey} className="badge-pop absolute -top-1.5 -right-1.5 bg-gradient-to-br from-amber-400 to-orange-500 text-white text-[10px] font-black rounded-full min-w-[19px] h-[19px] px-1 flex items-center justify-center ring-2 ring-white shadow-md">{bnDigits(count)}</span>}
           </span>
         </button>
