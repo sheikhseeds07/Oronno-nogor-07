@@ -106,8 +106,8 @@ export function Header() {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="পণ্য খুঁজুন" className="w-full h-9 sm:h-10 bg-gradient-to-r from-brand-light/40 to-lime-100/50 border border-brand-light/70 rounded-full pl-10 pr-4 text-[13px] font-medium placeholder:text-brand-dark/50 focus:outline-none focus:bg-white focus:border-brand/70 focus:ring-4 focus:ring-brand/15 transition-all duration-300" />
         </form>
 
-        <button onClick={() => setCartOpen(true)} className={`relative shrink-0 flex items-center gap-1 sm:gap-1.5 rounded-full bg-gradient-to-r from-brand to-brand-dark pl-3 sm:pl-4 pr-1 py-1 shadow-md shadow-brand/30 hover:shadow-lg hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-300 ${bump ? "ring-4 ring-brand/20 scale-[1.05]" : ""}`} aria-label="অর্ডার কার্ট">
-          <span className="font-black text-white text-[12px] sm:text-[13px] drop-shadow-sm">অর্ডার</span>
+        <button onClick={() => setCartOpen(true)} className={`relative shrink-0 flex items-center gap-0.5 sm:gap-1 rounded-full bg-gradient-to-r from-brand to-brand-dark pl-2.5 sm:pl-3.5 pr-1 py-1 shadow-md shadow-brand/30 hover:shadow-lg hover:shadow-brand/40 hover:-translate-y-0.5 active:translate-y-0 active:scale-95 transition-all duration-300 ${bump ? "ring-4 ring-brand/20 scale-[1.05]" : ""}`} aria-label="অর্ডার কার্ট">
+          <span className="font-extrabold text-white text-[11px] sm:text-[12px] tracking-tight whitespace-nowrap drop-shadow-sm">অর্ডার করুন</span>
           <ArrowRight className="w-3.5 h-3.5 text-white/90" />
           <span className="relative flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white shadow-inner">
             <ShoppingCart className={`w-4 h-4 text-brand-dark ${bump ? "animate-bounce" : ""}`} />
