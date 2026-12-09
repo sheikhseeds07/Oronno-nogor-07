@@ -145,11 +145,12 @@ function Shop() {
               </span>
               <div className="min-w-0">
                 <h1 className="text-[13px] font-extrabold leading-snug tracking-[-.01em] text-brand-dark sm:text-sm">{q ? heading : "আপনার পছন্দের পণ্য বেছে নিন"}</h1>
-                <div className="mt-2 rounded-xl border border-amber-300/70 bg-gradient-to-br from-amber-50 via-yellow-50 to-orange-50 px-3 py-2.5 shadow-[0_4px_14px_-10px_rgba(180,83,9,.35)] sm:px-3.5">
-                  <p className="mb-2 text-xs font-black tracking-tight text-amber-950 sm:text-sm">🎁 বিশেষ কেনাকাটার উপহার</p>
-                  <div className="space-y-1.5 text-[11px] font-semibold leading-relaxed text-amber-950 sm:text-xs">
-                    <p className="flex items-start gap-2"><span className="mt-px text-amber-700">✦</span><span><strong>৳৫০০+ কেনাকাটায়:</strong> ফ্রি ডেলিভারি + ১ প্যাকেট বীজ উপহার</span></p>
-                    <p className="flex items-start gap-2"><span className="mt-px text-amber-700">✦</span><span><strong>৳১,০০০+ কেনাকাটায়:</strong> ফ্রি ডেলিভারি + ২ প্যাকেট বীজ উপহার</span></p>
+                <div className="mt-2.5 rounded-xl border border-emerald-200 bg-emerald-50/75 px-3 py-2.5 sm:px-3.5 sm:py-3">
+                  <p className="mb-2 text-[13px] font-extrabold tracking-tight text-emerald-950 sm:text-sm">বিশেষ কেনাকাটার উপহার</p>
+                  <div className="space-y-2 text-xs font-medium leading-relaxed text-slate-700 sm:text-[13px]">
+                    <p><strong className="font-extrabold text-emerald-900">৳৫০০ বা তার বেশি কেনাকাটায়</strong> — ডেলিভারি চার্জ সম্পূর্ণ ফ্রি, সঙ্গে ১ প্যাকেট বীজ উপহার।</p>
+                    <div className="border-t border-emerald-200/80" />
+                    <p><strong className="font-extrabold text-emerald-900">৳১,০০০ বা তার বেশি কেনাকাটায়</strong> — ডেলিভারি চার্জ সম্পূর্ণ ফ্রি, সঙ্গে ২ প্যাকেট বীজ উপহার।</p>
                   </div>
                 </div>
               </div>
