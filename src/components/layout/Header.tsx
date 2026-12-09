@@ -83,7 +83,7 @@ export function Header() {
   const nextDelay = () => `${80 + itemIdx++ * 45}ms`;
 
   return <>
-    <style>{`@keyframes cart-added{0%{transform:scale(1)}18%{transform:scale(1.075)}38%{transform:scale(.985)}58%{transform:scale(1.045)}78%{transform:scale(1)}100%{transform:scale(1)}}@keyframes cart-icon-pop{0%{transform:scale(1) rotate(0)}22%{transform:scale(1.3) rotate(-14deg)}45%{transform:scale(.88) rotate(10deg)}68%{transform:scale(1.16) rotate(-5deg)}100%{transform:scale(1) rotate(0)}}@media(prefers-reduced-motion:reduce){.animate-\\[cart-added_.95s_ease-out\\],.animate-\\[cart-icon-pop_.85s_ease-in-out\\]{animation:none!important}}`}</style>
+    <style>{`@keyframes cart-added{0%{transform:scale(1)}18%{transform:scale(1.075)}38%{transform:scale(.985)}58%{transform:scale(1.045)}78%{transform:scale(1)}100%{transform:scale(1)}}@keyframes cart-icon-pop{0%{transform:scale(1) rotate(0)}22%{transform:scale(1.3) rotate(-14deg)}45%{transform:scale(.88) rotate(10deg)}68%{transform:scale(1.16) rotate(-5deg)}100%{transform:scale(1) rotate(0)}}@media(prefers-reduced-motion:reduce){[class*="cart-added"],[class*="cart-icon-pop"]{animation:none!important}}`}</style>
     <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-2xl border-b border-brand-light/50 shadow-[0_4px_20px_rgba(22,101,52,0.08)]">
       {/* colorful gradient hairline */}
       <div className="h-[3px] w-full bg-gradient-to-r from-brand via-lime-400 via-40% to-brand-dark" />
