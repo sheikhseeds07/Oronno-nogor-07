@@ -137,22 +137,21 @@ function Shop() {
 
       <main className="container mx-auto px-2.5 py-2.5 sm:px-4 sm:py-4 pb-5">
         <section className="mb-3 sm:mb-4">
-          <div className="relative overflow-hidden rounded-2xl border border-emerald-200/80 bg-[linear-gradient(125deg,#f0fdf7_0%,#ffffff_52%,#ecfdf5_100%)] px-4 py-4 shadow-[0_10px_28px_-22px_rgba(6,95,70,.42)] sm:px-5 sm:py-4.5">
+          <div className="relative overflow-hidden rounded-2xl border border-emerald-200/80 bg-[linear-gradient(125deg,#f0fdf7_0%,#ffffff_52%,#ecfdf5_100%)] px-4 py-2.5 shadow-[0_10px_28px_-22px_rgba(6,95,70,.42)] sm:px-5 sm:py-3">
             <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-emerald-200/25 blur-2xl" />
             <div className="relative">
-              <div className="mb-3 flex items-center gap-2.5">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm shadow-emerald-900/15">
+              <div className="mb-2 flex items-center gap-2.5">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm shadow-emerald-900/15">
                   <ShoppingBag className="h-[17px] w-[17px]" />
                 </span>
                 <div>
-                  <h1 className="font-['Hind_Siliguri','Noto_Sans_Bengali',sans-serif] text-[17px] font-bold leading-tight tracking-[-.02em] text-emerald-950 sm:text-[19px]">বিশেষ কেনাকাটার উপহার</h1>
-                  <p className="mt-0.5 font-['Hind_Siliguri','Noto_Sans_Bengali',sans-serif] text-[11px] font-medium tracking-wide text-emerald-800/75 sm:text-xs">আপনার কেনাকাটায় থাকছে বাড়তি উপহার</p>
+                  <h1 className="font-['Noto_Serif_Bengali','Hind_Siliguri',serif] text-[19px] font-black leading-tight tracking-[-.035em] text-emerald-950 sm:text-[21px]">বিশেষ কেনাকাটার উপহার</h1>
                 </div>
               </div>
-              <div className="space-y-2.5 font-['Hind_Siliguri','Noto_Sans_Bengali',sans-serif]">
+              <div className="space-y-2 font-['Noto_Serif_Bengali','Hind_Siliguri','Noto_Sans_Bengali',serif]">
                 <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-700/10 text-[12px] font-bold text-emerald-800">১</span>
-                  <p className="text-[13px] font-medium leading-[1.65] text-slate-700 sm:text-[14px]"><strong className="font-bold text-emerald-900">৳৫০০ বা তার বেশি কেনাকাটায়</strong> ডেলিভারি চার্জ ফ্রি, সঙ্গে ১ প্যাকেট বীজ উপহার।</p>
+                  <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-emerald-700/10 text-[12px] font-black text-emerald-800">১</span>
+                  <p className="text-[15px] font-bold leading-[1.55] text-slate-800 sm:text-[16px]"><strong className="font-black text-emerald-950">৳৫০০ বা তার বেশি কেনাকাটায়</strong> ডেলিভারি চার্জ ফ্রি, সঙ্গে ১ প্যাকেট বীজ উপহার।</p>
                 </div>
                 <div className="ml-9 border-t border-emerald-200/80" />
                 <div className="flex items-start gap-3">
