@@ -2261,13 +2261,16 @@ function OrdersTableRows({
                     const call = aiCallStatusMap.get(o.id);
                     if (!call) return null;
                     const label = (call.call_label ?? "").toLowerCase();
+                    const disposition = (call.call_disposition ?? "").toLowerCase();
                     const queue = (call.queue_status ?? "").toLowerCase();
                     let text = "";
                     let color = "text-slate-600";
                     if (label === "order_confirmed") { text = "কনফার্ম হয়েছে"; color = "text-emerald-700"; }
                     else if (label === "order_rejected") { text = "কাস্টমার ক্যানসেল অনুরোধ করেছে · যাচাই প্রয়োজন"; color = "text-rose-700"; }
-                    else if (label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) { text = "রিসিভ করেনি"; color = "text-amber-700"; }
-                    else if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang")) { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
+                    else if (label === "order_unresolved") { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
+                    else if (label === "needs_attention") { text = "যাচাই প্রয়োজন"; color = "text-amber-700"; }
+                    else if (disposition.includes("no_answer") || disposition.includes("unanswered") || disposition.includes("busy") || label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) { text = "রিসিভ করেনি"; color = "text-amber-700"; }
+                    else if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang") || disposition.includes("customer_hang") || disposition.includes("hangup") || disposition.includes("hang_up")) { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
                     else if (label === "no_result") { text = "কল হয়েছে · নিশ্চিত ফলাফল পাওয়া যায়নি"; color = "text-amber-700"; }
                     else if (queue === "sending") { text = "কল চলছে"; color = "text-blue-700"; }
                     else if (queue === "pending" || queue === "retry" || queue === "queued") { text = "কলের অপেক্ষায়"; color = "text-blue-700"; }
