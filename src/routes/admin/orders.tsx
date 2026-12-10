@@ -3064,7 +3064,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
   const { data: aiCallArtifacts, isFetching: aiCallArtifactsLoading, error: aiCallArtifactsError } = useQuery({
     queryKey: ["crisal-call-artifacts", detail?.id],
-    enabled: aiCallOpen && !isDraft && lockState === "ok" && !!detail?.id,
+    enabled: !isDraft && lockState === "ok" && !!detail?.id,
     staleTime: 60_000,
     refetchOnWindowFocus: false,
     queryFn: async () => {
@@ -3441,6 +3441,14 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 overflow-y-auto" onClick={onClose}>
+      {aiCallArtifacts?.recording_url && (
+        <audio
+          className="hidden"
+          aria-hidden="true"
+          preload="auto"
+          src={aiCallArtifacts.recording_url}
+        />
+      )}
       <div className="min-h-full flex items-start justify-center p-2 sm:p-4">
         <div className="bg-white rounded-xl w-full max-w-5xl my-4" onClick={(e) => e.stopPropagation()}>
           {/* Header */}
