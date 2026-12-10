@@ -3001,6 +3001,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const [actionOpen, setActionOpen] = useState(false);
   const [actionHistoryOpen, setActionHistoryOpen] = useState(false);
   const [aiCallOpen, setAiCallOpen] = useState(false);
+  const [transcriptOpen, setTranscriptOpen] = useState(false);
   const ensureInvoicesFn = useServerFn(ensureOrderInvoices);
 
   type OrderActionHistoryRow = {
@@ -3079,6 +3080,63 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       } | null;
     },
   });
+
+  const { data: aiCallTranscript, isFetching: aiCallTranscriptLoading, error: aiCallTranscriptError } = useQuery({
+    queryKey: ["crisal-call-transcript", detail?.id],
+    enabled: transcriptOpen && !isDraft && lockState === "ok" && !!detail?.id,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", {
+        body: { action: "get_call_transcript", order_id: detail!.id },
+      });
+      if (error || !data?.ok) throw error || new Error(data?.error || "Transcript লোড করা যায়নি");
+      return String(data.transcript_content || "");
+    },
+  });
+
+  const splitAiTranscript = (raw: string) => {
+    let text = raw || "";
+    let customer = "";
+    let ai = "";
+    try {
+      const parsed = JSON.parse(text);
+      const visit = (value: any) => {
+        if (!value) return;
+        if (Array.isArray(value)) { value.forEach(visit); return; }
+        if (typeof value !== "object") return;
+        const role = String(value.speaker ?? value.role ?? value.sender ?? value.type ?? "").toLowerCase();
+        const words = String(value.text ?? value.content ?? value.transcript ?? value.message ?? "");
+        if (words && /(customer|user|কাস্টমার|গ্রাহক)/i.test(role)) customer += (customer ? "\n\n" : "") + words;
+        else if (words && /(assistant|agent|ai|bot|এআই)/i.test(role)) ai += (ai ? "\n\n" : "") + words;
+        Object.values(value).forEach(visit);
+      };
+      visit(parsed);
+    } catch { /* Provider may return HTML instead of JSON. */ }
+    if (!customer && !ai && typeof DOMParser !== "undefined") {
+      const doc = new DOMParser().parseFromString(text, "text/html");
+      const read = (selector: string) => Array.from(doc.querySelectorAll(selector))
+        .map((node) => (node as HTMLElement).innerText?.trim() || node.textContent?.trim() || "")
+        .filter(Boolean).join("\n\n");
+      customer = read('[data-speaker*="customer" i], [class*="customer" i], [class*="user-message" i]');
+      ai = read('[data-speaker*="assistant" i], [data-speaker*="agent" i], [class*="assistant" i], [class*="agent-message" i], [class*="ai-message" i]');
+      if (!customer && !ai) text = doc.body?.innerText || doc.body?.textContent || text;
+    }
+    if (!customer && !ai) {
+      const normalized = text.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const pattern = /(?:^|\n)\s*(কাস্টমার|গ্রাহক|customer|user|এআই|ai|assistant|agent)\s*[:：-]\s*/gi;
+      const matches = [...normalized.matchAll(pattern)];
+      for (let i = 0; i < matches.length; i++) {
+        const start = (matches[i].index || 0) + matches[i][0].length;
+        const end = i + 1 < matches.length ? (matches[i + 1].index || normalized.length) : normalized.length;
+        const segment = normalized.slice(start, end).trim();
+        if (/^(কাস্টমার|গ্রাহক|customer|user)$/i.test(matches[i][1])) customer += (customer ? "\n\n" : "") + segment;
+        else ai += (ai ? "\n\n" : "") + segment;
+      }
+    }
+    return { customer: customer.trim(), ai: ai.trim(), fallback: !customer.trim() && !ai.trim() ? text.replace(/<[^>]*>/g, " ").trim() : "" };
+  };
+  const parsedAiTranscript = aiCallTranscript ? splitAiTranscript(aiCallTranscript) : null;
 
   const applyStatusChange = async () => {
     if (!detail || !nextStatus || nextStatus === detail.status) return;
@@ -3416,9 +3474,9 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                           <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
                             <span>{aiCallArtifacts.duration_sec != null ? `সময়: ${Math.floor(aiCallArtifacts.duration_sec / 60)}:${String(aiCallArtifacts.duration_sec % 60).padStart(2, "0")}` : "AI কল রেকর্ডিং"}</span>
                             {aiCallArtifacts.transcript_url && (
-                              <a href={aiCallArtifacts.transcript_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-bold text-emerald-700 hover:bg-emerald-50">
+                              <button type="button" onClick={() => setTranscriptOpen(true)} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-bold text-emerald-700 hover:bg-emerald-50">
                                 <FileText className="h-3 w-3" /> Transcript
-                              </a>
+                              </button>
                             )}
                           </div>
                           <div className="text-[9px] text-amber-700">Crisal-এর রেকর্ডিং লিংক কল শেষ হওয়ার ৭ দিন পর মেয়াদোত্তীর্ণ হবে।</div>
@@ -3426,9 +3484,9 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                       ) : aiCallArtifacts?.transcript_url ? (
                         <>
                           <div className="text-[11px] text-slate-600">অডিও লিংক পাওয়া যায়নি, তবে কথোপকথনের Transcript পাওয়া গেছে।</div>
-                          <a href={aiCallArtifacts.transcript_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700">
-                            <FileText className="h-3.5 w-3.5" /> Transcript খুলুন
-                          </a>
+                          <button type="button" onClick={() => setTranscriptOpen(true)} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700">
+                            <FileText className="h-3.5 w-3.5" /> Transcript দেখুন
+                          </button>
                           <div className="text-[9px] text-amber-700">লিংকটি কল শেষ হওয়ার ৭ দিন পর মেয়াদোত্তীর্ণ হবে।</div>
                         </>
                       ) : (
@@ -3440,6 +3498,31 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                   </div>
                 )}
               </div>
+              {transcriptOpen && (
+                <div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/55 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="ai-transcript-title" onMouseDown={(e) => { if (e.target === e.currentTarget) setTranscriptOpen(false); }}>
+                  <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-2xl">
+                    <div className="flex items-center justify-between border-b border-emerald-100 bg-gradient-to-r from-emerald-950 to-teal-800 px-4 py-3 text-white">
+                      <div><h3 id="ai-transcript-title" className="text-sm font-extrabold">AI কথোপকথন · বাংলা Transcript</h3><p className="mt-0.5 text-[10px] text-emerald-100">কাস্টমার ও AI-এর কথাগুলো আলাদা করে দেখুন</p></div>
+                      <button type="button" onClick={() => setTranscriptOpen(false)} className="rounded-lg p-2 text-white/90 hover:bg-white/15" aria-label="Transcript বন্ধ করুন"><X className="h-5 w-5" /></button>
+                    </div>
+                    <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 sm:grid-cols-2 sm:p-4">
+                      {aiCallTranscriptLoading ? <div className="col-span-full flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-emerald-700" /> বাংলা Transcript লোড হচ্ছে...</div> :
+                       aiCallTranscriptError ? <div className="col-span-full rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{(aiCallTranscriptError as Error).message || "Transcript লোড করা যায়নি"}</div> : <>
+                        <section className="min-h-48 rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+                          <div className="mb-2 flex items-center gap-2 border-b border-sky-100 pb-2"><span className="rounded-lg bg-sky-100 px-2.5 py-1 text-xs font-extrabold text-sky-800">কাস্টমার</span><span className="text-[10px] text-slate-500">Customer</span></div>
+                          <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{parsedAiTranscript?.customer || "কাস্টমারের কথাগুলো আলাদা করে শনাক্ত করা যায়নি।"}</p>
+                        </section>
+                        <section className="min-h-48 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                          <div className="mb-2 flex items-center gap-2 border-b border-emerald-100 pb-2"><span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800">AI</span><span className="text-[10px] text-slate-500">Assistant</span></div>
+                          <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{parsedAiTranscript?.ai || "AI-এর কথাগুলো আলাদা করে শনাক্ত করা যায়নি।"}</p>
+                        </section>
+                        {parsedAiTranscript?.fallback && <div className="col-span-full rounded-xl border border-amber-200 bg-amber-50 p-3"><div className="mb-1 text-xs font-bold text-amber-800">সম্পূর্ণ Transcript</div><p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{parsedAiTranscript.fallback}</p></div>}
+                       </>}
+                    </div>
+                    <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-4 py-2.5"><button type="button" onClick={() => setTranscriptOpen(false)} className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700">বন্ধ করুন</button></div>
+                  </div>
+                </div>
+              )}
               <div className="relative">
                 <button
                   type="button"
