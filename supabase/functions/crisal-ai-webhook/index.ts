@@ -115,22 +115,11 @@ Deno.serve(async (req) => {
     if (!cfg.auto_call_enabled || !cfg.api_token || !cfg.enabled_at) return json({ ok: true, skipped: "disabled_or_missing_token" });
 
     const cutoff = new Date(Date.now() - cfg.first_call_delay_minutes * 60000).toISOString();
-    const { data: eligibleOrders, error: orderError } = await admin.from("orders")
-      .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,created_at,source,status")
-      .eq("source", "web").eq("status", "web_pending")
-      .gte("created_at", cfg.enabled_at).lte("created_at", cutoff)
-      .order("created_at", { ascending: true }).limit(100);
-    if (orderError) return json({ error: "Could not scan eligible orders" }, 500);
-
-    if (eligibleOrders?.length) {
-      const rows = eligibleOrders.map((o: Record<string, unknown>) => ({
-        order_id: o.id, invoice_no: o.invoice_no, status: "pending",
-        next_attempt_at: new Date().toISOString(),
-      }));
-      const { error: enqueueError } = await admin.from("crisal_ai_call_queue")
-        .upsert(rows, { onConflict: "order_id", ignoreDuplicates: true });
-      if (enqueueError) return json({ error: "Could not enqueue orders" }, 500);
-    }
+    const { data: enqueuedCount, error: enqueueError } = await admin.rpc("enqueue_crisal_ai_orders", {
+      p_enabled_at: cfg.enabled_at,
+      p_cutoff: cutoff,
+    });
+    if (enqueueError) return json({ error: "Could not enqueue eligible orders" }, 500);
 
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts")
@@ -228,7 +217,7 @@ Deno.serve(async (req) => {
         }).eq("id", item.id);
       }
     }
-    return json({ ok: true, scanned: eligibleOrders?.length ?? 0, sent });
+    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent });
   }
 
   // Admin-only dashboard requests.
