@@ -282,9 +282,18 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return json({ error: "Server configuration missing" }, 500);
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
-  if (!token) return json({ error: "Unauthorized" }, 401);
+  const internalWorkerToken = req.headers.get("x-crisal-worker-token") || "";
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  if (!await authorize(admin, token)) return json({ error: "Unauthorized" }, 403);
+  if (internalWorkerToken) {
+    const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
+      .select("worker_token").eq("id", true).maybeSingle();
+    if (configError || !config?.worker_token || internalWorkerToken !== config.worker_token) {
+      return json({ error: "Unauthorized" }, 403);
+    }
+  } else {
+    if (!token) return json({ error: "Unauthorized" }, 401);
+    if (!await authorize(admin, token)) return json({ error: "Unauthorized" }, 403);
+  }
   let body: JsonRecord;
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const phone = String(body.phone ?? "").replace(/\D/g, "");
