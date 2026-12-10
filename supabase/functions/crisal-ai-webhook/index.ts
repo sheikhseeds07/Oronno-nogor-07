@@ -356,15 +356,22 @@ Deno.serve(async (req) => {
     ]);
     if (queueError || eventsError || itemsError) return json({ error: "Could not load AI order details" }, 500);
     const productIds = [...new Set((orderItems ?? []).map((item: any) => item.product_id).filter(Boolean))];
-    const { data: products, error: productsError } = productIds.length
-      ? await admin.from("products").select("id,images").in("id", productIds)
-      : { data: [], error: null };
-    if (productsError) return json({ error: "Could not load product images" }, 500);
-    const imageByProduct = new Map((products ?? []).map((product: any) => [product.id, Array.isArray(product.images) ? product.images[0] ?? null : null]));
+    const productNames = [...new Set((orderItems ?? []).map((item: any) => String(item.product_name ?? "").trim()).filter(Boolean))];
+    const [byIdResult, byNameResult] = await Promise.all([
+      productIds.length ? admin.from("products").select("id,name,images").in("id", productIds) : Promise.resolve({ data: [], error: null }),
+      productNames.length ? admin.from("products").select("id,name,images").in("name", productNames) : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (byIdResult.error || byNameResult.error) return json({ error: "Could not load product images" }, 500);
+    const imageFor = (product: any) => Array.isArray(product.images) ? product.images[0] ?? null : null;
+    const imageByProduct = new Map((byIdResult.data ?? []).map((product: any) => [product.id, imageFor(product)]));
+    const imageByName = new Map((byNameResult.data ?? []).map((product: any) => [String(product.name ?? "").trim().toLowerCase(), imageFor(product)]));
     const itemsByOrder = new Map<string, any[]>();
     for (const item of orderItems ?? []) {
       const rows = itemsByOrder.get(item.order_id) ?? [];
-      rows.push({ product_name: item.product_name, quantity: item.quantity, image_url: item.product_id ? imageByProduct.get(item.product_id) ?? null : null });
+      const image = (item.product_id ? imageByProduct.get(item.product_id) : null)
+        ?? imageByName.get(String(item.product_name ?? "").trim().toLowerCase())
+        ?? null;
+      rows.push({ product_name: item.product_name, quantity: item.quantity, image_url: image });
       itemsByOrder.set(item.order_id, rows);
     }
     const queueByOrder = new Map((queueRows ?? []).map((q: any) => [q.order_id, q]));
