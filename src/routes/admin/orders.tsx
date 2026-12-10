@@ -3495,7 +3495,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                       ) : aiCallArtifacts?.recording_url ? (
                         <>
                           <div className="text-[11px] font-semibold text-slate-700">কাস্টমারের সঙ্গে AI-এর কথোপকথন</div>
-                          <audio controls preload="none" className="w-full" src={aiCallArtifacts.recording_url}>
+                          <audio controls preload="auto" className="w-full" src={aiCallArtifacts.recording_url}>
                             আপনার ব্রাউজার অডিও প্লে সমর্থন করে না।
                           </audio>
                           <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
