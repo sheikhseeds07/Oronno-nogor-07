@@ -226,22 +226,20 @@ function AiAutoCallPage() {
               const productSummary = order.items?.length
                 ? order.items.map(item => `${item.product_name || "নাম পাওয়া যায়নি"} ×${Number(item.quantity) || 1}`).join(" · ")
                 : "প্রোডাক্ট নেই";
-              return <article key={order.id} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-emerald-200 hover:bg-slate-50/50">
-                <div className="flex min-w-0 items-center gap-2">
-                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={disabled} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} aria-label="অর্ডার সিলেক্ট করুন" />
-                  <div className="min-w-0 flex-1 truncate text-xs font-extrabold text-slate-900">{order.customer_name || "নাম নেই"}</div>
-                  <span className="shrink-0 text-[10px] font-semibold text-slate-500">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</span>
-                  <span className="shrink-0 text-sm font-extrabold tabular-nums text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
+              return <article key={order.id} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 transition-colors hover:border-emerald-200 hover:bg-slate-50/50">
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <input type="checkbox" className="h-3.5 w-3.5 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={disabled} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} aria-label="অর্ডার সিলেক্ট করুন" />
+                  <span className="shrink-0 text-[10px] font-bold text-slate-500">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1 truncate text-[11px] font-extrabold text-slate-900">{order.customer_name || "নাম নেই"}</span>
+                  <span className={`inline-flex max-w-[44%] shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${status.color}`}><StatusIcon className="h-2.5 w-2.5 shrink-0" /><span className="truncate">{status.label}</span></span>
+                  <span className="shrink-0 text-xs font-extrabold tabular-nums text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
                 </div>
-                <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-6 text-[11px] text-slate-500">
-                  <span className="font-semibold text-slate-700">{order.customer_phone || "ফোন নেই"}</span>
+                <div className="mt-1 flex min-w-0 items-center gap-1.5 pl-5 text-[10px] leading-4 text-slate-500">
+                  <span className="shrink-0 font-semibold text-slate-600">{order.customer_phone || "ফোন নেই"}</span>
                   <span className="text-slate-300">·</span>
-                  <span>{new Date(order.created_at).toLocaleString("bn-BD", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
-                  <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${status.color}`}><StatusIcon className="h-3 w-3 shrink-0" /><span className="truncate">{status.label}</span></span>
-                </div>
-                <div className="mt-1 flex min-w-0 items-center gap-1 pl-6 text-[11px] leading-4 text-slate-600">
-                  <ShoppingBag className="h-3 w-3 shrink-0 text-slate-400" />
-                  <span className="min-w-0 flex-1 truncate" title={`${productSummary} · ${address || "ঠিকানা নেই"}`}>{productSummary} <span className="text-slate-300">·</span> <span className="text-slate-400">{address || "ঠিকানা নেই"}</span></span>
+                  <span className="min-w-0 flex-1 truncate" title={address || "ঠিকানা নেই"}>{address || "ঠিকানা নেই"}</span>
+                  <span className="text-slate-300">·</span>
+                  <span className="min-w-0 max-w-[42%] shrink-0 truncate text-slate-700" title={productSummary}>{productSummary}</span>
                 </div>
               </article>;
             }) : <div className="rounded-xl border border-slate-200 py-8 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
