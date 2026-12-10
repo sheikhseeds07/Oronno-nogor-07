@@ -11,6 +11,13 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
   },
 });
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const safeArtifactUrl = (value: unknown): string | null => {
+  if (typeof value !== "string" || value.length > 2048) return null;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" ? parsed.toString() : null;
+  } catch { return null; }
+};
 const API_ENDPOINT = "https://console.crisalai.com/client/api/order-confirmation";
 
 Deno.serve(async (req) => {
@@ -75,6 +82,8 @@ Deno.serve(async (req) => {
       duration_sec: Number.isFinite(duration) && duration >= 0 ? Math.trunc(duration) : null,
       credits_used: Number.isFinite(credits) && credits >= 0 ? credits : null,
       error_reason: payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
+      recording_url: safeArtifactUrl(payload.recording_url),
+      transcript_url: safeArtifactUrl(payload.transcript_url),
       received_at: new Date().toISOString(),
     }, { onConflict: "session_id" });
     if (saveError) return json({ error: "Could not save call result" }, 500);
@@ -254,7 +263,6 @@ Deno.serve(async (req) => {
   if (authError || !authData.user) return json({ error: "Unauthorized" }, 401);
   const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", authData.user.id);
   if (roleError) return json({ error: "Could not verify access" }, 500);
-  if (!(roles ?? []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "CEO access required" }, 403);
 
   let body: Record<string, unknown>;
   try {
@@ -264,6 +272,41 @@ Deno.serve(async (req) => {
   } catch { return json({ error: "Invalid JSON" }, 400); }
 
   const action = String(body.action ?? "");
+
+  // Recording links are returned only to staff who can already open this order.
+  if (action === "get_call_artifacts") {
+    const orderId = String(body.order_id ?? "").trim();
+    if (!uuidPattern.test(orderId)) return json({ error: "Invalid order ID" }, 422);
+    const roleNames = (roles ?? []).map((r: { role: string }) => r.role);
+    const elevated = roleNames.some((role: string) => role === "super_admin" || role === "admin");
+    const employee = roleNames.includes("employee");
+    const [{ data: order, error: orderError }, { data: employeeRow, error: employeeError }] = await Promise.all([
+      admin.from("orders").select("id,status,assigned_to").eq("id", orderId).maybeSingle(),
+      employee ? admin.from("employees").select("user_id").eq("user_id", authData.user.id).eq("is_active", true).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (orderError || employeeError) return json({ error: "Could not verify order access" }, 500);
+    if (!order) return json({ error: "Order not found" }, 404);
+    const employeeCanRead = employee && !!employeeRow &&
+      (String(order.status) !== "web_pending" || order.assigned_to === authData.user.id);
+    if (!elevated && !employeeCanRead) return json({ error: "এই অর্ডারের কল রেকর্ডিং দেখার অনুমতি নেই" }, 403);
+    const { data: events, error: eventsError } = await admin.from("crisal_ai_call_events")
+      .select("session_id,recording_url,transcript_url,duration_sec,received_at")
+      .eq("order_id", orderId).order("received_at", { ascending: false }).limit(10);
+    if (eventsError) return json({ error: "Could not load call recording" }, 500);
+    const event = (events ?? []).find((row: any) => row.recording_url || row.transcript_url);
+    return json({
+      ok: true,
+      artifacts: event ? {
+        recording_url: safeArtifactUrl(event.recording_url),
+        transcript_url: safeArtifactUrl(event.transcript_url),
+        duration_sec: event.duration_sec,
+        received_at: event.received_at,
+      } : null,
+    });
+  }
+
+  if (!(roles ?? []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "CEO access required" }, 403);
   if (action === "get_config") {
     const { data: config, error } = await admin.from("crisal_ai_webhook_config")
       .select("webhook_token,api_token,auto_call_enabled,first_call_delay_minutes,max_attempts,retry_interval_minutes")
