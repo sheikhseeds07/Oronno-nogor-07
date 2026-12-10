@@ -3527,19 +3527,19 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
               </div>
               {transcriptOpen && (
                 <div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/55 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="ai-transcript-title" onMouseDown={(e) => { if (e.target === e.currentTarget) setTranscriptOpen(false); }}>
-                  <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-2xl">
+                  <div className="flex max-h-[80vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-2xl">
                     <div className="flex items-center justify-between border-b border-emerald-100 bg-gradient-to-r from-emerald-950 to-teal-800 px-4 py-3 text-white">
                       <div><h3 id="ai-transcript-title" className="text-sm font-extrabold">AI কথোপকথন · বাংলা Transcript</h3><p className="mt-0.5 text-[10px] text-emerald-100">কাস্টমার ও AI-এর কথাগুলো আলাদা করে দেখুন</p></div>
                       <button type="button" onClick={() => setTranscriptOpen(false)} className="rounded-lg p-2 text-white/90 hover:bg-white/15" aria-label="Transcript বন্ধ করুন"><X className="h-5 w-5" /></button>
                     </div>
-                    <div className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 sm:grid-cols-2 sm:p-4">
+                    <div className="grid min-h-0 flex-1 gap-2 overflow-y-auto p-2.5 sm:grid-cols-2 sm:p-3">
                       {aiCallTranscriptLoading ? <div className="col-span-full flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-emerald-700" /> বাংলা Transcript লোড হচ্ছে...</div> :
                        aiCallTranscriptError ? <div className="col-span-full rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{(aiCallTranscriptError as Error).message || "Transcript লোড করা যায়নি"}</div> : <>
-                        <section className="min-h-48 rounded-xl border border-sky-200 bg-sky-50/60 p-3">
+                        <section className="min-h-28 rounded-xl border border-sky-200 bg-sky-50/60 p-2.5">
                           <div className="mb-2 flex items-center gap-2 border-b border-sky-100 pb-2"><span className="rounded-lg bg-sky-100 px-2.5 py-1 text-xs font-extrabold text-sky-800">কাস্টমার</span><span className="text-[10px] text-slate-500">Customer</span></div>
-                          <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{parsedAiTranscript?.customer || "কাস্টমারের কথাগুলো আলাদা করে শনাক্ত করা যায়নি।"}</p>
+                          <p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-slate-800">{parsedAiTranscript?.customer || "কাস্টমারের কথাগুলো আলাদা করে শনাক্ত করা যায়নি।"}</p>
                         </section>
-                        <section className="min-h-48 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
+                        <section className="min-h-28 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5">
                           <div className="mb-2 flex items-center gap-2 border-b border-emerald-100 pb-2"><span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800">AI</span><span className="text-[10px] text-slate-500">Assistant</span></div>
                           <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{parsedAiTranscript?.ai || "AI-এর কথাগুলো আলাদা করে শনাক্ত করা যায়নি।"}</p>
                         </section>
