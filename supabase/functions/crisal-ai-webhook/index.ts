@@ -183,11 +183,12 @@ Deno.serve(async (req) => {
         const parsed = await response.json().catch(() => ({}));
         responseBody = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
       } catch (error) {
-        const retryAllowed = nextAttempt < cfg.max_attempts;
+        // A timeout is ambiguous: Crisal may have accepted the call before the connection dropped.
+        // Do not auto-resend an ambiguous request, because that could call the customer twice.
         await admin.from("crisal_ai_call_queue").update({
-          status: retryAllowed ? "retry" : "failed",
-          next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
-          last_error: String(error).slice(0, 500), updated_at: new Date().toISOString(),
+          status: "failed",
+          last_error: ("API response uncertain; verify Crisal session before any manual retry. " + String(error)).slice(0, 500),
+          updated_at: new Date().toISOString(),
         }).eq("id", item.id);
         continue;
       }
@@ -228,7 +229,7 @@ Deno.serve(async (req) => {
         }
       } else {
         const code = response.status;
-        const retryable = code === 429 || code >= 500;
+        const retryable = code === 429;
         const retryAllowed = retryable && nextAttempt < cfg.max_attempts;
         await admin.from("crisal_ai_call_queue").update({
           status: retryAllowed ? "retry" : "failed",
