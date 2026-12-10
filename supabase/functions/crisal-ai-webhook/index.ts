@@ -127,7 +127,7 @@ Deno.serve(async (req) => {
   const workerToken = req.headers.get("x-crisal-worker-token") || "";
   if (workerToken) {
     const { data: cfg, error: cfgError } = await admin.from("crisal_ai_webhook_config")
-      .select("worker_token,api_token,auto_call_enabled,enabled_at,first_call_delay_minutes,max_attempts,retry_interval_minutes")
+      .select("worker_token,api_token,auto_call_enabled,enabled_at,first_call_delay_minutes,max_attempts,retry_interval_minutes,courier_min_delivery_ratio,courier_min_parcel_count")
       .eq("id", true).maybeSingle();
     if (cfgError) return json({ error: "Worker configuration unavailable" }, 500);
     if (!cfg?.worker_token || workerToken !== cfg.worker_token) return json({ error: "Unauthorized" }, 401);
@@ -170,7 +170,7 @@ Deno.serve(async (req) => {
     for (const item of dueRows ?? []) {
       const nextAttempt = Number(item.attempts || 0) + 1;
       const { data: claimed } = await admin.from("crisal_ai_call_queue")
-        .update({ status: "sending", attempts: nextAttempt, updated_at: new Date().toISOString() })
+        .update({ status: "sending", updated_at: new Date().toISOString() })
         .eq("id", item.id).in("status", ["pending", "retry"])
         .select("id").maybeSingle();
       if (!claimed) continue;
@@ -180,6 +180,58 @@ Deno.serve(async (req) => {
         .eq("id", item.order_id).maybeSingle();
       if (!order || order.source !== "web" || order.status !== "web_pending") {
         await admin.from("crisal_ai_call_queue").update({ status: "skipped", last_error: "Order no longer eligible (status/source changed)", updated_at: new Date().toISOString() }).eq("id", item.id);
+        continue;
+      }
+
+      const courierMinRatio = Math.max(0, Math.min(100, Number(cfg.courier_min_delivery_ratio ?? 80)));
+      const courierMinParcels = Math.max(0, Math.min(100, Number(cfg.courier_min_parcel_count ?? 3)));
+      let courierHistory: Record<string, unknown> = {};
+      try {
+        const historyResponse = await fetch(supabaseUrl + "/functions/v1/courier-history-bridge", {
+          method: "POST",
+          headers: { "content-type": "application/json", "authorization": "Bearer " + serviceKey, "apikey": serviceKey, "x-crisal-worker-token": workerToken },
+          body: JSON.stringify({ phone: String(order.customer_phone || "") }),
+          signal: AbortSignal.timeout(12000),
+        });
+        courierHistory = await historyResponse.json().catch(() => ({})) as Record<string, unknown>;
+        if (!historyResponse.ok || courierHistory.error || courierHistory.stale === true) {
+          await admin.from("crisal_ai_call_queue").update({
+            status: "retry",
+            next_attempt_at: new Date(Date.now() + 5 * 60000).toISOString(),
+            last_error: "Courier history temporarily unavailable; eligibility check will retry before any AI call.",
+            updated_at: new Date().toISOString(),
+          }).eq("id", item.id);
+          continue;
+        }
+      } catch {
+        await admin.from("crisal_ai_call_queue").update({
+          status: "retry",
+          next_attempt_at: new Date(Date.now() + 5 * 60000).toISOString(),
+          last_error: "Courier history lookup failed; retrying eligibility check before any AI call.",
+          updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
+        continue;
+      }
+      if (courierHistory.configured !== true) {
+        await admin.from("crisal_ai_call_queue").update({
+          status: "skipped",
+          last_error: "কুরিয়ার ইতিহাস পাওয়া যায়নি বা Hoorin API চালু নেই; ম্যানুয়াল যাচাই প্রয়োজন। AI কল দেওয়া হয়নি।",
+          updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
+        continue;
+      }
+      const overall = courierHistory.overall && typeof courierHistory.overall === "object"
+        ? courierHistory.overall as Record<string, unknown> : {};
+      const courierTotal = Math.max(0, Number(overall.total) || 0);
+      const courierDelivered = Math.max(0, Number(overall.success) || 0);
+      const courierRatio = courierTotal > 0 ? (courierDelivered / courierTotal) * 100 : 0;
+      if (courierTotal < courierMinParcels || courierRatio < courierMinRatio) {
+        const reason = courierTotal < courierMinParcels
+          ? `কুরিয়ার ইতিহাসে পূর্বের পার্সেল ${courierTotal}টি; ন্যূনতম ${courierMinParcels}টি প্রয়োজন। AI কল দেওয়া হয়নি।`
+          : `কুরিয়ার ডেলিভারি রেশিও ${courierRatio.toFixed(1)}%; ন্যূনতম ${courierMinRatio}% প্রয়োজন। AI কল দেওয়া হয়নি।`;
+        await admin.from("crisal_ai_call_queue").update({
+          status: "skipped", last_error: reason, updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
         continue;
       }
 
@@ -200,6 +252,10 @@ Deno.serve(async (req) => {
         await admin.from("crisal_ai_call_queue").update({ status: "failed", last_error: "No valid paid products for Crisal API", updated_at: new Date().toISOString() }).eq("id", item.id);
         continue;
       }
+
+      await admin.from("crisal_ai_call_queue").update({
+        attempts: nextAttempt, updated_at: new Date().toISOString(),
+      }).eq("id", item.id);
 
       const address = [order.customer_address, order.thana, order.district].filter(Boolean).join(", ");
       const requestBody = {
@@ -391,7 +447,7 @@ Deno.serve(async (req) => {
   }
   if (action === "get_config") {
     const { data: config, error } = await admin.from("crisal_ai_webhook_config")
-      .select("webhook_token,api_token,auto_call_enabled,first_call_delay_minutes,max_attempts,retry_interval_minutes")
+      .select("webhook_token,api_token,auto_call_enabled,first_call_delay_minutes,max_attempts,retry_interval_minutes,courier_min_delivery_ratio,courier_min_parcel_count")
       .eq("id", true).maybeSingle();
     if (error || !config?.webhook_token) return json({ error: "Webhook is not configured" }, 500);
     return json({
@@ -403,6 +459,8 @@ Deno.serve(async (req) => {
       first_call_delay_minutes: config.first_call_delay_minutes,
       max_attempts: config.max_attempts,
       retry_interval_minutes: config.retry_interval_minutes,
+      courier_min_delivery_ratio: config.courier_min_delivery_ratio ?? 80,
+      courier_min_parcel_count: config.courier_min_parcel_count ?? 3,
     });
   }
 
@@ -412,9 +470,13 @@ Deno.serve(async (req) => {
     const delay = Number(body.first_call_delay_minutes);
     const attempts = Number(body.max_attempts);
     const retry = Number(body.retry_interval_minutes);
+    const courierMinRatio = Number(body.courier_min_delivery_ratio ?? 80);
+    const courierMinParcels = Number(body.courier_min_parcel_count ?? 3);
     if (!Number.isInteger(delay) || delay < 0 || delay > 60 ||
         !Number.isInteger(attempts) || attempts < 1 || attempts > 5 ||
-        !Number.isInteger(retry) || retry < 1 || retry > 120) {
+        !Number.isInteger(retry) || retry < 1 || retry > 120 ||
+        !Number.isInteger(courierMinRatio) || courierMinRatio < 0 || courierMinRatio > 100 ||
+        !Number.isInteger(courierMinParcels) || courierMinParcels < 0 || courierMinParcels > 100) {
       return json({ error: "Invalid call settings" }, 422);
     }
     const { data: current, error: readError } = await admin.from("crisal_ai_webhook_config")
@@ -426,6 +488,8 @@ Deno.serve(async (req) => {
       first_call_delay_minutes: delay,
       max_attempts: attempts,
       retry_interval_minutes: retry,
+      courier_min_delivery_ratio: courierMinRatio,
+      courier_min_parcel_count: courierMinParcels,
       enabled_at: autoEnabled && !current.auto_call_enabled ? new Date().toISOString() : autoEnabled ? undefined : null,
     };
     if (apiToken) update.api_token = apiToken;
