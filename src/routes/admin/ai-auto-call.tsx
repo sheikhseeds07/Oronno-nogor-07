@@ -18,6 +18,10 @@ type AiOrder = {
 function getQueueLabel(order: AiOrder) {
   const q = (order.queue_status || "").toLowerCase();
   const label = (order.call_label || "").toLowerCase();
+  const err = (order.error_reason || "").toLowerCase();
+  if (q === "failed" && (err.includes("http 402") || err.includes("insufficient balance") || err.includes("low balance"))) return { label: "ব্যালেন্স শেষ · কল যায়নি", color: "text-rose-700 bg-rose-50", icon: Ban };
+  if (q === "failed" && (err.includes("http 422") || err.includes("invalid") || err.includes("no valid products"))) return { label: "অর্ডারের তথ্য গ্রহণ করেনি · কল যায়নি (HTTP 422)", color: "text-rose-700 bg-rose-50", icon: Ban };
+  if (q === "failed" && (err.includes("http 401") || err.includes("unauthorized") || err.includes("invalid token"))) return { label: "API Token সমস্যা · কল যায়নি", color: "text-rose-700 bg-rose-50", icon: Ban };
   if (label === "order_confirmed") return { label: "AI কনফার্ম করেছে", color: "text-emerald-700 bg-emerald-50", icon: CheckCircle2 };
   if (label === "order_rejected") return { label: "AI ক্যানসেল অনুরোধ পেয়েছে · মানব যাচাই প্রয়োজন", color: "text-rose-700 bg-rose-50", icon: Ban };
   if (label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) return { label: "কাস্টমার কল রিসিভ করেনি", color: "text-amber-700 bg-amber-50", icon: PhoneMissed };
@@ -212,7 +216,7 @@ function AiAutoCallPage() {
                   <div className="mt-1 text-xs text-slate-600">{order.customer_name || "নাম নেই"} · {order.customer_phone || "নম্বর নেই"}</div>
                   <div className="mt-1 text-[11px] text-slate-400">{new Date(order.created_at).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</div>
                   <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold ${result.color}`}><Icon className="h-3.5 w-3.5" />{result.label}</div>
-                  {order.error_reason && <div className="mt-1 text-xs text-rose-600">কারণ: {order.error_reason}</div>}
+                  {order.error_reason && <div className="mt-1 text-xs text-rose-600">Crisal-এর উত্তর: {order.error_reason}</div>}
                 </div>
               </div>;
             }) : <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
