@@ -177,7 +177,7 @@ Deno.serve(async (req) => {
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts,manual_override")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
-      .order("next_attempt_at", { ascending: true }).limit(1);
+      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(1);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
 
     let sent = 0;
