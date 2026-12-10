@@ -1,5 +1,4 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { toImg } from "@/lib/img";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { useEffect, useState } from "react";
 import { PhoneCall, Settings2, ShoppingBag, KeyRound, Eye, EyeOff, Info, Clock3, Search, Webhook, Activity, CheckCircle2, PhoneMissed, PhoneOff, Ban, Copy, RefreshCw, Loader2, Save, ShieldCheck } from "lucide-react";
@@ -9,12 +8,6 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/admin/ai-auto-call")({ component: AiAutoCallPage });
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10 placeholder:text-slate-400";
-
-function AiOrderProductImage({ src, alt }: { src: string; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  if (!src || failed) return null;
-  return <img src={toImg(src)} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-12 w-12 shrink-0 rounded-lg border border-slate-100 object-cover" />;
-}
 
 type AiOrder = {
   id: string; invoice_no: string | null; customer_name: string | null; customer_phone: string | null;
