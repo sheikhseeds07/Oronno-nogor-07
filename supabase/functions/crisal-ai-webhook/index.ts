@@ -112,14 +112,18 @@ Deno.serve(async (req) => {
       .eq("id", true).maybeSingle();
     if (cfgError) return json({ error: "Worker configuration unavailable" }, 500);
     if (!cfg?.worker_token || workerToken !== cfg.worker_token) return json({ error: "Unauthorized" }, 401);
-    if (!cfg.auto_call_enabled || !cfg.api_token || !cfg.enabled_at) return json({ ok: true, skipped: "disabled_or_missing_token" });
+    if (!cfg.api_token) return json({ ok: true, skipped: "missing_api_token" });
 
-    const cutoff = new Date(Date.now() - cfg.first_call_delay_minutes * 60000).toISOString();
-    const { data: enqueuedCount, error: enqueueError } = await admin.rpc("enqueue_crisal_ai_orders", {
-      p_enabled_at: cfg.enabled_at,
-      p_cutoff: cutoff,
-    });
-    if (enqueueError) return json({ error: "Could not enqueue eligible orders" }, 500);
+    let enqueuedCount = 0;
+    if (cfg.auto_call_enabled && cfg.enabled_at) {
+      const cutoff = new Date(Date.now() - cfg.first_call_delay_minutes * 60000).toISOString();
+      const { data, error: enqueueError } = await admin.rpc("enqueue_crisal_ai_orders", {
+        p_enabled_at: cfg.enabled_at,
+        p_cutoff: cutoff,
+      });
+      if (enqueueError) return json({ error: "Could not enqueue eligible orders" }, 500);
+      enqueuedCount = Number(data) || 0;
+    }
 
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts")
@@ -285,7 +289,7 @@ Deno.serve(async (req) => {
     const retry = Number(body.retry_interval_minutes);
     if (!Number.isInteger(delay) || delay < 1 || delay > 60 ||
         !Number.isInteger(attempts) || attempts < 1 || attempts > 5 ||
-        !Number.isInteger(retry) || retry < 5 || retry > 120) {
+        !Number.isInteger(retry) || retry < 1 || retry > 120) {
       return json({ error: "Invalid call settings" }, 422);
     }
     const { data: current, error: readError } = await admin.from("crisal_ai_webhook_config")
@@ -346,7 +350,7 @@ Deno.serve(async (req) => {
     const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
       .select("auto_call_enabled,api_token").eq("id", true).maybeSingle();
     if (configError || !config) return json({ error: "Auto Call configuration unavailable" }, 500);
-    if (!config.auto_call_enabled || !config.api_token) return json({ error: "অটো কল চালু ও API Token সংরক্ষিত থাকতে হবে" }, 409);
+    if (!config.api_token) return json({ error: "ম্যানুয়াল বা অটো কলের আগে API Token সংরক্ষণ করতে হবে" }, 409);
     const { data: eligible, error: eligibleError } = await admin.from("orders")
       .select("id,invoice_no").in("id", ids).eq("source", "web").eq("status", "web_pending");
     if (eligibleError) return json({ error: "Could not validate selected orders" }, 500);
