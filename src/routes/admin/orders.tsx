@@ -3102,8 +3102,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     const append = (speaker: "customer" | "ai", time: string, words: string) => {
       const line = `${time ? `[${time}] ` : ""}${words.trim()}`;
       if (!words.trim()) return;
-      if (speaker === "customer") customer += (customer ? "\\n" : "") + line;
-      else ai += (ai ? "\\n" : "") + line;
+      if (speaker === "customer") customer += (customer ? "\n" : "") + line;
+      else ai += (ai ? "\n" : "") + line;
     };
 
     // Crisal may return a JSON envelope: { ok, id, name, text }.
@@ -3129,9 +3129,9 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     // Native Crisal TXT format: [23:28:36] USER: ... / [23:28:21] AGENT: ...
     // Parse the original line breaks before any whitespace normalization.
     if (!customer && !ai) {
-      const lines = text.replace(/\\r/g, "").split("\\n");
+      const lines = text.replace(/\r/g, "").split("\n");
       for (const line of lines) {
-        const match = line.match(/^\\s*\\[([^\\]]+)\\]\\s*(AGENT|ASSISTANT|AI|USER|CUSTOMER|কাস্টমার|গ্রাহক)\\s*[:：]\\s*(.*)$/i);
+        const match = line.match(/^\s*\[([^\]]+)\]\s*(AGENT|ASSISTANT|AI|USER|CUSTOMER|কাস্টমার|গ্রাহক)\s*[:：]\s*(.*)$/i);
         if (!match) continue;
         const speaker = /^(USER|CUSTOMER|কাস্টমার|গ্রাহক)$/i.test(match[2]) ? "customer" : "ai";
         append(speaker, match[1], match[3]);
@@ -3142,7 +3142,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       const doc = new DOMParser().parseFromString(text, "text/html");
       const read = (selector: string) => Array.from(doc.querySelectorAll(selector))
         .map((node) => (node as HTMLElement).innerText?.trim() || node.textContent?.trim() || "")
-        .filter(Boolean).join("\\n");
+        .filter(Boolean).join("\n");
       customer = read('[data-speaker*="customer" i], [class*="customer" i], [class*="user-message" i]');
       ai = read('[data-speaker*="assistant" i], [data-speaker*="agent" i], [class*="assistant" i], [class*="agent-message" i], [class*="ai-message" i]');
       if (!customer && !ai) text = doc.body?.innerText || doc.body?.textContent || text;
@@ -3150,15 +3150,15 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
     // Generic label-based fallback for providers that omit timestamps.
     if (!customer && !ai) {
-      const normalized = text.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\\s+/g, " ").trim();
-      const pattern = /(?:^|\\s)(কাস্টমার|গ্রাহক|customer|user|এআই|ai|assistant|agent)\\s*[:：-]\\s*/gi;
+      const normalized = text.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+      const pattern = /(?:^|\s)(কাস্টমার|গ্রাহক|customer|user|এআই|ai|assistant|agent)\s*[:：-]\s*/gi;
       const matches = [...normalized.matchAll(pattern)];
       for (let i = 0; i < matches.length; i++) {
         const startAt = (matches[i].index || 0) + matches[i][0].length;
         const finishAt = i + 1 < matches.length ? (matches[i + 1].index || normalized.length) : normalized.length;
         const segment = normalized.slice(startAt, finishAt).trim();
-        if (/^(কাস্টমার|গ্রাহক|customer|user)$/i.test(matches[i][1])) customer += (customer ? "\\n" : "") + segment;
-        else ai += (ai ? "\\n" : "") + segment;
+        if (/^(কাস্টমার|গ্রাহক|customer|user)$/i.test(matches[i][1])) customer += (customer ? "\n" : "") + segment;
+        else ai += (ai ? "\n" : "") + segment;
       }
     }
     return { customer: customer.trim(), ai: ai.trim(), fallback: !customer.trim() && !ai.trim() ? text.replace(/<[^>]*>/g, " ").trim() : "" };
