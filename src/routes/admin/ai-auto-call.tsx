@@ -50,7 +50,7 @@ function AiAutoCallPage() {
   const [token, setToken] = useState("");
   const [hasToken, setHasToken] = useState(false);
   const [autoCall, setAutoCall] = useState(false);
-  const [delay, setDelay] = useState("1");
+  const [delay, setDelay] = useState("0");
   const [attempts, setAttempts] = useState("1");
   const [retry, setRetry] = useState("15");
   const [search, setSearch] = useState("");
@@ -68,7 +68,7 @@ function AiAutoCallPage() {
     setWebhookUrl(data.webhook_url || "");
     setHasToken(Boolean(data.has_api_token));
     setAutoCall(Boolean(data.auto_call_enabled));
-    setDelay(String(data.first_call_delay_minutes ?? 1));
+    setDelay(String(data.first_call_delay_minutes ?? 0));
     setAttempts(String(data.max_attempts ?? 1));
     setRetry(String(data.retry_interval_minutes ?? 1));
   };
@@ -194,7 +194,7 @@ function AiAutoCallPage() {
             <div className="mb-4 flex items-center gap-2"><Clock3 className="h-5 w-5 text-emerald-700" /><h2 className="font-extrabold text-slate-900">Call Settings</h2></div>
             <div className="mb-4 flex items-center justify-between rounded-xl bg-slate-50 p-3"><span className="text-sm font-semibold text-slate-700">অটো কল চালু</span><button type="button" role="switch" aria-checked={autoCall} onClick={() => setAutoCall(v => !v)} className={`relative h-6 w-11 rounded-full ${autoCall ? "bg-emerald-600" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${autoCall ? "left-5" : "left-0.5"}`} /></button></div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">প্রথম কলের সময়</span><select className={inputClass} value={delay} onChange={e => setDelay(e.target.value)}><option value="1">১ মিনিট পর</option><option value="3">৩ মিনিট পর</option><option value="5">৫ মিনিট পর</option><option value="10">১০ মিনিট পর</option></select></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">প্রথম কলের সময়</span><select className={inputClass} value={delay} onChange={e => setDelay(e.target.value)}><option value="0">অর্ডার আসার সঙ্গে সঙ্গে</option><option value="1">১ মিনিট পর</option><option value="3">৩ মিনিট পর</option><option value="5">৫ মিনিট পর</option><option value="10">১০ মিনিট পর</option></select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">সর্বোচ্চ চেষ্টা</span><select className={inputClass} value={attempts} onChange={e => setAttempts(e.target.value)}><option value="1">১ বার</option><option value="2">২ বার</option><option value="3">৩ বার</option><option value="4">৪ বার</option><option value="5">৫ বার</option></select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি</span><select className={inputClass} value={retry} onChange={e => setRetry(e.target.value)}><option value="1">১ মিনিট</option><option value="5">৫ মিনিট</option><option value="10">১০ মিনিট</option><option value="15">১৫ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select></label>
             </div>
