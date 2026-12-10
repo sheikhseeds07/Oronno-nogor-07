@@ -2276,22 +2276,25 @@ function OrdersTableRows({
                     const disposition = (call.call_disposition ?? "").toLowerCase();
                     const queue = (call.queue_status ?? "").toLowerCase();
                     let text = "";
-                    let color = "text-slate-600";
-                    if (label === "order_confirmed") { text = "কনফার্ম হয়েছে"; color = "text-emerald-700"; }
-                    else if (label === "order_rejected") { text = "কাস্টমার ক্যানসেল অনুরোধ করেছে · যাচাই প্রয়োজন"; color = "text-rose-700"; }
-                    else if (label === "order_unresolved") { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
-                    else if (label === "needs_attention") { text = "যাচাই প্রয়োজন"; color = "text-amber-700"; }
-                    else if (disposition.includes("no_answer") || disposition.includes("unanswered") || disposition.includes("busy") || label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) { text = "রিসিভ করেনি"; color = "text-amber-700"; }
-                    else if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang") || disposition.includes("customer_hang") || disposition.includes("hangup") || disposition.includes("hang_up")) { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
-                    else if (label === "no_result") { text = "কল হয়েছে · নিশ্চিত ফলাফল পাওয়া যায়নি"; color = "text-amber-700"; }
-                    else if (queue === "sending") { text = "কল চলছে"; color = "text-blue-700"; }
-                    else if (queue === "pending" || queue === "retry" || queue === "queued") { text = "কলের অপেক্ষায়"; color = "text-blue-700"; }
-                    else if (queue === "failed") { text = "কল ব্যর্থ"; color = "text-slate-600"; }
-                    else if (queue === "completed" && !label) { text = "কল সম্পন্ন · ফলাফল নেই"; color = "text-amber-700"; }
+                    let color = "border-slate-200 bg-slate-50 text-slate-700";
+                    if (label === "order_confirmed") { text = "কনফার্ম হয়েছে"; color = "border-emerald-200 bg-emerald-50 text-emerald-800"; }
+                    else if (label === "order_rejected") { text = "ক্যানসেল অনুরোধ · যাচাই প্রয়োজন"; color = "border-rose-200 bg-rose-50 text-rose-800"; }
+                    else if (label === "order_unresolved") { text = "কাস্টমার কথা শেষ করেনি"; color = "border-amber-200 bg-amber-50 text-amber-800"; }
+                    else if (label === "needs_attention") { text = "যাচাই প্রয়োজন"; color = "border-orange-200 bg-orange-50 text-orange-800"; }
+                    else if (disposition.includes("no_answer") || disposition.includes("unanswered") || disposition.includes("busy") || label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) { text = "রিসিভ করেনি"; color = "border-violet-200 bg-violet-50 text-violet-800"; }
+                    else if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang") || disposition.includes("customer_hang") || disposition.includes("hangup") || disposition.includes("hang_up")) { text = "কথা শেষ হওয়ার আগে কল কেটেছে"; color = "border-orange-200 bg-orange-50 text-orange-800"; }
+                    else if (label === "no_result") { text = "কল হয়েছে · ফলাফল নিশ্চিত নয়"; color = "border-yellow-200 bg-yellow-50 text-yellow-800"; }
+                    else if (queue === "sending") { text = "কল চলছে"; color = "border-sky-200 bg-sky-50 text-sky-800"; }
+                    else if (queue === "pending" || queue === "retry" || queue === "queued") { text = "কলের অপেক্ষায়"; color = "border-blue-200 bg-blue-50 text-blue-800"; }
+                    else if (queue === "failed") { text = "কল ব্যর্থ"; color = "border-slate-200 bg-slate-100 text-slate-700"; }
+                    else if (queue === "completed" && !label) { text = "কল সম্পন্ন · ফলাফল নেই"; color = "border-yellow-200 bg-yellow-50 text-yellow-800"; }
                     else return null;
-                    return <div className={`mt-1 text-[12px] font-semibold leading-tight ${color}`} title={text}>
-                      <span className="mr-1">☎</span>{text}
-                      <span className="ml-1 text-[11px] font-medium text-muted-foreground">· {call.attempts || 0} বার</span>
+                    return <div className="mt-1 flex max-w-full flex-wrap items-start gap-1" title={text}>
+                      <span className={`inline-flex max-w-[175px] items-start gap-1 rounded-md border px-1.5 py-1 text-[10px] font-bold leading-[1.25] whitespace-normal break-words ${color}`}>
+                        <Phone className="mt-px h-3 w-3 shrink-0" />
+                        <span>{text}</span>
+                      </span>
+                      <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-[9px] font-semibold leading-[1.25] text-slate-600">{call.attempts || 0} বার</span>
                     </div>;
                   })()}
                   <div className="flex flex-wrap gap-1 mt-1">
