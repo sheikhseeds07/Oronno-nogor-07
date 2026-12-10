@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
-      .order("next_attempt_at", { ascending: true }).limit(20);
+      .order("next_attempt_at", { ascending: true }).limit(3);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
 
     let sent = 0;
@@ -189,7 +189,7 @@ Deno.serve(async (req) => {
           method: "POST",
           headers: { "content-type": "application/json", "authorization": "Bearer " + cfg.api_token },
           body: JSON.stringify(requestBody),
-          signal: AbortSignal.timeout(15000),
+          signal: AbortSignal.timeout(10000),
         });
         const parsed = await response.json().catch(() => ({}));
         responseBody = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
