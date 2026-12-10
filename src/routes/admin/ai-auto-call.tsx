@@ -240,7 +240,6 @@ function AiAutoCallPage() {
                     <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-800">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</td>
                     <td className="max-w-[150px] px-3 py-3">
                       <div className="font-bold text-slate-800">{order.customer_name || "নাম নেই"}</div>
-                      <div className="mt-1 text-[11px] text-slate-500">{order.customer_phone || "নম্বর নেই"}</div>
                     </td>
                     <td className="max-w-[230px] px-3 py-3">
                       {order.items?.length ? <div className="space-y-1">
