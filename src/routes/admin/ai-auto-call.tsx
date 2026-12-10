@@ -141,6 +141,7 @@ function AiAutoCallPage() {
         },
       });
       if (error || !data?.ok) throw error || new Error(data?.error || "সেটিংস সংরক্ষণ করা যায়নি");
+      if (token.trim()) setRevealedToken(token.trim());
       setToken("");
       setHasToken(Boolean(data.has_api_token));
       await loadConfig();
