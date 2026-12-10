@@ -239,12 +239,10 @@ function AiAutoCallPage() {
                   <span>{new Date(order.created_at).toLocaleString("bn-BD", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
                   <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${status.color}`}><StatusIcon className="h-3 w-3 shrink-0" /><span className="truncate">{status.label}</span></span>
                 </div>
-                <div className="mt-1 flex min-w-0 items-start gap-1 pl-6 text-[11px] leading-4 text-slate-600">
-                  <ShoppingBag className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
-                  <span className="min-w-0 flex-1 line-clamp-1" title={productSummary}>{productSummary}</span>
-                  <span className="hidden max-w-[38%] shrink-0 truncate text-slate-400 sm:block" title={address}>{address || "ঠিকানা নেই"}</span>
+                <div className="mt-1 flex min-w-0 items-center gap-1 pl-6 text-[11px] leading-4 text-slate-600">
+                  <ShoppingBag className="h-3 w-3 shrink-0 text-slate-400" />
+                  <span className="min-w-0 flex-1 truncate" title={`${productSummary} · ${address || "ঠিকানা নেই"}`}>{productSummary} <span className="text-slate-300">·</span> <span className="text-slate-400">{address || "ঠিকানা নেই"}</span></span>
                 </div>
-                <div className="mt-0.5 truncate pl-6 text-[10px] text-slate-400 sm:hidden" title={address}>{address || "ঠিকানা নেই"}</div>
               </article>;
             }) : <div className="rounded-xl border border-slate-200 py-8 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
           </div>
