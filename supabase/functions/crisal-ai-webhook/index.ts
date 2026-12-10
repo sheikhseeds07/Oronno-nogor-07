@@ -340,7 +340,7 @@ Deno.serve(async (req) => {
   if (action === "list_orders") {
     const search = String(body.search ?? "").trim().slice(0, 80);
     let orderQuery = admin.from("orders")
-      .select("id,invoice_no,customer_name,customer_phone,total,created_at")
+      .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,total,created_at")
       .eq("source", "web").eq("status", "web_pending")
       .order("created_at", { ascending: false }).limit(200);
     if (search) orderQuery = orderQuery.ilike("invoice_no", "%" + search.replace(/[%_,]/g, "") + "%");
@@ -348,12 +348,25 @@ Deno.serve(async (req) => {
     if (ordersError) return json({ error: "Could not load web pending orders" }, 500);
     const ids = (orders ?? []).map((o: { id: string }) => o.id);
     if (!ids.length) return json({ ok: true, orders: [], total: 0 });
-    const [{ data: queueRows, error: queueError }, { data: callEvents, error: eventsError }] = await Promise.all([
+    const [{ data: queueRows, error: queueError }, { data: callEvents, error: eventsError }, { data: orderItems, error: itemsError }] = await Promise.all([
       admin.from("crisal_ai_call_queue").select("order_id,status,last_error").in("order_id", ids),
       admin.from("crisal_ai_call_events").select("order_id,post_call_status,call_disposition,outcome,error_reason,received_at")
         .in("order_id", ids).order("received_at", { ascending: false }),
+      admin.from("order_items").select("id,order_id,product_id,product_name,quantity").in("order_id", ids),
     ]);
-    if (queueError || eventsError) return json({ error: "Could not load AI call statuses" }, 500);
+    if (queueError || eventsError || itemsError) return json({ error: "Could not load AI order details" }, 500);
+    const productIds = [...new Set((orderItems ?? []).map((item: any) => item.product_id).filter(Boolean))];
+    const { data: products, error: productsError } = productIds.length
+      ? await admin.from("products").select("id,images").in("id", productIds)
+      : { data: [], error: null };
+    if (productsError) return json({ error: "Could not load product images" }, 500);
+    const imageByProduct = new Map((products ?? []).map((product: any) => [product.id, Array.isArray(product.images) ? product.images[0] ?? null : null]));
+    const itemsByOrder = new Map<string, any[]>();
+    for (const item of orderItems ?? []) {
+      const rows = itemsByOrder.get(item.order_id) ?? [];
+      rows.push({ product_name: item.product_name, quantity: item.quantity, image_url: item.product_id ? imageByProduct.get(item.product_id) ?? null : null });
+      itemsByOrder.set(item.order_id, rows);
+    }
     const queueByOrder = new Map((queueRows ?? []).map((q: any) => [q.order_id, q]));
     const eventByOrder = new Map<string, any>();
     for (const event of callEvents ?? []) if (event.order_id && !eventByOrder.has(event.order_id)) eventByOrder.set(event.order_id, event);
@@ -362,6 +375,7 @@ Deno.serve(async (req) => {
       const event = eventByOrder.get(order.id);
       return {
         ...order,
+        items: itemsByOrder.get(order.id) ?? [],
         queue_status: queue?.status ?? null,
         call_label: event?.post_call_status ?? event?.call_disposition ?? event?.outcome ?? null,
         error_reason: event?.error_reason ?? queue?.last_error ?? null,
