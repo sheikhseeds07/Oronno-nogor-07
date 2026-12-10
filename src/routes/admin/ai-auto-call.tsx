@@ -30,8 +30,10 @@ function getQueueLabel(order: AiOrder) {
   if (q === "failed" && (err.includes("http 402") || err.includes("insufficient balance") || err.includes("low balance"))) return { label: "ব্যালেন্স শেষ · কল যায়নি", color: "text-rose-700 bg-rose-50", icon: Ban };
   if (q === "failed" && (err.includes("http 422") || err.includes("invalid") || err.includes("no valid products"))) return { label: "অর্ডারের তথ্য গ্রহণ করেনি · কল যায়নি (HTTP 422)", color: "text-rose-700 bg-rose-50", icon: Ban };
   if (q === "failed" && (err.includes("http 401") || err.includes("unauthorized") || err.includes("invalid token"))) return { label: "API Token সমস্যা · কল যায়নি", color: "text-rose-700 bg-rose-50", icon: Ban };
+  if (["partial_order_confirmed", "order_confirmed_with_changes", "order_modified_confirmed", "modified_order_confirmed", "order_updated_confirmed"].includes(label)) return { label: "পণ্য পরিবর্তনসহ কনফার্ম", color: "text-teal-700 bg-teal-50", icon: CheckCircle2 };
   if (label === "order_confirmed") return { label: "AI কনফার্ম করেছে", color: "text-emerald-700 bg-emerald-50", icon: CheckCircle2 };
   if (label === "order_rejected") return { label: "AI ক্যানসেল অনুরোধ পেয়েছে · মানব যাচাই প্রয়োজন", color: "text-rose-700 bg-rose-50", icon: Ban };
+  if (label === "needs_attention" || label === "agent_ended") return { label: "কথোপকথন যাচাই প্রয়োজন", color: "text-amber-700 bg-amber-50", icon: Activity };
   if (label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) return { label: "কাস্টমার কল রিসিভ করেনি", color: "text-amber-700 bg-amber-50", icon: PhoneMissed };
   if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang")) return { label: "কাস্টমার কল সম্পূর্ণ হওয়ার আগে কেটে দিয়েছেন", color: "text-amber-700 bg-amber-50", icon: PhoneOff };
   if (q === "sending") return { label: "কল হচ্ছে", color: "text-blue-700 bg-blue-50", icon: PhoneCall };
