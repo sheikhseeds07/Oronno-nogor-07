@@ -13,7 +13,7 @@ import logoUrl from "@/assets/logo.jpg";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { BlockCustomerButton } from "@/components/admin/CustomerBlockList";
-import { Search, Plus, Globe, Facebook, Music2, ListOrdered, Trash2, CheckCircle2, Phone, MessageCircle, ExternalLink, Send, Printer, Copy, X, Loader2, AlertCircle, ShoppingCart, Check, ArrowRightLeft, ArrowUpDown, SlidersHorizontal } from "lucide-react";
+import { Search, Plus, Globe, Facebook, Music2, ListOrdered, Trash2, CheckCircle2, Phone, MessageCircle, ExternalLink, Send, Printer, Copy, X, Loader2, AlertCircle, ShoppingCart, Check, ArrowRightLeft, ArrowUpDown, SlidersHorizontal, Headphones, FileText } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchCourierHistory } from "@/lib/courier-history.functions";
@@ -2999,6 +2999,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const [statusSaving, setStatusSaving] = useState(false);
   const [actionOpen, setActionOpen] = useState(false);
   const [actionHistoryOpen, setActionHistoryOpen] = useState(false);
+  const [aiCallOpen, setAiCallOpen] = useState(false);
   const ensureInvoicesFn = useServerFn(ensureOrderInvoices);
 
   type OrderActionHistoryRow = {
@@ -3058,6 +3059,25 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
   const actionHistoryRows = orderActionHistory?.rows ?? [];
   const actionHistoryNames = orderActionHistory?.names ?? new Map<string, string>();
+
+  const { data: aiCallArtifacts, isFetching: aiCallArtifactsLoading, error: aiCallArtifactsError } = useQuery({
+    queryKey: ["crisal-call-artifacts", detail?.id],
+    enabled: aiCallOpen && !isDraft && lockState === "ok" && !!detail?.id,
+    staleTime: 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", {
+        body: { action: "get_call_artifacts", order_id: detail!.id },
+      });
+      if (error || !data?.ok) throw error || new Error(data?.error || "AI কল রেকর্ডিং লোড করা যায়নি");
+      return data.artifacts as {
+        recording_url: string | null;
+        transcript_url: string | null;
+        duration_sec: number | null;
+        received_at: string | null;
+      } | null;
+    },
+  });
 
   const applyStatusChange = async () => {
     if (!detail || !nextStatus || nextStatus === detail.status) return;
@@ -3358,6 +3378,67 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
               <span className="text-xs text-muted-foreground">#{(detail.invoice_no ?? detail.id.slice(0, 8)).toUpperCase()}</span>
             </div>
             <div className="flex items-center gap-2">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAiCallOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold transition ${aiCallOpen ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-800"}`}
+                >
+                  <Headphones className="h-3.5 w-3.5" />
+                  AI কথোপকথন
+                </button>
+                {aiCallOpen && (
+                  <div className="absolute left-0 z-[80] mt-1.5 w-[320px] max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-emerald-200 bg-white shadow-xl">
+                    <div className="flex items-center justify-between border-b bg-emerald-50 px-3 py-2">
+                      <div className="flex items-center gap-1.5 text-[11px] font-black text-emerald-900">
+                        <Headphones className="h-3.5 w-3.5" /> AI কল রেকর্ডিং
+                      </div>
+                      <button type="button" onClick={() => setAiCallOpen(false)} className="rounded p-0.5 text-slate-400 hover:bg-white hover:text-slate-700" aria-label="Close AI call recording">
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                    <div className="space-y-2.5 p-3">
+                      {aiCallArtifactsLoading ? (
+                        <div className="flex items-center justify-center gap-2 py-5 text-xs text-slate-500">
+                          <Loader2 className="h-4 w-4 animate-spin" /> রেকর্ডিং খোঁজা হচ্ছে...
+                        </div>
+                      ) : aiCallArtifactsError ? (
+                        <div className="rounded-md bg-red-50 p-2.5 text-[11px] text-red-700">
+                          {(aiCallArtifactsError as Error).message || "রেকর্ডিং লোড করা যায়নি"}
+                        </div>
+                      ) : aiCallArtifacts?.recording_url ? (
+                        <>
+                          <div className="text-[11px] font-semibold text-slate-700">কাস্টমারের সঙ্গে AI-এর কথোপকথন</div>
+                          <audio controls preload="none" className="w-full" src={aiCallArtifacts.recording_url}>
+                            আপনার ব্রাউজার অডিও প্লে সমর্থন করে না।
+                          </audio>
+                          <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
+                            <span>{aiCallArtifacts.duration_sec != null ? `সময়: ${Math.floor(aiCallArtifacts.duration_sec / 60)}:${String(aiCallArtifacts.duration_sec % 60).padStart(2, "0")}` : "AI কল রেকর্ডিং"}</span>
+                            {aiCallArtifacts.transcript_url && (
+                              <a href={aiCallArtifacts.transcript_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-bold text-emerald-700 hover:bg-emerald-50">
+                                <FileText className="h-3 w-3" /> Transcript
+                              </a>
+                            )}
+                          </div>
+                          <div className="text-[9px] text-amber-700">Crisal-এর রেকর্ডিং লিংক কল শেষ হওয়ার ৭ দিন পর মেয়াদোত্তীর্ণ হবে।</div>
+                        </>
+                      ) : aiCallArtifacts?.transcript_url ? (
+                        <>
+                          <div className="text-[11px] text-slate-600">অডিও লিংক পাওয়া যায়নি, তবে কথোপকথনের Transcript পাওয়া গেছে।</div>
+                          <a href={aiCallArtifacts.transcript_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700">
+                            <FileText className="h-3.5 w-3.5" /> Transcript খুলুন
+                          </a>
+                          <div className="text-[9px] text-amber-700">লিংকটি কল শেষ হওয়ার ৭ দিন পর মেয়াদোত্তীর্ণ হবে।</div>
+                        </>
+                      ) : (
+                        <div className="py-4 text-center text-[11px] leading-5 text-slate-500">
+                          এই অর্ডারের AI কল রেকর্ডিং এখনো পাওয়া যায়নি। কল শেষ হওয়ার পর Crisal Webhook-এ Recording URL পাঠালে এখানে দেখা যাবে।
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
               <div className="relative">
                 <button
                   type="button"
