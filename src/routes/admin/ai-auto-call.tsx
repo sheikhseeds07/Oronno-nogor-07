@@ -107,7 +107,7 @@ function AiAutoCallPage() {
       setOrders(Array.isArray(data.orders) ? data.orders : []);
       setSelectedOrders([]);
     } catch (error: any) {
-      toast.error(error?.message || "ওয়েব পেন্ডিং অর্ডার লোড করা যায়নি");
+      toast.error(error?.message || "সব অর্ডার লোড করা যায়নি");
     } finally {
       setLoadingEvents(false);
     }
@@ -121,7 +121,7 @@ function AiAutoCallPage() {
         body: { action: "queue_selected", order_ids: selectedOrders },
       });
       if (error || !data?.ok) throw error || new Error(data?.error || "অর্ডার কিউতে দেওয়া যায়নি");
-      toast.success(data.queued_count + "টি অর্ডার কলের কিউতে যোগ হয়েছে");
+      toast.success(data.queued_count + "টি অর্ডারে ম্যানুয়াল কল কিউ করা হয়েছে");
       await loadOrders(search);
     } catch (error: any) {
       toast.error(error?.message || "অর্ডার কিউতে দেওয়া যায়নি");
@@ -247,7 +247,7 @@ function AiAutoCallPage() {
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-600">দুই শর্তই পূরণ হলে Crisal AI কল যাবে। কম রেশিও, নির্ধারিত ন্যূনতম সংখ্যার কম পার্সেল বা কোনো ইতিহাস না থাকলে AI কল হবে না; অর্ডার যাচাইয়ের জন্য আলাদা থাকবে। কুরিয়ার API সাময়িক ব্যর্থ হলে কল না দিয়ে পরে আবার যাচাই হবে।</p>
             </div>
-            <p className="mt-3 text-xs leading-5 text-slate-500">শুধু নতুন Website · Web Pending অর্ডার এই queue-তে যাবে। অর্ডার ট্যাবে থাকা ওয়েব পেন্ডিং অর্ডার বেছে ম্যানুয়াল কিউতে দিতে পারবেন। Incomplete ও Message অর্ডার বাদ থাকবে।</p>
+            <p className="mt-3 text-xs leading-5 text-slate-500">অটো কলের ক্ষেত্রে কুরিয়ার রেশিও ও ন্যূনতম পার্সেলের নিয়ম কার্যকর থাকবে। অর্ডার ট্যাব থেকে ম্যানুয়ালি কল দিলে এই নিয়মগুলো প্রযোজ্য হবে না।</p>
           </section>
 
           <button type="button" onClick={() => void saveConfig()} disabled={saving || loadingConfig} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? "সংরক্ষণ হচ্ছে..." : "সেটিংস সংরক্ষণ করুন"}</button>
@@ -262,7 +262,7 @@ function AiAutoCallPage() {
                     <h2 className="text-base font-extrabold tracking-wide sm:text-lg">ওয়েব পেন্ডিং অর্ডার</h2>
                     <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-50">{orders.length} টি অর্ডার</span>
                   </div>
-                  <p className="mt-0.5 text-[11px] text-emerald-100/80">Website · Web Pending · Incomplete ও Message বাদ</p>
+                  <p className="mt-0.5 text-[11px] text-emerald-100/80">সব অর্ডার · আগের কলের স্ট্যাটাস নির্বিশেষে ম্যানুয়াল কল</p>
                 </div>
               </div>
               <button type="button" onClick={() => void loadOrders()} disabled={loadingEvents} className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-white/20 disabled:opacity-50">{loadingEvents ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} রিফ্রেশ</button>
@@ -278,7 +278,7 @@ function AiAutoCallPage() {
             </form>
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2.5">
               <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={orders.length > 0 && selectedOrders.length === orders.length} onChange={e => setSelectedOrders(e.target.checked ? orders.map(o => o.id) : [])} /> সব সিলেক্ট <span className="text-slate-500">({orders.length})</span></label>
-              <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টি কল কিউতে দিন`}</button>
+              <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টিতে ম্যানুয়াল কল দিন`}</button>
             </div>
             <div className="space-y-2.5">
               {loadingEvents ? <div className="flex justify-center rounded-xl border border-slate-200 py-8"><Loader2 className="h-5 w-5 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
@@ -288,7 +288,7 @@ function AiAutoCallPage() {
                   .join(", ");
                 const status = getQueueLabel(order);
                 const StatusIcon = status.icon;
-                const disabled = ["pending", "sending", "queued", "completed", "failed", "skipped"].includes(order.queue_status || "");
+                const disabled = order.queue_status === "sending";
                 const productSummary = order.items?.length
                   ? order.items.map(item => `${item.product_name || "নাম নেই"} ×${Number(item.quantity) || 1}`).join(" · ")
                   : "প্রোডাক্ট নেই";
@@ -313,7 +313,7 @@ function AiAutoCallPage() {
                     </div>
                   </div>
                 </article>;
-              }) : <div className="rounded-xl border border-dashed border-emerald-200 bg-emerald-50/30 py-8 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
+              }) : <div className="rounded-xl border border-dashed border-emerald-200 bg-emerald-50/30 py-8 text-center text-sm text-slate-500">এখন কোনো অর্ডার নেই।</div>}
             </div>
           </div>
         </section>}
