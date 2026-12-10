@@ -95,7 +95,11 @@ Deno.serve(async (req) => {
         .select("max_attempts,retry_interval_minutes").eq("id", true).maybeSingle();
       const disposition = String(callDisposition ?? "").trim().toLowerCase().replace(/[ -]/g, "_");
       const isNoAnswer = ["no_answer", "unanswered", "busy"].includes(disposition);
-      const shouldRetry = outcome === "to_retry" || isNoAnswer;
+      // A provider-confirmed failed call with zero duration and no disposition did not produce a conversation.
+      // Retry it like a transient failure, but never retry ambiguous timeouts or calls with actual duration.
+      const isConfirmedCallFailure = outcome === "failed" &&
+        Number(payload.duration_sec ?? 0) === 0 && !disposition;
+      const shouldRetry = outcome === "to_retry" || isNoAnswer || isConfirmedCallFailure;
       const maxAttempts = Number(settings?.max_attempts ?? 3);
       const retryMinutes = Number(settings?.retry_interval_minutes ?? 15);
       if (shouldRetry && queueRow.attempts < maxAttempts) {
@@ -297,11 +301,13 @@ Deno.serve(async (req) => {
           // A very fast provider callback can arrive before this worker stores the session id.
           // Preserve that real callback instead of overwriting it with the synthetic queued row.
           const { data: earlyEvent } = await admin.from("crisal_ai_call_events")
-            .select("outcome,post_call_status,error_reason,call_disposition").eq("session_id", sessionId).maybeSingle();
+            .select("outcome,post_call_status,error_reason,call_disposition,duration_sec").eq("session_id", sessionId).maybeSingle();
           if (earlyEvent && earlyEvent.post_call_status !== "queued") {
             const earlyDisposition = String(earlyEvent.call_disposition ?? "").trim().toLowerCase().replace(/[ -]/g, "_");
             const earlyNoAnswer = ["no_answer", "unanswered", "busy"].includes(earlyDisposition);
-            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer) && nextAttempt < cfg.max_attempts) {
+            const earlyConfirmedFailure = earlyEvent.outcome === "failed" &&
+              Number(earlyEvent.duration_sec ?? 0) === 0 && !earlyDisposition;
+            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer || earlyConfirmedFailure) && nextAttempt < cfg.max_attempts) {
               await admin.from("crisal_ai_call_queue").update({
                 status: "retry", session_id: null,
                 next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
