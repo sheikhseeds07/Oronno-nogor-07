@@ -245,7 +245,7 @@ function AiAutoCallPage() {
                 <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম ডেলিভারি রেশিও</span><select className={inputClass} value={courierMinRatio} onChange={e => setCourierMinRatio(e.target.value)}><option value="80">৮০% বা বেশি</option><option value="85">৮৫% বা বেশি</option><option value="90">৯০% বা বেশি</option><option value="95">৯৫% বা বেশি</option><option value="100">১০০%</option></select></label>
                 <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম পূর্বের পার্সেল</span><select className={inputClass} value={courierMinParcels} onChange={e => setCourierMinParcels(e.target.value)}><option value="3">কমপক্ষে ৩টি</option><option value="4">কমপক্ষে ৪টি</option><option value="5">কমপক্ষে ৫টি</option><option value="10">কমপক্ষে ১০টি</option></select></label>
               </div>
-              <p className="mt-2 text-xs leading-5 text-slate-600">দুই শর্তই পূরণ হলে Crisal AI কল যাবে। কম রেশিও, ৩টির কম পার্সেল বা কোনো ইতিহাস না থাকলে AI কল হবে না; অর্ডার যাচাইয়ের জন্য আলাদা থাকবে। কুরিয়ার API সাময়িক ব্যর্থ হলে কল না দিয়ে পরে আবার যাচাই হবে।</p>
+              <p className="mt-2 text-xs leading-5 text-slate-600">দুই শর্তই পূরণ হলে Crisal AI কল যাবে। কম রেশিও, নির্ধারিত ন্যূনতম সংখ্যার কম পার্সেল বা কোনো ইতিহাস না থাকলে AI কল হবে না; অর্ডার যাচাইয়ের জন্য আলাদা থাকবে। কুরিয়ার API সাময়িক ব্যর্থ হলে কল না দিয়ে পরে আবার যাচাই হবে।</p>
             </div>
             <p className="mt-3 text-xs leading-5 text-slate-500">শুধু নতুন Website · Web Pending অর্ডার এই queue-তে যাবে। অর্ডার ট্যাবে থাকা ওয়েব পেন্ডিং অর্ডার বেছে ম্যানুয়াল কিউতে দিতে পারবেন। Incomplete ও Message অর্ডার বাদ থাকবে।</p>
           </section>
