@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { useState } from "react";
-import { PhoneCall, Settings2, ShoppingBag, KeyRound, Eye, EyeOff, Info, Clock3, Bot, Search } from "lucide-react";
+import { PhoneCall, Settings2, ShoppingBag, KeyRound, Eye, EyeOff, Info, Clock3, Bot, Search, Webhook, Activity, CheckCircle2, PhoneMissed, PhoneOff, Ban } from "lucide-react";
 
 export const Route = createFileRoute("/admin/ai-auto-call")({ component: AiAutoCallPage });
 
@@ -17,6 +17,14 @@ function AiAutoCallPage() {
   const [retry, setRetry] = useState("15");
   const [script, setScript] = useState("আসসালামু আলাইকুম। আমি শেখ সিডস থেকে বলছি। আপনি কি আপনার অর্ডারটি কনফার্ম করছেন?");
   const [search, setSearch] = useState("");
+
+  const outcomes = [
+    { label: "AI কনফার্ম করেছে", icon: CheckCircle2, color: "text-emerald-700 bg-emerald-50" },
+    { label: "AI ক্যানসেল অনুরোধ পেয়েছে", icon: Ban, color: "text-rose-700 bg-rose-50" },
+    { label: "কাস্টমার কল রিসিভ করেনি", icon: PhoneMissed, color: "text-amber-700 bg-amber-50" },
+    { label: "কাস্টমার কল কেটে দিয়েছেন", icon: PhoneOff, color: "text-amber-700 bg-amber-50" },
+    { label: "কল ব্যর্থ হয়েছে", icon: Activity, color: "text-slate-700 bg-slate-100" },
+  ];
 
   return (
     <AdminLayout>
@@ -37,7 +45,16 @@ function AiAutoCallPage() {
             <div className="space-y-4">
               <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">API Endpoint</span><input className={inputClass + " font-mono text-xs"} readOnly value="https://console.crisalai.com/client/api/order-confirmation" /></label>
               <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">API Token</span><div className="relative"><input className={inputClass + " pr-12"} type={showToken ? "text" : "password"} autoComplete="new-password" value={token} onChange={e => setToken(e.target.value)} placeholder="Crisal Dashboard-এর Bearer Token" /><button type="button" onClick={() => setShowToken(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500">{showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></label>
-              <div className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><Info className="mr-1 inline h-4 w-4" /> API Token এখনো সংরক্ষণ হচ্ছে না। নিরাপদ Secret Storage যুক্ত না করে এটি ডাটাবেজে রাখা হবে না।</div>
+              <div className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><Info className="mr-1 inline h-4 w-4" /> নিরাপদ Secret Storage যুক্ত না হওয়া পর্যন্ত Token সংরক্ষণ বা ব্যবহার হবে না।</div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <div className="mb-3 flex items-center gap-2"><Webhook className="h-5 w-5 text-emerald-700" /><h2 className="font-extrabold text-slate-900">Webhook · কলের ফলাফল</h2></div>
+            <div className="space-y-3">
+              <div><span className="mb-1.5 block text-xs font-bold text-slate-600">Webhook URL</span><div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3.5 py-3 text-sm text-slate-500">সার্ভার এন্ডপয়েন্ট তৈরি হলে এখানে দেখাবে</div></div>
+              <div><span className="mb-1.5 block text-xs font-bold text-slate-600">ইভেন্ট</span><div className="rounded-xl bg-slate-50 px-3.5 py-3 font-mono text-xs text-slate-700">order_confirmation.completed</div></div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800"><Info className="mr-1 inline h-4 w-4" /> Crisal-এর Webhook Signature / Secret Header যাচাই করে তারপর URL সক্রিয় করা হবে। এখনো কোনো Webhook চালু হয়নি।</div>
             </div>
           </section>
 
@@ -56,8 +73,15 @@ function AiAutoCallPage() {
             <textarea className={inputClass + " min-h-24 leading-6"} value={script} onChange={e => setScript(e.target.value)} />
           </section>
         </div> : <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold text-slate-900">AI Call Orders</h2><p className="mt-1 text-xs text-slate-500">কলের ফলাফল ও অর্ডারের অবস্থা</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={inputClass + " pl-9"} value={search} onChange={e => setSearch(e.target.value)} placeholder="Order ID / ফোন নম্বর" /></div></div>
-          <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-10 text-center text-sm text-slate-500">API সংযোগের পর অর্ডার এখানে দেখা যাবে।</div>
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold text-slate-900">AI Call Orders</h2><p className="mt-1 text-xs text-slate-500">অর্ডার আইডির নিচে কলের ফলাফল দেখাবে</p></div><div className="relative w-full sm:w-64"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={inputClass + " pl-9"} value={search} onChange={e => setSearch(e.target.value)} placeholder="Order ID / ফোন নম্বর" /></div></div>
+          <div className="mt-4 rounded-xl border border-slate-200 p-3">
+            <div className="mb-2 text-xs font-bold text-slate-500">অর্ডার আইডির নিচে ফলাফল এভাবে দেখাবে</div>
+            <div className="mb-3 border-b border-slate-100 pb-3"><div className="text-sm font-extrabold text-slate-800">#ORDER-ID</div><div className="mt-1 text-xs text-slate-400">ক্রিয়েটেড তারিখ ও সময়</div><div className="mt-1 text-xs font-semibold text-emerald-700">AI কনফার্ম করেছে</div></div>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {outcomes.map(({ label, icon: Icon, color }) => <div key={label} className={`flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${color}`}><Icon className="h-4 w-4 shrink-0" />{label}</div>)}
+            </div>
+          </div>
+          <div className="mt-3 rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">এটি শুধু ডিজাইন প্রিভিউ। Webhook সংযোগের পর প্রকৃত অর্ডারের ফলাফল এখানে আসবে। মূল অর্ডার Status অপরিবর্তিত থাকবে।</div>
         </section>}
       </div>
     </AdminLayout>
