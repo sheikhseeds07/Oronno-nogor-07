@@ -3097,13 +3097,10 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
   const splitAiTranscript = (raw: string) => {
     let text = raw || "";
-    let customer = "";
-    let ai = "";
+    const messages: { speaker: "customer" | "ai"; time: string; text: string }[] = [];
     const append = (speaker: "customer" | "ai", time: string, words: string) => {
-      const line = `${time ? `[${time}] ` : ""}${words.trim()}`;
-      if (!words.trim()) return;
-      if (speaker === "customer") customer += (customer ? "\n" : "") + line;
-      else ai += (ai ? "\n" : "") + line;
+      const clean = words.trim();
+      if (clean) messages.push({ speaker, time: time.trim(), text: clean });
     };
 
     // Crisal may return a JSON envelope: { ok, id, name, text }.
@@ -3118,8 +3115,9 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
           if (typeof value !== "object") return;
           const role = String(value.speaker ?? value.role ?? value.sender ?? value.type ?? "").toLowerCase();
           const words = String(value.text ?? value.content ?? value.transcript ?? value.message ?? "");
-          if (words && /(customer|user|কাস্টমার|গ্রাহক)/i.test(role)) append("customer", "", words);
-          else if (words && /(assistant|agent|ai|bot|এআই)/i.test(role)) append("ai", "", words);
+          const time = String(value.timestamp ?? value.time ?? value.created_at ?? "");
+          if (words && /(customer|user|কাস্টমার|গ্রাহক)/i.test(role)) append("customer", time, words);
+          else if (words && /(assistant|agent|ai|bot|এআই)/i.test(role)) append("ai", time, words);
           Object.values(value).forEach(visit);
         };
         visit(parsed);
@@ -3127,29 +3125,18 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     } catch { /* Crisal can return plain text or HTML. */ }
 
     // Native Crisal TXT format: [23:28:36] USER: ... / [23:28:21] AGENT: ...
-    // Parse the original line breaks before any whitespace normalization.
-    if (!customer && !ai) {
+    if (!messages.length) {
       const lines = text.replace(/\r/g, "").split("\n");
       for (const line of lines) {
-        const match = line.match(/^\s*\[([^\]]+)\]\s*(AGENT|ASSISTANT|AI|USER|CUSTOMER|কাস্টমার|গ্রাহক)\s*[:：]\s*(.*)$/i);
+        const match = line.match(/^\s*\[([^\]]+)\]\s*(AGENT|ASSISTANT|AI|USER|CUSTOMER|કাস্টমার|গ্রাহক)\s*[:：]\s*(.*)$/i);
         if (!match) continue;
         const speaker = /^(USER|CUSTOMER|কাস্টমার|গ্রাহক)$/i.test(match[2]) ? "customer" : "ai";
         append(speaker, match[1], match[3]);
       }
     }
 
-    if (!customer && !ai && typeof DOMParser !== "undefined") {
-      const doc = new DOMParser().parseFromString(text, "text/html");
-      const read = (selector: string) => Array.from(doc.querySelectorAll(selector))
-        .map((node) => (node as HTMLElement).innerText?.trim() || node.textContent?.trim() || "")
-        .filter(Boolean).join("\n");
-      customer = read('[data-speaker*="customer" i], [class*="customer" i], [class*="user-message" i]');
-      ai = read('[data-speaker*="assistant" i], [data-speaker*="agent" i], [class*="assistant" i], [class*="agent-message" i], [class*="ai-message" i]');
-      if (!customer && !ai) text = doc.body?.innerText || doc.body?.textContent || text;
-    }
-
-    // Generic label-based fallback for providers that omit timestamps.
-    if (!customer && !ai) {
+    // Generic label fallback for transcripts without timestamps.
+    if (!messages.length) {
       const normalized = text.replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
       const pattern = /(?:^|\s)(কাস্টমার|গ্রাহক|customer|user|এআই|ai|assistant|agent)\s*[:：-]\s*/gi;
       const matches = [...normalized.matchAll(pattern)];
@@ -3157,11 +3144,15 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         const startAt = (matches[i].index || 0) + matches[i][0].length;
         const finishAt = i + 1 < matches.length ? (matches[i + 1].index || normalized.length) : normalized.length;
         const segment = normalized.slice(startAt, finishAt).trim();
-        if (/^(কাস্টমার|গ্রাহক|customer|user)$/i.test(matches[i][1])) customer += (customer ? "\n" : "") + segment;
-        else ai += (ai ? "\n" : "") + segment;
+        if (/^(কাস্টমার|গ্রাহক|customer|user)$/i.test(matches[i][1])) append("customer", "", segment);
+        else append("ai", "", segment);
       }
     }
-    return { customer: customer.trim(), ai: ai.trim(), fallback: !customer.trim() && !ai.trim() ? text.replace(/<[^>]*>/g, " ").trim() : "" };
+
+    return {
+      messages,
+      fallback: !messages.length ? text.replace(/<[^>]*>/g, " ").trim() : "",
+    };
   };
   const parsedAiTranscript = aiCallTranscript ? splitAiTranscript(aiCallTranscript) : null;
 
@@ -3532,18 +3523,26 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                       <div><h3 id="ai-transcript-title" className="text-sm font-extrabold">AI কথোপকথন · বাংলা Transcript</h3><p className="mt-0.5 text-[10px] text-emerald-100">কাস্টমার ও AI-এর কথাগুলো আলাদা করে দেখুন</p></div>
                       <button type="button" onClick={() => setTranscriptOpen(false)} className="rounded-lg p-2 text-white/90 hover:bg-white/15" aria-label="Transcript বন্ধ করুন"><X className="h-5 w-5" /></button>
                     </div>
-                    <div className="grid min-h-0 flex-1 gap-2 overflow-y-auto p-2.5 sm:grid-cols-2 sm:p-3">
-                      {aiCallTranscriptLoading ? <div className="col-span-full flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-emerald-700" /> বাংলা Transcript লোড হচ্ছে...</div> :
-                       aiCallTranscriptError ? <div className="col-span-full rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{(aiCallTranscriptError as Error).message || "Transcript লোড করা যায়নি"}</div> : <>
-                        <section className="min-h-28 rounded-xl border border-sky-200 bg-sky-50/60 p-2.5">
-                          <div className="mb-2 flex items-center gap-2 border-b border-sky-100 pb-2"><span className="rounded-lg bg-sky-100 px-2.5 py-1 text-xs font-extrabold text-sky-800">কাস্টমার</span><span className="text-[10px] text-slate-500">Customer</span></div>
-                          <p className="whitespace-pre-wrap break-words text-[13px] leading-6 text-slate-800">{parsedAiTranscript?.customer || "কাস্টমারের কথাগুলো আলাদা করে শনাক্ত করা যায়নি।"}</p>
-                        </section>
-                        <section className="min-h-28 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2.5">
-                          <div className="mb-2 flex items-center gap-2 border-b border-emerald-100 pb-2"><span className="rounded-lg bg-emerald-100 px-2.5 py-1 text-xs font-extrabold text-emerald-800">AI</span><span className="text-[10px] text-slate-500">Assistant</span></div>
-                          <p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{parsedAiTranscript?.ai || "AI-এর কথাগুলো আলাদা করে শনাক্ত করা যায়নি।"}</p>
-                        </section>
-                        {parsedAiTranscript?.fallback && <div className="col-span-full rounded-xl border border-amber-200 bg-amber-50 p-3"><div className="mb-1 text-xs font-bold text-amber-800">সম্পূর্ণ Transcript</div><p className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">{parsedAiTranscript.fallback}</p></div>}
+                    <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-slate-50/80 p-3">
+                      {aiCallTranscriptLoading ? <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><Loader2 className="h-5 w-5 animate-spin text-emerald-700" /> বাংলা Transcript লোড হচ্ছে...</div> :
+                       aiCallTranscriptError ? <div className="rounded-xl bg-rose-50 p-4 text-sm text-rose-700">{(aiCallTranscriptError as Error).message || "Transcript লোড করা যায়নি"}</div> : <>
+                        {parsedAiTranscript?.messages?.length ? (
+                          <div className="space-y-2.5">
+                            {parsedAiTranscript.messages.map((message, index) => (
+                              <div key={index} className={`flex w-full ${message.speaker === "ai" ? "justify-start" : "justify-end"}`}>
+                                <div className={`max-w-[88%] rounded-2xl px-3 py-2 shadow-sm ${message.speaker === "ai" ? "rounded-bl-md border border-emerald-100 bg-white text-slate-800" : "rounded-br-md border border-sky-200 bg-sky-100 text-slate-800"}`}>
+                                  <div className={`mb-1 flex items-center gap-2 text-[10px] font-bold ${message.speaker === "ai" ? "text-emerald-700" : "text-sky-800"}`}>
+                                    <span>{message.speaker === "ai" ? "AI" : "কাস্টমার"}</span>
+                                    {message.time && <time className="font-medium text-slate-400">{message.time}</time>}
+                                  </div>
+                                  <p className="whitespace-pre-wrap break-words text-[13px] leading-5">{message.text}</p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        ) : parsedAiTranscript?.fallback ? (
+                          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3"><div className="mb-1 text-xs font-bold text-amber-800">সম্পূর্ণ Transcript</div><p className="whitespace-pre-wrap break-words text-[13px] leading-5 text-slate-800">{parsedAiTranscript.fallback}</p></div>
+                        ) : <div className="py-8 text-center text-xs text-slate-500">কথোপকথনের টেক্সট পাওয়া যায়নি।</div>}
                        </>}
                     </div>
                     <div className="flex justify-end border-t border-slate-100 bg-slate-50 px-4 py-2.5"><button type="button" onClick={() => setTranscriptOpen(false)} className="rounded-lg bg-slate-800 px-4 py-2 text-xs font-bold text-white hover:bg-slate-700">বন্ধ করুন</button></div>
