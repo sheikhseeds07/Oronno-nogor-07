@@ -241,19 +241,26 @@ Deno.serve(async (req) => {
           // A very fast provider callback can arrive before this worker stores the session id.
           // Preserve that real callback instead of overwriting it with the synthetic queued row.
           const { data: earlyEvent } = await admin.from("crisal_ai_call_events")
-            .select("outcome,post_call_status,error_reason").eq("session_id", sessionId).maybeSingle();
+            .select("outcome,post_call_status,error_reason,call_disposition").eq("session_id", sessionId).maybeSingle();
           if (earlyEvent && earlyEvent.post_call_status !== "queued") {
-            if (earlyEvent.outcome === "to_retry" && nextAttempt < cfg.max_attempts) {
+            const earlyDisposition = String(earlyEvent.call_disposition ?? "").trim().toLowerCase().replace(/[ -]/g, "_");
+            const earlyNoAnswer = ["no_answer", "unanswered", "busy"].includes(earlyDisposition);
+            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer) && nextAttempt < cfg.max_attempts) {
               await admin.from("crisal_ai_call_queue").update({
                 status: "retry", session_id: null,
                 next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
-                last_error: earlyEvent.error_reason || "Provider requested retry",
+                last_error: earlyEvent.error_reason || (earlyNoAnswer ? "Customer did not answer; retry scheduled" : "Provider requested retry"),
                 updated_at: new Date().toISOString(),
               }).eq("id", item.id);
             } else {
+              if (earlyNoAnswer && nextAttempt >= cfg.max_attempts) {
+                await admin.from("crisal_ai_call_events").update({ post_call_status: "no_answer" }).eq("session_id", sessionId);
+              }
               await admin.from("crisal_ai_call_queue").update({
                 status: earlyEvent.outcome === "called" ? "completed" : "failed",
-                last_error: earlyEvent.error_reason || null,
+                last_error: earlyNoAnswer && nextAttempt >= cfg.max_attempts
+                  ? "Customer did not answer after maximum call attempts"
+                  : earlyEvent.error_reason || null,
                 updated_at: new Date().toISOString(),
               }).eq("id", item.id);
             }
