@@ -342,7 +342,7 @@ Deno.serve(async (req) => {
     const ids = Array.isArray(body.order_ids)
       ? [...new Set(body.order_ids.filter((v): v is string => typeof v === "string" && uuidPattern.test(v)))]
       : [];
-    if (!ids.length || ids.length > 50) return json({ error: "একবারে ১–৫০টি অর্ডার সিলেক্ট করুন" }, 422);
+    if (!ids.length || ids.length > 200) return json({ error: "একবারে ১–২০০টি অর্ডার সিলেক্ট করুন" }, 422);
     const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
       .select("auto_call_enabled,api_token").eq("id", true).maybeSingle();
     if (configError || !config) return json({ error: "Auto Call configuration unavailable" }, 500);
