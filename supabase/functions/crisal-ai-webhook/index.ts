@@ -331,6 +331,7 @@ Deno.serve(async (req) => {
         queue_status: queue?.status ?? null,
         attempts: Number(queue?.attempts ?? 0),
         call_label: event?.post_call_status ?? event?.call_disposition ?? event?.outcome ?? null,
+        call_disposition: event?.call_disposition ?? null,
         error_reason: event?.error_reason ?? queue?.last_error ?? null,
       };
     }) });
