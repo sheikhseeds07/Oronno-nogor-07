@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toImg } from "@/lib/img";
+import { SafeImage } from "@/components/SafeImage";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { useEffect, useState } from "react";
 import { PhoneCall, Settings2, ShoppingBag, KeyRound, Eye, EyeOff, Info, Clock3, Search, Webhook, Activity, CheckCircle2, PhoneMissed, PhoneOff, Ban, Copy, RefreshCw, Loader2, Save, ShieldCheck } from "lucide-react";
@@ -228,7 +229,7 @@ function AiAutoCallPage() {
                     <div className="text-[10px] text-slate-400">#{order.invoice_no || order.id.slice(0,8).toUpperCase()} · {new Date(order.created_at).toLocaleDateString("bn-BD", { day: "2-digit", month: "short" })}</div>
                   </div>
                   <div className="flex min-w-0 flex-1 basis-[230px] items-center gap-2">
-                    {order.items?.[0]?.image_url ? <img src={toImg(order.items[0].image_url)} alt="" className="h-9 w-9 shrink-0 rounded-md border border-slate-100 object-cover" loading="lazy" /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-400"><ShoppingBag className="h-4 w-4" /></div>}
+                    {order.items?.[0]?.image_url ? <SafeImage src={toImg(order.items[0].image_url)} alt="" className="h-9 w-9 shrink-0 rounded-md border border-slate-100 object-cover" /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-400"><ShoppingBag className="h-4 w-4" /></div>}
                     <div className="min-w-0">
                       <div className="truncate text-[11px] font-semibold text-slate-700">{order.items?.length ? order.items.map(item => item.product_name + (Number(item.quantity) > 1 ? " ×" + item.quantity : "")).join(", ") : "পণ্যের তথ্য নেই"}</div>
                       <div className="truncate text-[10px] text-slate-500">{[order.customer_address, order.thana, order.district].filter(Boolean).join(", ") || "ঠিকানা দেওয়া নেই"}</div>
