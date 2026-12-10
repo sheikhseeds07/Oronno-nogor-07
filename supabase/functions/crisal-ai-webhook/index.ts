@@ -104,7 +104,7 @@ Deno.serve(async (req) => {
       // Retry it like a transient failure, but never retry ambiguous timeouts or calls with actual duration.
       const isConfirmedCallFailure = outcome === "failed" &&
         callDuration === 0 && !disposition;
-      const shouldRetry = outcome === "to_retry" || isNoAnswer || isConfirmedCallFailure;
+      const shouldRetry = outcome === "to_retry" || isNoAnswer || isConfirmedCallFailure || isShortInterruptedCall;
       const maxAttempts = Number(settings?.max_attempts ?? 3);
       const retryMinutes = Number(settings?.retry_interval_minutes ?? 15);
       if (shouldRetry && queueRow.attempts < maxAttempts) {
@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
           status: outcome === "called" ? "completed" : "failed",
           updated_at: new Date().toISOString(),
           last_error: isShortInterruptedCall
-            ? "Call connected but ended within 3 seconds; no automatic redial to avoid disturbing the customer. Review Crisal transcript/recording."
+            ? "Call connected but ended within 3 seconds; retry scheduled after configured interval"
             : isNoAnswer && queueRow.attempts >= maxAttempts
               ? "Customer did not answer after maximum call attempts"
               : payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
@@ -323,7 +323,7 @@ Deno.serve(async (req) => {
               earlyDisposition === "customer_ended" && earlyDuration > 0 && earlyDuration <= 3;
             const earlyConfirmedFailure = earlyEvent.outcome === "failed" &&
               earlyDuration === 0 && !earlyDisposition;
-            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer || earlyConfirmedFailure) && nextAttempt < cfg.max_attempts) {
+            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer || earlyConfirmedFailure || earlyShortInterruptedCall) && nextAttempt < cfg.max_attempts) {
               await admin.from("crisal_ai_call_queue").update({
                 status: "retry", session_id: null,
                 next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
@@ -340,7 +340,7 @@ Deno.serve(async (req) => {
               await admin.from("crisal_ai_call_queue").update({
                 status: earlyEvent.outcome === "called" ? "completed" : "failed",
                 last_error: earlyShortInterruptedCall
-                  ? "Call connected but ended within 3 seconds; no automatic redial to avoid disturbing the customer. Review Crisal transcript/recording."
+                  ? "Call connected but ended within 3 seconds; retry scheduled after 15 minutes"
                   : earlyNoAnswer && nextAttempt >= cfg.max_attempts
                     ? "Customer did not answer after maximum call attempts"
                     : earlyEvent.error_reason || null,
