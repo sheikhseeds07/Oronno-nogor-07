@@ -93,19 +93,29 @@ Deno.serve(async (req) => {
     if (queueRow) {
       const { data: settings } = await admin.from("crisal_ai_webhook_config")
         .select("max_attempts,retry_interval_minutes").eq("id", true).maybeSingle();
-      if (outcome === "to_retry" && queueRow.attempts < (settings?.max_attempts ?? 1)) {
+      const disposition = String(callDisposition ?? "").trim().toLowerCase().replace(/[ -]/g, "_");
+      const isNoAnswer = ["no_answer", "unanswered", "busy"].includes(disposition);
+      const shouldRetry = outcome === "to_retry" || isNoAnswer;
+      const maxAttempts = Number(settings?.max_attempts ?? 3);
+      const retryMinutes = Number(settings?.retry_interval_minutes ?? 15);
+      if (shouldRetry && queueRow.attempts < maxAttempts) {
         await admin.from("crisal_ai_call_queue").update({
           status: "retry",
-          next_attempt_at: new Date(Date.now() + (settings?.retry_interval_minutes ?? 15) * 60000).toISOString(),
-          last_error: payload.error_reason == null ? "Provider requested retry" : String(payload.error_reason).slice(0, 500),
+          next_attempt_at: new Date(Date.now() + retryMinutes * 60000).toISOString(),
+          last_error: payload.error_reason == null ? (isNoAnswer ? "Customer did not answer; retry scheduled" : "Provider requested retry") : String(payload.error_reason).slice(0, 500),
           session_id: null,
           updated_at: new Date().toISOString(),
         }).eq("id", queueRow.id);
       } else {
+        if (isNoAnswer && queueRow.attempts >= maxAttempts) {
+          await admin.from("crisal_ai_call_events").update({ post_call_status: "no_answer" }).eq("session_id", sessionId);
+        }
         await admin.from("crisal_ai_call_queue").update({
           status: outcome === "called" ? "completed" : "failed",
           updated_at: new Date().toISOString(),
-          last_error: payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
+          last_error: isNoAnswer && queueRow.attempts >= maxAttempts
+            ? "Customer did not answer after maximum call attempts"
+            : payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
         }).eq("id", queueRow.id);
       }
     }
