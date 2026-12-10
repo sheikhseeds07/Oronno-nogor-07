@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
     }).eq("status", "failed").or("last_error.ilike.%HTTP 402%,last_error.ilike.%Insufficient Balance%");
 
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
-      .select("id,order_id,invoice_no,attempts")
+      .select("id,order_id,invoice_no,attempts,manual_override")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
       .order("next_attempt_at", { ascending: true }).limit(1);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
@@ -182,11 +182,12 @@ Deno.serve(async (req) => {
       const { data: order } = await admin.from("orders")
         .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,source,status")
         .eq("id", item.order_id).maybeSingle();
-      if (!order || order.source !== "web" || order.status !== "web_pending") {
+      if (!order || (!item.manual_override && (order.source !== "web" || order.status !== "web_pending"))) {
         await admin.from("crisal_ai_call_queue").update({ status: "skipped", last_error: "Order no longer eligible (status/source changed)", updated_at: new Date().toISOString() }).eq("id", item.id);
         continue;
       }
 
+      if (!item.manual_override) {
       const courierMinRatio = Math.max(0, Math.min(100, Number(cfg.courier_min_delivery_ratio ?? 80)));
       const courierMinParcels = Math.max(0, Math.min(100, Number(cfg.courier_min_parcel_count ?? 3)));
       let courierHistory: Record<string, unknown> = {};
@@ -237,6 +238,8 @@ Deno.serve(async (req) => {
           status: "skipped", last_error: reason, updated_at: new Date().toISOString(),
         }).eq("id", item.id);
         continue;
+      }
+
       }
 
       const { data: products, error: productsError } = await admin.from("order_items")
@@ -607,10 +610,11 @@ Deno.serve(async (req) => {
     if (!eligible?.length) return json({ error: "সিলেক্ট করা অর্ডারগুলোর মধ্যে যোগ্য Web Pending অর্ডার নেই" }, 422);
     const rows = eligible.map((order: any) => ({
       order_id: order.id, invoice_no: order.invoice_no, status: "pending",
-      attempts: 0, next_attempt_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+      attempts: 0, session_id: null, last_error: null, manual_override: true,
+      next_attempt_at: new Date().toISOString(), updated_at: new Date().toISOString(),
     }));
     const { data: inserted, error: insertError } = await admin.from("crisal_ai_call_queue")
-      .upsert(rows, { onConflict: "order_id", ignoreDuplicates: true }).select("id");
+      .upsert(rows, { onConflict: "order_id" }).select("id");
     if (insertError) return json({ error: "Could not queue selected orders" }, 500);
     return json({ ok: true, queued_count: inserted?.length ?? 0, eligible_count: eligible.length });
   }
