@@ -25,6 +25,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAllApiRouteImport } from './routes/admin/all-api'
 import { Route as AdminCustomerCareRouteImport } from './routes/admin/customer-care'
+import { Route as AdminAiAutoCallRouteImport } from './routes/admin/ai-auto-call'
 import { Route as AdminBannersRouteImport } from './routes/admin/banners'
 import { Route as AdminCategoriesRouteImport } from './routes/admin/categories'
 import { Route as AdminCourierRouteImport } from './routes/admin/courier'
@@ -141,6 +142,11 @@ const AdminAllApiRoute = AdminAllApiRouteImport.update({
 const AdminCustomerCareRoute = AdminCustomerCareRouteImport.update({
   id: '/admin/customer-care',
   path: '/admin/customer-care',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminAiAutoCallRoute = AdminAiAutoCallRouteImport.update({
+  id: '/admin/ai-auto-call',
+  path: '/admin/ai-auto-call',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminBannersRoute = AdminBannersRouteImport.update({
@@ -345,6 +351,7 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
+  '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -400,6 +407,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
+  '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -456,6 +464,7 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
+  '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -512,6 +521,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin/all-api'
     | '/admin/customer-care'
+    | '/admin/ai-auto-call'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -566,6 +576,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin/all-api'
     | '/admin/customer-care'
+    | '/admin/ai-auto-call'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -620,6 +631,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin/all-api'
     | '/admin/customer-care'
+    | '/admin/ai-auto-call'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -820,6 +832,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/all-api'
       fullPath: '/admin/all-api'
       preLoaderRoute: typeof AdminAllApiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/ai-auto-call': {
+      id: '/admin/ai-auto-call'
+      path: '/admin/ai-auto-call'
+      fullPath: '/admin/ai-auto-call'
+      preLoaderRoute: typeof AdminAiAutoCallRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/banners': {
@@ -1100,6 +1119,7 @@ const rootRouteChildren: RootRouteChildren = {
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   AdminAllApiRoute: AdminAllApiRoute,
   AdminCustomerCareRoute: AdminCustomerCareRoute,
+  AdminAiAutoCallRoute: AdminAiAutoCallRoute,
   AdminBannersRoute: AdminBannersRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
   AdminCourierRoute: AdminCourierRoute,
