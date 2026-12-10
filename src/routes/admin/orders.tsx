@@ -2265,9 +2265,10 @@ function OrdersTableRows({
                     if (label === "order_confirmed") { text = "কনফার্ম হয়েছে"; color = "text-emerald-700"; }
                     else if (label === "order_rejected") { text = "কাস্টমার ক্যানসেল অনুরোধ করেছে · যাচাই প্রয়োজন"; color = "text-rose-700"; }
                     else if (label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) { text = "রিসিভ করেনি"; color = "text-amber-700"; }
-                    else if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang") || label === "no_result") { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
+                    else if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang")) { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
+                    else if (label === "no_result") { text = "কল হয়েছে · নিশ্চিত ফলাফল পাওয়া যায়নি"; color = "text-amber-700"; }
                     else if (queue === "sending") { text = "কল চলছে"; color = "text-blue-700"; }
-                    else if (queue === "pending" || queue === "retry") { text = "কলের অপেক্ষায়"; color = "text-blue-700"; }
+                    else if (queue === "pending" || queue === "retry" || queue === "queued") { text = "কলের অপেক্ষায়"; color = "text-blue-700"; }
                     else if (queue === "failed") { text = "কল ব্যর্থ"; color = "text-slate-600"; }
                     else if (queue === "completed" && !label) { text = "কল সম্পন্ন · ফলাফল নেই"; color = "text-amber-700"; }
                     else return null;
