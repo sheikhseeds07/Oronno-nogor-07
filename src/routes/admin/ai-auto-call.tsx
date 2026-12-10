@@ -214,47 +214,39 @@ function AiAutoCallPage() {
             <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={orders.length > 0 && selectedOrders.length === orders.length} onChange={e => setSelectedOrders(e.target.checked ? orders.map(o => o.id) : [])} /> সব সিলেক্ট ({orders.length})</label>
             <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টি কল কিউতে দিন`}</button>
           </div>
-          <div className="mt-3 overflow-x-auto rounded-xl border border-slate-200">
-            {loadingEvents ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-emerald-700" /></div> : orders.length ? <table className="w-full min-w-[760px] border-collapse text-left">
-              <thead className="bg-slate-50">
-                <tr className="border-b border-slate-200 text-[11px] font-bold text-slate-500">
-                  <th className="w-10 px-3 py-3"></th>
-                  <th className="px-3 py-3">অর্ডার আইডি</th>
-                  <th className="px-3 py-3">কাস্টমারের নাম</th>
-                  <th className="px-3 py-3">প্রোডাক্টের নাম</th>
-                  <th className="px-3 py-3">ঠিকানা</th>
-                  <th className="whitespace-nowrap px-3 py-3 text-right">প্রাইস</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {orders.map(order => {
-                  const address = [order.customer_address, order.thana, order.district]
-                    .map(part => typeof part === "string" ? part.trim() : "")
-                    .filter(Boolean)
-                    .join(", ");
-                  const disabled = ["pending", "sending", "queued", "completed", "failed", "skipped"].includes(order.queue_status || "");
-                  return <tr key={order.id} className="align-top text-xs text-slate-700 transition-colors hover:bg-slate-50/70">
-                    <td className="px-3 py-3">
-                      <input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={disabled} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} aria-label="অর্ডার সিলেক্ট করুন" />
-                    </td>
-                    <td className="whitespace-nowrap px-3 py-3 font-bold text-slate-800">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</td>
-                    <td className="max-w-[150px] px-3 py-3">
-                      <div className="font-bold text-slate-800">{order.customer_name || "নাম নেই"}</div>
-                    </td>
-                    <td className="max-w-[230px] px-3 py-3">
-                      {order.items?.length ? <div className="space-y-1">
-                        {order.items.map((item, index) => <div key={`${order.id}-item-${index}`} className="break-words leading-4">
-                          <span className="font-semibold text-slate-700">{item.product_name || "নাম পাওয়া যায়নি"}</span>
-                          <span className="ml-1 whitespace-nowrap text-[10px] text-slate-500">× {Number(item.quantity) || 1}</span>
-                        </div>)}
-                      </div> : <span className="text-slate-400">প্রোডাক্ট নেই</span>}
-                    </td>
-                    <td className="max-w-[230px] px-3 py-3 leading-5 text-slate-600"><div className="whitespace-normal break-words">{address || "ঠিকানা দেওয়া নেই"}</div></td>
-                    <td className="whitespace-nowrap px-3 py-3 text-right font-extrabold text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</td>
-                  </tr>;
-                })}
-              </tbody>
-            </table> : <div className="py-10 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
+          <div className="mt-3 space-y-2">
+            {loadingEvents ? <div className="flex justify-center rounded-xl border border-slate-200 py-8"><Loader2 className="h-6 w-6 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
+              const address = [order.customer_address, order.thana, order.district]
+                .map(part => typeof part === "string" ? part.trim() : "")
+                .filter(Boolean)
+                .join(", ");
+              const status = getQueueLabel(order);
+              const StatusIcon = status.icon;
+              const disabled = ["pending", "sending", "queued", "completed", "failed", "skipped"].includes(order.queue_status || "");
+              const productSummary = order.items?.length
+                ? order.items.map(item => `${item.product_name || "নাম পাওয়া যায়নি"} ×${Number(item.quantity) || 1}`).join(" · ")
+                : "প্রোডাক্ট নেই";
+              return <article key={order.id} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-emerald-200 hover:bg-slate-50/50">
+                <div className="flex min-w-0 items-center gap-2">
+                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={disabled} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} aria-label="অর্ডার সিলেক্ট করুন" />
+                  <div className="min-w-0 flex-1 truncate text-xs font-extrabold text-slate-900">{order.customer_name || "নাম নেই"}</div>
+                  <span className="shrink-0 text-[10px] font-semibold text-slate-500">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</span>
+                  <span className="shrink-0 text-sm font-extrabold tabular-nums text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
+                </div>
+                <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pl-6 text-[11px] text-slate-500">
+                  <span className="font-semibold text-slate-700">{order.customer_phone || "ফোন নেই"}</span>
+                  <span className="text-slate-300">·</span>
+                  <span>{new Date(order.created_at).toLocaleString("bn-BD", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })}</span>
+                  <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${status.color}`}><StatusIcon className="h-3 w-3 shrink-0" /><span className="truncate">{status.label}</span></span>
+                </div>
+                <div className="mt-1 flex min-w-0 items-start gap-1 pl-6 text-[11px] leading-4 text-slate-600">
+                  <ShoppingBag className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
+                  <span className="min-w-0 flex-1 line-clamp-1" title={productSummary}>{productSummary}</span>
+                  <span className="hidden max-w-[38%] shrink-0 truncate text-slate-400 sm:block" title={address}>{address || "ঠিকানা নেই"}</span>
+                </div>
+                <div className="mt-0.5 truncate pl-6 text-[10px] text-slate-400 sm:hidden" title={address}>{address || "ঠিকানা নেই"}</div>
+              </article>;
+            }) : <div className="rounded-xl border border-slate-200 py-8 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
           </div>
           </div>
         </section>}
