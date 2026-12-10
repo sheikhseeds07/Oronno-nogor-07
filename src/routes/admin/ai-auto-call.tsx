@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { toImg } from "@/lib/img";
-import { SafeImage } from "@/components/SafeImage";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { useEffect, useState } from "react";
 import { PhoneCall, Settings2, ShoppingBag, KeyRound, Eye, EyeOff, Info, Clock3, Search, Webhook, Activity, CheckCircle2, PhoneMissed, PhoneOff, Ban, Copy, RefreshCw, Loader2, Save, ShieldCheck, MapPin, Package } from "lucide-react";
@@ -10,6 +9,12 @@ import { toast } from "sonner";
 export const Route = createFileRoute("/admin/ai-auto-call")({ component: AiAutoCallPage });
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10 placeholder:text-slate-400";
+
+function AiOrderProductImage({ src, alt }: { src: string; alt: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!src || failed) return null;
+  return <img src={toImg(src)} alt={alt} loading="lazy" onError={() => setFailed(true)} className="h-12 w-12 shrink-0 rounded-lg border border-slate-100 object-cover" />;
+}
 
 type AiOrder = {
   id: string; invoice_no: string | null; customer_name: string | null; customer_phone: string | null;
@@ -251,7 +256,7 @@ function AiAutoCallPage() {
                   </div>
                   {order.items?.length ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {order.items.map((item, index) => <div key={`${order.id}-item-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-2">
-                      {item.image_url ? <SafeImage src={toImg(item.image_url)} alt={item.product_name || "প্রোডাক্ট"} loading="lazy" className="h-12 w-12 shrink-0 rounded-lg border border-slate-100 object-cover" /> : null}
+                      {item.image_url ? <AiOrderProductImage src={item.image_url} alt={item.product_name || "প্রোডাক্ট"} /> : null}
                       <div className="min-w-0 flex-1">
                         <div className="break-words text-xs font-bold leading-5 text-slate-800">{item.product_name || "নাম পাওয়া যায়নি"}</div>
                         <div className="mt-0.5 text-[11px] font-medium text-slate-500">পরিমাণ: {Number(item.quantity) || 1}টি</div>
