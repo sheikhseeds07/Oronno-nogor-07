@@ -82,7 +82,7 @@ function AiAutoCallPage() {
         setAutoCall(Boolean(data.auto_call_enabled));
         setDelay(String(data.first_call_delay_minutes ?? 1));
         setAttempts(String(data.max_attempts ?? 1));
-        setRetry(String(data.retry_interval_minutes ?? 15));
+        setRetry(String(data.retry_interval_minutes ?? 1));
       })
       .catch((error) => { if (alive) toast.error(error?.message || "সেটিংস লোড করা যায়নি"); })
       .finally(() => { if (alive) setLoadingConfig(false); });
