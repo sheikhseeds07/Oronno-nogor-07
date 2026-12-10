@@ -134,10 +134,26 @@ Deno.serve(async (req) => {
       enqueuedCount = Number(data) || 0;
     }
 
+    // A worker interrupted after claiming an item must not silently leave it stuck.
+    // The provider request may already have reached Crisal, so flag it for review rather than resending blindly.
+    await admin.from("crisal_ai_call_queue").update({
+      status: "failed",
+      last_error: "Worker stopped while sending; provider acceptance is uncertain. Check Crisal session before retrying to avoid a duplicate call.",
+      updated_at: new Date().toISOString(),
+    }).eq("status", "sending").lt("updated_at", new Date(Date.now() - 15 * 60000).toISOString());
+
+    // Provider explicitly confirms HTTP 402 means no call was placed. Keep those orders retryable
+    // so they are picked up automatically after the Crisal balance is replenished.
+    await admin.from("crisal_ai_call_queue").update({
+      status: "retry",
+      next_attempt_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("status", "failed").or("last_error.ilike.%HTTP 402%,last_error.ilike.%Insufficient Balance%");
+
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
-      .order("next_attempt_at", { ascending: true }).limit(3);
+      .order("next_attempt_at", { ascending: true }).limit(1);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
 
     let sent = 0;
@@ -242,10 +258,12 @@ Deno.serve(async (req) => {
         }
       } else {
         const code = response.status;
-        const retryable = code === 429;
-        const retryAllowed = retryable && nextAttempt < cfg.max_attempts;
+        // 402 is an explicit no-call response; 429 is a rate-limit rejection.
+        // Retry these indefinitely at the configured interval so temporary balance/rate issues
+        // do not permanently drop an order. Other HTTP errors need human review.
+        const retryable = code === 402 || code === 429;
         await admin.from("crisal_ai_call_queue").update({
-          status: retryAllowed ? "retry" : "failed",
+          status: retryable ? "retry" : "failed",
           next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
           last_error: String(responseBody.message ?? responseBody.error ?? ("Crisal API HTTP " + code)).slice(0, 500),
           updated_at: new Date().toISOString(),
