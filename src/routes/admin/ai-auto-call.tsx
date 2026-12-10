@@ -207,42 +207,70 @@ function AiAutoCallPage() {
           </section>
 
           <button type="button" onClick={() => void saveConfig()} disabled={saving || loadingConfig} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? "সংরক্ষণ হচ্ছে..." : "সেটিংস সংরক্ষণ করুন"}</button>
-        </div> : <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold text-slate-900">ওয়েব পেন্ডিং অর্ডার</h2><p className="mt-1 text-xs text-slate-500">শুধু Website · Web Pending · Incomplete ও Message অর্ডার বাদ</p></div><button type="button" onClick={() => void loadOrders()} disabled={loadingEvents} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold text-slate-600 disabled:opacity-50">{loadingEvents ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} রিফ্রেশ</button></div>
-          <form className="mt-4 flex gap-2" onSubmit={e => { e.preventDefault(); void loadOrders(search); }}><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={inputClass + " pl-9"} value={search} onChange={e => setSearch(e.target.value)} placeholder="Order ID দিয়ে খুঁজুন" /></div><button className="rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white" type="submit">খুঁজুন</button></form>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3">
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={orders.length > 0 && selectedOrders.length === orders.length} onChange={e => setSelectedOrders(e.target.checked ? orders.map(o => o.id) : [])} /> সব সিলেক্ট ({orders.length})</label>
-            <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টি কল কিউতে দিন`}</button>
+        </div> : <section className="overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm">
+          <div className="relative overflow-hidden bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700 px-4 py-4 text-white sm:px-5">
+            <div className="pointer-events-none absolute -right-8 -top-12 h-36 w-36 rounded-full border-[18px] border-white/5" />
+            <div className="relative flex flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="rounded-xl border border-white/15 bg-white/10 p-2.5 shadow-inner"><ShoppingBag className="h-5 w-5 text-emerald-100" /></div>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h2 className="text-base font-extrabold tracking-wide sm:text-lg">ওয়েব পেন্ডিং অর্ডার</h2>
+                    <span className="rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 text-[11px] font-bold text-emerald-50">{orders.length} টি অর্ডার</span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-emerald-100/80">Website · Web Pending · Incomplete ও Message বাদ</p>
+                </div>
+              </div>
+              <button type="button" onClick={() => void loadOrders()} disabled={loadingEvents} className="flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-white/20 disabled:opacity-50">{loadingEvents ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} রিফ্রেশ</button>
+            </div>
           </div>
-          <div className="mt-2 space-y-1.5">
-            {loadingEvents ? <div className="flex justify-center rounded-lg border border-slate-200 py-6"><Loader2 className="h-5 w-5 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
-              const address = [order.customer_address, order.thana, order.district]
-                .map(part => typeof part === "string" ? part.trim() : "")
-                .filter(Boolean)
-                .join(", ");
-              const status = getQueueLabel(order);
-              const StatusIcon = status.icon;
-              const disabled = ["pending", "sending", "queued", "completed", "failed", "skipped"].includes(order.queue_status || "");
-              const productSummary = order.items?.length
-                ? order.items.map(item => `${item.product_name || "নাম নেই"} ×${Number(item.quantity) || 1}`).join(" · ")
-                : "প্রোডাক্ট নেই";
-              return <article key={order.id} className="rounded-lg border border-slate-200 bg-white px-2 py-1.5 transition-colors hover:border-emerald-200 hover:bg-emerald-50/20">
-                <div className="flex min-w-0 items-center gap-1.5">
-                  <input type="checkbox" className="h-3.5 w-3.5 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={disabled} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} aria-label="অর্ডার সিলেক্ট করুন" />
-                  <span className="shrink-0 text-[10px] font-bold text-slate-500">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</span>
-                  <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-slate-900">{order.customer_name || "নাম নেই"}</span>
-                  <span className={`inline-flex max-w-[48%] shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold ${status.color}`}><StatusIcon className="h-2.5 w-2.5 shrink-0" /><span className="truncate">{status.label}</span></span>
-                  <span className="shrink-0 text-[11px] font-extrabold tabular-nums text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
-                </div>
-                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 pl-5 text-[10px] leading-4 text-slate-500">
-                  <span className="shrink-0 font-semibold text-slate-600">{order.customer_phone || "ফোন নেই"}</span>
-                  <span className="shrink-0 text-slate-300">·</span>
-                  <span className="min-w-0 flex-1 truncate" title={address || "ঠিকানা নেই"}>{address || "ঠিকানা নেই"}</span>
-                  <span className="shrink-0 text-slate-300">·</span>
-                  <span className="min-w-0 max-w-[40%] shrink-0 truncate font-medium text-slate-700" title={productSummary}>{productSummary}</span>
-                </div>
-              </article>;
-            }) : <div className="rounded-lg border border-slate-200 py-6 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
+          <div className="space-y-3 p-3 sm:p-4">
+            <form className="flex gap-2" onSubmit={e => { e.preventDefault(); void loadOrders(search); }}>
+              <div className="relative min-w-0 flex-1">
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-emerald-700/60" />
+                <input className={inputClass + " border-slate-200 bg-slate-50/70 pl-9 focus:border-emerald-600 focus:bg-white"} value={search} onChange={e => setSearch(e.target.value)} placeholder="Order ID দিয়ে খুঁজুন" />
+              </div>
+              <button className="rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-900" type="submit">খুঁজুন</button>
+            </form>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-100 bg-emerald-50/70 px-3 py-2.5">
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" className="h-4 w-4 accent-emerald-700" checked={orders.length > 0 && selectedOrders.length === orders.length} onChange={e => setSelectedOrders(e.target.checked ? orders.map(o => o.id) : [])} /> সব সিলেক্ট <span className="text-slate-500">({orders.length})</span></label>
+              <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing} className="rounded-lg bg-emerald-800 px-3 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-900 disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টি কল কিউতে দিন`}</button>
+            </div>
+            <div className="space-y-2.5">
+              {loadingEvents ? <div className="flex justify-center rounded-xl border border-slate-200 py-8"><Loader2 className="h-5 w-5 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
+                const address = [order.customer_address, order.thana, order.district]
+                  .map(part => typeof part === "string" ? part.trim() : "")
+                  .filter(Boolean)
+                  .join(", ");
+                const status = getQueueLabel(order);
+                const StatusIcon = status.icon;
+                const disabled = ["pending", "sending", "queued", "completed", "failed", "skipped"].includes(order.queue_status || "");
+                const productSummary = order.items?.length
+                  ? order.items.map(item => `${item.product_name || "নাম নেই"} ×${Number(item.quantity) || 1}`).join(" · ")
+                  : "প্রোডাক্ট নেই";
+                return <article key={order.id} className="group rounded-xl border border-slate-200 bg-white p-3 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition duration-200 hover:border-emerald-200 hover:shadow-[0_5px_18px_rgba(16,120,80,0.09)] sm:p-3.5">
+                  <div className="flex min-w-0 items-start gap-2.5">
+                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={disabled} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} aria-label="অর্ডার সিলেক্ট করুন" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="text-[11px] font-extrabold tracking-wide text-emerald-800">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</span>
+                        <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${status.color}`}><StatusIcon className="h-3 w-3 shrink-0" /><span>{status.label}</span></span>
+                        <span className="ml-auto text-sm font-extrabold tabular-nums text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
+                      </div>
+                      <div className="mt-1.5 truncate text-sm font-extrabold text-slate-900">{order.customer_name || "নাম নেই"}</div>
+                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                        <span className="inline-flex items-center gap-1.5 font-semibold"><PhoneCall className="h-3.5 w-3.5 text-emerald-700" />{order.customer_phone || "ফোন নেই"}</span>
+                        <span className="inline-flex min-w-0 items-center gap-1.5"><span className="text-emerald-700">⌖</span><span className="truncate" title={address || "ঠিকানা নেই"}>{address || "ঠিকানা নেই"}</span></span>
+                      </div>
+                      <div className="mt-2 flex min-w-0 items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700">
+                        <ShoppingBag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                        <span className="min-w-0 break-words font-medium">{productSummary}</span>
+                      </div>
+                    </div>
+                  </div>
+                </article>;
+              }) : <div className="rounded-xl border border-dashed border-emerald-200 bg-emerald-50/30 py-8 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
+            </div>
           </div>
         </section>}
       </div>
