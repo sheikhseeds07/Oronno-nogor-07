@@ -3128,7 +3128,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     if (!messages.length) {
       const lines = text.replace(/\r/g, "").split("\n");
       for (const line of lines) {
-        const match = line.match(/^\s*\[([^\]]+)\]\s*(AGENT|ASSISTANT|AI|USER|CUSTOMER|કাস্টমার|গ্রাহক)\s*[:：]\s*(.*)$/i);
+        const match = line.match(/^\s*\[([^\]]+)\]\s*(AGENT|ASSISTANT|AI|USER|CUSTOMER|কাস্টমার|গ্রাহক)\s*[:：]\s*(.*)$/i);
         if (!match) continue;
         const speaker = /^(USER|CUSTOMER|কাস্টমার|গ্রাহক)$/i.test(match[2]) ? "customer" : "ai";
         append(speaker, match[1], match[3]);
