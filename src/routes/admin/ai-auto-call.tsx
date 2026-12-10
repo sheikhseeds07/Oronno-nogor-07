@@ -244,7 +244,6 @@ function AiAutoCallPage() {
               </article>;
             }) : <div className="rounded-lg border border-slate-200 py-6 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
           </div>
-          </div>
         </section>}
       </div>
     </AdminLayout>
