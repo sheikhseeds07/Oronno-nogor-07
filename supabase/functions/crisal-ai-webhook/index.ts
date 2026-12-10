@@ -96,22 +96,26 @@ Deno.serve(async (req) => {
       const disposition = String(callDisposition ?? "").trim().toLowerCase().replace(/[ -]/g, "_");
       const isNoAnswer = ["no_answer", "unanswered", "busy"].includes(disposition);
       const callDuration = Number(payload.duration_sec ?? 0);
-      // A connected call that the provider reports as customer_ended is NOT auto-retried.
-      // Recalling customers after they have already answered can annoy them; flag for review instead.
-      const isShortInterruptedCall = outcome === "called" &&
-        disposition === "customer_ended" && callDuration > 0 && callDuration <= 3;
+      const normalizedPostCallStatus = String(postCallStatus ?? "").trim().toLowerCase();
+      // A customer_ended call with no confirmation/result is an incomplete conversation,
+      // regardless of whether it lasted 2 seconds or 16 seconds. Retry it instead of
+      // silently marking the order completed; max_attempts still prevents endless calls.
+      const isUnresolvedCustomerEndedCall = outcome === "called" &&
+        disposition === "customer_ended" && callDuration > 0 &&
+        ["no_result", "needs_attention", "queued"].includes(normalizedPostCallStatus);
       // A provider-confirmed failed call with zero duration and no disposition did not produce a conversation.
-      // Retry it like a transient failure, but never retry ambiguous timeouts or calls with actual duration.
+      // Never retry ambiguous outbound API timeouts because Crisal may already have accepted them.
       const isConfirmedCallFailure = outcome === "failed" &&
         callDuration === 0 && !disposition;
-      const shouldRetry = outcome === "to_retry" || isNoAnswer || isConfirmedCallFailure || isShortInterruptedCall;
+      const shouldRetry = outcome === "to_retry" || isNoAnswer ||
+        isConfirmedCallFailure || isUnresolvedCustomerEndedCall;
       const maxAttempts = Number(settings?.max_attempts ?? 3);
       const retryMinutes = Number(settings?.retry_interval_minutes ?? 15);
       if (shouldRetry && queueRow.attempts < maxAttempts) {
         await admin.from("crisal_ai_call_queue").update({
           status: "retry",
           next_attempt_at: new Date(Date.now() + retryMinutes * 60000).toISOString(),
-          last_error: isShortInterruptedCall ? "Call connected but ended within 3 seconds; retry scheduled" : payload.error_reason == null ? (isNoAnswer ? "Customer did not answer; retry scheduled" : "Provider requested retry") : String(payload.error_reason).slice(0, 500),
+          last_error: isUnresolvedCustomerEndedCall ? "Call ended without confirmation/result; retry scheduled after configured interval" : payload.error_reason == null ? (isNoAnswer ? "Customer did not answer; retry scheduled" : "Provider requested retry") : String(payload.error_reason).slice(0, 500),
           session_id: null,
           updated_at: new Date().toISOString(),
         }).eq("id", queueRow.id);
@@ -119,14 +123,14 @@ Deno.serve(async (req) => {
         if (isNoAnswer && queueRow.attempts >= maxAttempts) {
           await admin.from("crisal_ai_call_events").update({ post_call_status: "no_answer" }).eq("session_id", sessionId);
         }
-        if (isShortInterruptedCall) {
+        if (isUnresolvedCustomerEndedCall) {
           await admin.from("crisal_ai_call_events").update({ post_call_status: "needs_attention" }).eq("session_id", sessionId);
         }
         await admin.from("crisal_ai_call_queue").update({
           status: outcome === "called" ? "completed" : "failed",
           updated_at: new Date().toISOString(),
-          last_error: isShortInterruptedCall
-            ? "Call connected but ended within 3 seconds; retry scheduled after configured interval"
+          last_error: isUnresolvedCustomerEndedCall
+            ? "Call ended without confirmation/result; maximum retry attempts reached"
             : isNoAnswer && queueRow.attempts >= maxAttempts
               ? "Customer did not answer after maximum call attempts"
               : payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
