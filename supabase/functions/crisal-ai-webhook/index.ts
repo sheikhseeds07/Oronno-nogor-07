@@ -150,12 +150,12 @@ Deno.serve(async (req) => {
         await admin.from("crisal_ai_call_queue").update({ status: "retry", next_attempt_at: new Date(Date.now() + 5 * 60000).toISOString(), last_error: "Could not read order items", updated_at: new Date().toISOString() }).eq("id", item.id);
         continue;
       }
-      const cartProducts: Array<{ product_name: string; product_price: number }> = [];
+      const cartProducts: Array<{ product_name: string; product_price: string }> = [];
       for (const p of products ?? []) {
         const qty = Math.max(0, Math.min(50, Number(p.quantity) || 0));
         const price = Number(p.price);
         if (!p.product_name || qty < 1 || !Number.isFinite(price) || price <= 0) continue;
-        for (let i = 0; i < qty; i++) cartProducts.push({ product_name: String(p.product_name).slice(0, 200), product_price: price });
+        for (let i = 0; i < qty; i++) cartProducts.push({ product_name: String(p.product_name).slice(0, 200), product_price: String(price) });
       }
       if (!cartProducts.length) {
         await admin.from("crisal_ai_call_queue").update({ status: "failed", last_error: "No valid paid products for Crisal API", updated_at: new Date().toISOString() }).eq("id", item.id);
@@ -167,7 +167,7 @@ Deno.serve(async (req) => {
         phone_number: String(order.customer_phone || ""),
         customer_name: String(order.customer_name || ""),
         ...(address ? { address } : {}),
-        delivery_cost: Math.max(0, Number(order.delivery_fee) || 0),
+        delivery_cost: String(Math.max(0, Number(order.delivery_fee) || 0)),
         order_id: String(order.invoice_no || order.id),
         cart_products: cartProducts,
       };
