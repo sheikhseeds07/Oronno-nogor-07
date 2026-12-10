@@ -216,16 +216,34 @@ function AiAutoCallPage() {
             {loadingEvents ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
               const result = getQueueLabel(order);
               const Icon = result.icon;
-              return <div key={order.id} className="flex gap-3 rounded-xl border border-slate-200 p-3">
-                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed","failed","skipped"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1"><div className="text-sm font-extrabold text-slate-800">#{order.invoice_no || order.id.slice(0,8).toUpperCase()}</div><div className="text-xs font-extrabold text-slate-800">৳{Number(order.total || 0).toLocaleString("en-US")}</div></div>
-                  <div className="mt-1 text-xs font-semibold text-slate-700">{order.customer_name || "নাম নেই"} <span className="font-normal text-slate-500">· {order.customer_phone || "নম্বর নেই"}</span></div>
-                  {order.items?.length ? <div className="mt-1 text-[11px] leading-4 text-slate-600">{order.items.map((item, idx) => <span key={idx}>{idx > 0 ? " · " : ""}{item.product_name}{Number(item.quantity) > 1 ? ` ×${item.quantity}` : ""}</span>)}</div> : <div className="mt-1 text-[11px] text-slate-400">পণ্যের তথ্য পাওয়া যায়নি</div>}
-                  <div className="mt-1 text-[11px] leading-4 text-slate-500">{[order.customer_address, order.thana, order.district].filter(Boolean).join(", ") || "ঠিকানা দেওয়া নেই"}</div>
-                  <div className="mt-1 text-[10px] font-medium text-slate-400">{new Date(order.created_at).toLocaleDateString("bn-BD", { day: "2-digit", month: "short", year: "numeric" })} · {new Date(order.created_at).toLocaleTimeString("bn-BD", { hour: "2-digit", minute: "2-digit" })}</div>
-                  <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold ${result.color}`}><Icon className="h-3.5 w-3.5" />{result.label}</div>
-                  {order.error_reason && <div className="mt-1 text-xs text-rose-600">Crisal-এর উত্তর: {order.error_reason}</div>}
+              return <div key={order.id} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
+                <div className="flex items-start gap-2.5">
+                  <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed","failed","skipped"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-extrabold leading-5 text-slate-900">{order.customer_name || "নাম নেই"}</div>
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-500">{order.customer_phone || "নম্বর নেই"} <span className="mx-1 text-slate-300">·</span> #{order.invoice_no || order.id.slice(0,8).toUpperCase()}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[10px] font-medium text-slate-400">{new Date(order.created_at).toLocaleDateString("bn-BD", { day: "2-digit", month: "short" })} · {new Date(order.created_at).toLocaleTimeString("bn-BD", { hour: "2-digit", minute: "2-digit" })}</div>
+                        <div className={`mt-1 inline-flex max-w-[170px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold leading-4 ${result.color}`}><Icon className="h-3 w-3 shrink-0" />{result.label}</div>
+                      </div>
+                    </div>
+                    <div className="mt-2 border-t border-slate-100 pt-2">
+                      <div className="mb-1 text-[9px] font-bold uppercase tracking-wide text-slate-400">পণ্যের বিবরণ</div>
+                      {order.items?.length ? <div className="space-y-0.5 text-xs font-semibold leading-4 text-slate-700">{order.items.map((item, idx) => <div key={idx}>{item.product_name}{Number(item.quantity) > 1 ? ` ×${item.quantity}` : ""}</div>)}</div> : <div className="text-[11px] text-slate-400">পণ্যের তথ্য পাওয়া যায়নি</div>}
+                    </div>
+                    <div className="mt-2 border-t border-slate-100 pt-2">
+                      <div className="mb-0.5 text-[9px] font-bold uppercase tracking-wide text-slate-400">ডেলিভারি ঠিকানা</div>
+                      <div className="text-[11px] leading-4 text-slate-600">{[order.customer_address, order.thana, order.district].filter(Boolean).join(", ") || "ঠিকানা দেওয়া নেই"}</div>
+                    </div>
+                    <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-2">
+                      <span className="text-[10px] font-medium text-slate-400">অর্ডারের মোট</span>
+                      <span className="text-sm font-extrabold text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
+                    </div>
+                    {order.error_reason && <div className="mt-1 rounded-md bg-rose-50 px-2 py-1 text-[10px] text-rose-700">Crisal-এর উত্তর: {order.error_reason}</div>}
+                  </div>
                 </div>
               </div>;
             }) : <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
