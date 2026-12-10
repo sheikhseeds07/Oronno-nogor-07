@@ -68,7 +68,7 @@ function AiAutoCallPage() {
     setAutoCall(Boolean(data.auto_call_enabled));
     setDelay(String(data.first_call_delay_minutes ?? 1));
     setAttempts(String(data.max_attempts ?? 1));
-    setRetry(String(data.retry_interval_minutes ?? 15));
+    setRetry(String(data.retry_interval_minutes ?? 1));
   };
 
   useEffect(() => {
@@ -194,7 +194,7 @@ function AiAutoCallPage() {
             <div className="grid gap-3 sm:grid-cols-3">
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">প্রথম কলের সময়</span><select className={inputClass} value={delay} onChange={e => setDelay(e.target.value)}><option value="1">১ মিনিট পর</option><option value="3">৩ মিনিট পর</option><option value="5">৫ মিনিট পর</option><option value="10">১০ মিনিট পর</option></select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">সর্বোচ্চ চেষ্টা</span><select className={inputClass} value={attempts} onChange={e => setAttempts(e.target.value)}><option value="1">১ বার</option><option value="2">২ বার</option><option value="3">৩ বার</option><option value="4">৪ বার</option><option value="5">৫ বার</option></select></label>
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি</span><select className={inputClass} value={retry} onChange={e => setRetry(e.target.value)}><option value="5">৫ মিনিট</option><option value="10">১০ মিনিট</option><option value="15">১৫ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি</span><select className={inputClass} value={retry} onChange={e => setRetry(e.target.value)}><option value="1">১ মিনিট</option><option value="5">৫ মিনিট</option><option value="10">১০ মিনিট</option><option value="15">১৫ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select></label>
             </div>
             <p className="mt-3 text-xs leading-5 text-slate-500">শুধু নতুন Website · Web Pending অর্ডার এই queue-তে যাবে। অর্ডার ট্যাবে থাকা ওয়েব পেন্ডিং অর্ডার বেছে ম্যানুয়াল কিউতে দিতে পারবেন। Incomplete ও Message অর্ডার বাদ থাকবে।</p>
           </section>
@@ -210,9 +210,8 @@ function AiAutoCallPage() {
           <form className="mt-4 flex gap-2" onSubmit={e => { e.preventDefault(); void loadOrders(search); }}><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={inputClass + " pl-9"} value={search} onChange={e => setSearch(e.target.value)} placeholder="Order ID দিয়ে খুঁজুন" /></div><button className="rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white" type="submit">খুঁজুন</button></form>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3">
             <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={orders.length > 0 && selectedOrders.length === orders.length} onChange={e => setSelectedOrders(e.target.checked ? orders.map(o => o.id) : [])} /> সব সিলেক্ট ({orders.length})</label>
-            <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing || !autoCall} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টি অটো কলে দিন`}</button>
+            <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টি কল কিউতে দিন`}</button>
           </div>
-          {!autoCall && <p className="mt-2 text-xs text-amber-700">অটো কল বন্ধ আছে। সেটআপ থেকে চালু করে সেভ করুন।</p>}
           <div className="mt-3 space-y-2">
             {loadingEvents ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
               const result = getQueueLabel(order);
