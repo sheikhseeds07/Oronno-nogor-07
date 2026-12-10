@@ -11,8 +11,9 @@ const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py
 
 type AiOrder = {
   id: string; invoice_no: string | null; customer_name: string | null; customer_phone: string | null;
-  total: number; created_at: string; queue_status: string | null; call_label: string | null;
-  error_reason: string | null;
+  total: number; created_at: string; customer_address?: string | null; thana?: string | null; district?: string | null;
+  items?: Array<{ product_name: string; quantity: number }>;
+  queue_status: string | null; call_label: string | null; error_reason: string | null;
 };
 
 function getQueueLabel(order: AiOrder) {
@@ -35,7 +36,14 @@ function getQueueLabel(order: AiOrder) {
 }
 
 function AiAutoCallPage() {
-  const [tab, setTab] = useState<"setup" | "orders">("setup");
+  const [tab, setTab] = useState<"setup" | "orders">(() => {
+    if (typeof window === "undefined") return "setup";
+    return window.sessionStorage.getItem("ai-auto-call-tab") === "orders" ? "orders" : "setup";
+  });
+  useEffect(() => {
+    if (typeof window !== "undefined") window.sessionStorage.setItem("ai-auto-call-tab", tab);
+  }, [tab]);
+
   const [showToken, setShowToken] = useState(false);
   const [token, setToken] = useState("");
   const [hasToken, setHasToken] = useState(false);
@@ -212,9 +220,11 @@ function AiAutoCallPage() {
               return <div key={order.id} className="flex gap-3 rounded-xl border border-slate-200 p-3">
                 <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed","failed","skipped"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} />
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center justify-between gap-1"><div className="text-sm font-extrabold text-slate-800">#{order.invoice_no || order.id.slice(0,8).toUpperCase()}</div><div className="text-xs font-bold text-slate-700">৳{Number(order.total || 0).toLocaleString("en-US")}</div></div>
-                  <div className="mt-1 text-xs text-slate-600">{order.customer_name || "নাম নেই"} · {order.customer_phone || "নম্বর নেই"}</div>
-                  <div className="mt-1 text-[11px] text-slate-400">{new Date(order.created_at).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</div>
+                  <div className="flex flex-wrap items-center justify-between gap-1"><div className="text-sm font-extrabold text-slate-800">#{order.invoice_no || order.id.slice(0,8).toUpperCase()}</div><div className="text-xs font-extrabold text-slate-800">৳{Number(order.total || 0).toLocaleString("en-US")}</div></div>
+                  <div className="mt-1 text-xs font-semibold text-slate-700">{order.customer_name || "নাম নেই"} <span className="font-normal text-slate-500">· {order.customer_phone || "নম্বর নেই"}</span></div>
+                  {order.items?.length ? <div className="mt-1 text-[11px] leading-4 text-slate-600">{order.items.map((item, idx) => <span key={idx}>{idx > 0 ? " · " : ""}{item.product_name}{Number(item.quantity) > 1 ? ` ×${item.quantity}` : ""}</span>)}</div> : <div className="mt-1 text-[11px] text-slate-400">পণ্যের তথ্য পাওয়া যায়নি</div>}
+                  <div className="mt-1 text-[11px] leading-4 text-slate-500">{[order.customer_address, order.thana, order.district].filter(Boolean).join(", ") || "ঠিকানা দেওয়া নেই"}</div>
+                  <div className="mt-1 text-[10px] font-medium text-slate-400">{new Date(order.created_at).toLocaleDateString("bn-BD", { day: "2-digit", month: "short", year: "numeric" })} · {new Date(order.created_at).toLocaleTimeString("bn-BD", { hour: "2-digit", minute: "2-digit" })}</div>
                   <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold ${result.color}`}><Icon className="h-3.5 w-3.5" />{result.label}</div>
                   {order.error_reason && <div className="mt-1 text-xs text-rose-600">Crisal-এর উত্তর: {order.error_reason}</div>}
                 </div>
