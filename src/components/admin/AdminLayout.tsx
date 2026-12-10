@@ -11,7 +11,7 @@ import { AdminOrderStability } from "@/components/admin/AdminOrderStability";
 import { PresswayyCard } from "@/components/admin/PresswayyCard";
 
 type SiteSettings = { site_name?: string; logo_url?: string; admin_header_announcement?: string; admin_header_announcement_enabled?: boolean };
-type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean; perm: keyof Permissions; tone: string };
+type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean; perm: keyof Permissions; tone: string; superAdminOnly?: boolean };
 const NAV: NavItem[] = [
   { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, perm: "dashboard", tone: "from-emerald-400 to-cyan-500" },
   { to: "/admin/orders", label: "Orders", icon: ShoppingBag, perm: "orders", tone: "from-blue-400 to-cyan-500" },
@@ -26,7 +26,7 @@ const NAV: NavItem[] = [
   { to: "/admin/order-division", label: "Order Division", icon: GitBranch, perm: "order_division", tone: "from-emerald-400 to-teal-600" },
   { to: "/admin/all-api", label: "All APIs", icon: Layers, perm: "all_api", tone: "from-indigo-400 to-violet-600" },
   { to: "/admin/customer-care", label: "Customer Care", icon: Headset, perm: "customer_care", tone: "from-emerald-400 to-teal-600" },
-  { to: "/admin/ai-auto-call", label: "AI Auto Call System", icon: PhoneCall, perm: "customer_care", tone: "from-green-400 to-emerald-600" },
+  { to: "/admin/ai-auto-call", label: "AI Auto Call System", icon: PhoneCall, perm: "settings", superAdminOnly: true, tone: "from-green-400 to-emerald-600" },
   { to: "/admin/settings", label: "Settings", icon: Settings, perm: "settings", tone: "from-slate-300 to-slate-500" },
 ];
 
@@ -52,7 +52,6 @@ const ROUTE_PERMS: { prefix: string; perm: keyof Permissions }[] = [
   { prefix: "/admin/employees", perm: "employees" },
   { prefix: "/admin/all-api", perm: "all_api" },
   { prefix: "/admin/customer-care", perm: "customer_care" },
-  { prefix: "/admin/ai-auto-call", perm: "customer_care" },
   { prefix: "/admin/integrations", perm: "all_api" },
   { prefix: "/admin/meta-ad-account", perm: "all_api" },
   { prefix: "/admin/courier", perm: "all_api" },
@@ -311,9 +310,9 @@ export function AdminLayout({ children, headerExtra }: { children: React.ReactNo
   }, [collapsed, mounted]);
   useEffect(() => { if (!initialized) return; if (!user) navigate({ to: "/login" as any }); }, [user, initialized, navigate]);
   // Denied page → silently land on the first module the CEO granted (no error screen).
-  const allowedNav = isSuperAdmin ? NAV : NAV.filter((n) => permissions[n.perm] === true || (n.perm === "customer_care" && isAdmin));
+  const allowedNav = isSuperAdmin ? NAV : NAV.filter((n) => !n.superAdminOnly && (permissions[n.perm] === true || (n.perm === "customer_care" && isAdmin)));
   const pagePerm = requiredPermFor(loc.pathname);
-  const pageAllowed = isSuperAdmin || (pagePerm !== null && (permissions[pagePerm] === true || (loc.pathname.startsWith("/admin/customer-care") && isAdmin) || (loc.pathname.startsWith("/admin/ai-auto-call") && isAdmin)));
+  const pageAllowed = isSuperAdmin || (pagePerm !== null && (permissions[pagePerm] === true || (loc.pathname.startsWith("/admin/customer-care") && isAdmin)));
   const firstAllowed = allowedNav[0]?.to;
   useEffect(() => {
     if (!initialized || !isStaff || pageAllowed || !firstAllowed) return;
