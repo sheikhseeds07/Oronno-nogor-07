@@ -6,12 +6,12 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
     "content-type": "application/json; charset=utf-8",
     "cache-control": "no-store",
     "access-control-allow-origin": "*",
-    "access-control-allow-headers": "authorization, apikey, content-type, x-client-info",
+    "access-control-allow-headers": "authorization, apikey, content-type, x-client-info, x-crisal-worker-token",
     "access-control-allow-methods": "POST, OPTIONS",
   },
 });
-
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const API_ENDPOINT = "https://console.crisalai.com/client/api/order-confirmation";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return json({ ok: true });
@@ -21,15 +21,14 @@ Deno.serve(async (req) => {
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!supabaseUrl || !serviceKey) return json({ error: "Server configuration missing" }, 500);
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-
   const url = new URL(req.url);
   const segments = url.pathname.split("/").filter(Boolean);
   const routeSecret = url.searchParams.get("token") || (segments.length >= 4 ? segments[segments.length - 1] : "");
 
-  // Provider callback: URL contains an unguessable, server-generated token.
+  // Provider webhook: the unguessable URL token is checked server-side.
   if (routeSecret && routeSecret !== "crisal-ai-webhook") {
-    const { data: config, error: configError } = await admin
-      .from("crisal_ai_webhook_config").select("webhook_token").eq("id", true).maybeSingle();
+    const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
+      .select("webhook_token").eq("id", true).maybeSingle();
     if (configError) return json({ error: "Webhook configuration unavailable" }, 500);
     if (!config?.webhook_token || routeSecret !== config.webhook_token) return json({ error: "Not found" }, 404);
 
@@ -40,7 +39,7 @@ Deno.serve(async (req) => {
       raw = parsed as Record<string, unknown>;
     } catch { return json({ error: "Invalid JSON" }, 400); }
 
-    const payload = (raw.data && typeof raw.data === "object" && !Array.isArray(raw.data))
+    const payload = raw.data && typeof raw.data === "object" && !Array.isArray(raw.data)
       ? raw.data as Record<string, unknown> : raw;
     const eventName = String(raw.event ?? raw.type ?? payload.event ?? payload.type ?? "");
     if (eventName && eventName !== "order_confirmation.completed") return json({ ok: true, ignored: true });
@@ -62,10 +61,7 @@ Deno.serve(async (req) => {
       } else if (uuidPattern.test(providerOrderId)) {
         const { data: byId } = await admin.from("orders").select("id,invoice_no")
           .eq("id", providerOrderId).maybeSingle();
-        if (byId) {
-          orderId = byId.id;
-          invoiceNo = byId.invoice_no;
-        }
+        if (byId) { orderId = byId.id; invoiceNo = byId.invoice_no; }
       }
     }
 
@@ -74,12 +70,8 @@ Deno.serve(async (req) => {
     const duration = Number(payload.duration_sec);
     const credits = Number(payload.credits_used);
     const { error: saveError } = await admin.from("crisal_ai_call_events").upsert({
-      order_id: orderId,
-      invoice_no: invoiceNo,
-      session_id: sessionId,
-      outcome,
-      post_call_status: postCallStatus,
-      call_disposition: callDisposition,
+      order_id: orderId, invoice_no: invoiceNo, session_id: sessionId, outcome,
+      post_call_status: postCallStatus, call_disposition: callDisposition,
       duration_sec: Number.isFinite(duration) && duration >= 0 ? Math.trunc(duration) : null,
       credits_used: Number.isFinite(credits) && credits >= 0 ? credits : null,
       error_reason: payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
@@ -87,11 +79,159 @@ Deno.serve(async (req) => {
     }, { onConflict: "session_id" });
     if (saveError) return json({ error: "Could not save call result" }, 500);
 
-    // Intentionally do not update orders.status, confirmed_at, tags, courier fields, or pixels.
+    const { data: queueRow } = await admin.from("crisal_ai_call_queue")
+      .select("id,attempts,order_id").eq("session_id", sessionId).maybeSingle();
+    if (queueRow) {
+      const { data: settings } = await admin.from("crisal_ai_webhook_config")
+        .select("max_attempts,retry_interval_minutes").eq("id", true).maybeSingle();
+      if (outcome === "to_retry" && queueRow.attempts < (settings?.max_attempts ?? 1)) {
+        await admin.from("crisal_ai_call_queue").update({
+          status: "retry",
+          next_attempt_at: new Date(Date.now() + (settings?.retry_interval_minutes ?? 15) * 60000).toISOString(),
+          last_error: payload.error_reason == null ? "Provider requested retry" : String(payload.error_reason).slice(0, 500),
+          session_id: null,
+          updated_at: new Date().toISOString(),
+        }).eq("id", queueRow.id);
+      } else {
+        await admin.from("crisal_ai_call_queue").update({
+          status: outcome === "called" ? "completed" : "failed",
+          updated_at: new Date().toISOString(),
+          last_error: payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
+        }).eq("id", queueRow.id);
+      }
+    }
+    // Never update orders.status, confirmed_at, courier fields, tags, or pixels.
     return json({ ok: true, saved: true, matched_order: Boolean(orderId) });
   }
 
-  // Admin-only dashboard requests. Authenticate the user's Supabase session and CEO role.
+  // Private scheduled worker. Its random token is held in the private config table and Vault.
+  const workerToken = req.headers.get("x-crisal-worker-token") || "";
+  if (workerToken) {
+    const { data: cfg, error: cfgError } = await admin.from("crisal_ai_webhook_config")
+      .select("worker_token,api_token,auto_call_enabled,enabled_at,first_call_delay_minutes,max_attempts,retry_interval_minutes")
+      .eq("id", true).maybeSingle();
+    if (cfgError) return json({ error: "Worker configuration unavailable" }, 500);
+    if (!cfg?.worker_token || workerToken !== cfg.worker_token) return json({ error: "Unauthorized" }, 401);
+    if (!cfg.auto_call_enabled || !cfg.api_token || !cfg.enabled_at) return json({ ok: true, skipped: "disabled_or_missing_token" });
+
+    const cutoff = new Date(Date.now() - cfg.first_call_delay_minutes * 60000).toISOString();
+    const { data: eligibleOrders, error: orderError } = await admin.from("orders")
+      .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,created_at,source,status")
+      .eq("source", "web").eq("status", "web_pending")
+      .gte("created_at", cfg.enabled_at).lte("created_at", cutoff)
+      .order("created_at", { ascending: true }).limit(100);
+    if (orderError) return json({ error: "Could not scan eligible orders" }, 500);
+
+    if (eligibleOrders?.length) {
+      const rows = eligibleOrders.map((o: Record<string, unknown>) => ({
+        order_id: o.id, invoice_no: o.invoice_no, status: "pending",
+        next_attempt_at: new Date().toISOString(),
+      }));
+      const { error: enqueueError } = await admin.from("crisal_ai_call_queue")
+        .upsert(rows, { onConflict: "order_id", ignoreDuplicates: true });
+      if (enqueueError) return json({ error: "Could not enqueue orders" }, 500);
+    }
+
+    const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
+      .select("id,order_id,invoice_no,attempts")
+      .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
+      .order("next_attempt_at", { ascending: true }).limit(20);
+    if (queueError) return json({ error: "Could not load call queue" }, 500);
+
+    let sent = 0;
+    for (const item of dueRows ?? []) {
+      const nextAttempt = Number(item.attempts || 0) + 1;
+      const { data: claimed } = await admin.from("crisal_ai_call_queue")
+        .update({ status: "sending", attempts: nextAttempt, updated_at: new Date().toISOString() })
+        .eq("id", item.id).in("status", ["pending", "retry"])
+        .select("id").maybeSingle();
+      if (!claimed) continue;
+
+      const { data: order } = await admin.from("orders")
+        .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,source,status")
+        .eq("id", item.order_id).maybeSingle();
+      if (!order || order.source !== "web" || order.status !== "web_pending") {
+        await admin.from("crisal_ai_call_queue").update({ status: "skipped", last_error: "Order no longer eligible (status/source changed)", updated_at: new Date().toISOString() }).eq("id", item.id);
+        continue;
+      }
+
+      const { data: products, error: productsError } = await admin.from("order_items")
+        .select("product_name,quantity,price").eq("order_id", order.id);
+      if (productsError) {
+        await admin.from("crisal_ai_call_queue").update({ status: "retry", next_attempt_at: new Date(Date.now() + 5 * 60000).toISOString(), last_error: "Could not read order items", updated_at: new Date().toISOString() }).eq("id", item.id);
+        continue;
+      }
+      const cartProducts: Array<{ product_name: string; product_price: number }> = [];
+      for (const p of products ?? []) {
+        const qty = Math.max(0, Math.min(50, Number(p.quantity) || 0));
+        const price = Number(p.price);
+        if (!p.product_name || qty < 1 || !Number.isFinite(price) || price <= 0) continue;
+        for (let i = 0; i < qty; i++) cartProducts.push({ product_name: String(p.product_name).slice(0, 200), product_price: price });
+      }
+      if (!cartProducts.length) {
+        await admin.from("crisal_ai_call_queue").update({ status: "failed", last_error: "No valid paid products for Crisal API", updated_at: new Date().toISOString() }).eq("id", item.id);
+        continue;
+      }
+
+      const address = [order.customer_address, order.thana, order.district].filter(Boolean).join(", ");
+      const requestBody = {
+        phone_number: String(order.customer_phone || ""),
+        customer_name: String(order.customer_name || ""),
+        ...(address ? { address } : {}),
+        delivery_cost: Math.max(0, Number(order.delivery_fee) || 0),
+        order_id: String(order.invoice_no || order.id),
+        cart_products: cartProducts,
+      };
+      let response: Response;
+      let responseBody: Record<string, unknown> = {};
+      try {
+        response = await fetch(API_ENDPOINT, {
+          method: "POST",
+          headers: { "content-type": "application/json", "authorization": "Bearer " + cfg.api_token },
+          body: JSON.stringify(requestBody),
+          signal: AbortSignal.timeout(15000),
+        });
+        const parsed = await response.json().catch(() => ({}));
+        responseBody = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+      } catch (error) {
+        const retryAllowed = nextAttempt < cfg.max_attempts;
+        await admin.from("crisal_ai_call_queue").update({
+          status: retryAllowed ? "retry" : "failed",
+          next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
+          last_error: String(error).slice(0, 500), updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
+        continue;
+      }
+
+      const sessionId = String(responseBody.session_id ?? "").trim();
+      if (response.ok && responseBody.ok === true && sessionId) {
+        const { error: queueSaveError } = await admin.from("crisal_ai_call_queue").update({
+          status: "queued", session_id: sessionId, last_error: null, updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
+        if (!queueSaveError) {
+          await admin.from("crisal_ai_call_events").upsert({
+            order_id: order.id, invoice_no: order.invoice_no, session_id: sessionId,
+            outcome: "to_retry", post_call_status: "queued", call_disposition: null,
+            duration_sec: null, credits_used: null, error_reason: null, received_at: new Date().toISOString(),
+          }, { onConflict: "session_id" });
+          sent++;
+        }
+      } else {
+        const code = response.status;
+        const retryable = code === 429 || code >= 500;
+        const retryAllowed = retryable && nextAttempt < cfg.max_attempts;
+        await admin.from("crisal_ai_call_queue").update({
+          status: retryAllowed ? "retry" : "failed",
+          next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
+          last_error: String(responseBody.message ?? responseBody.error ?? ("Crisal API HTTP " + code)).slice(0, 500),
+          updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
+      }
+    }
+    return json({ ok: true, scanned: eligibleOrders?.length ?? 0, sent });
+  }
+
+  // Admin-only dashboard requests.
   const authHeader = req.headers.get("authorization") || "";
   const accessToken = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
   if (!accessToken) return json({ error: "Unauthorized" }, 401);
@@ -111,13 +251,47 @@ Deno.serve(async (req) => {
   const action = String(body.action ?? "");
   if (action === "get_config") {
     const { data: config, error } = await admin.from("crisal_ai_webhook_config")
-      .select("webhook_token").eq("id", true).maybeSingle();
+      .select("webhook_token,api_token,auto_call_enabled,first_call_delay_minutes,max_attempts,retry_interval_minutes")
+      .eq("id", true).maybeSingle();
     if (error || !config?.webhook_token) return json({ error: "Webhook is not configured" }, 500);
     return json({
       ok: true,
-      webhook_url: `${supabaseUrl.replace(/\/$/, "")}/functions/v1/crisal-ai-webhook?token=${config.webhook_token}`,
+      webhook_url: supabaseUrl.replace(/\/$/, "") + "/functions/v1/crisal-ai-webhook?token=" + config.webhook_token,
       event: "order_confirmation.completed",
+      has_api_token: Boolean(config.api_token),
+      auto_call_enabled: config.auto_call_enabled,
+      first_call_delay_minutes: config.first_call_delay_minutes,
+      max_attempts: config.max_attempts,
+      retry_interval_minutes: config.retry_interval_minutes,
     });
+  }
+
+  if (action === "save_config") {
+    const apiToken = typeof body.api_token === "string" ? body.api_token.trim() : "";
+    const autoEnabled = body.auto_call_enabled === true;
+    const delay = Number(body.first_call_delay_minutes);
+    const attempts = Number(body.max_attempts);
+    const retry = Number(body.retry_interval_minutes);
+    if (!Number.isInteger(delay) || delay < 1 || delay > 60 ||
+        !Number.isInteger(attempts) || attempts < 1 || attempts > 5 ||
+        !Number.isInteger(retry) || retry < 5 || retry > 120) {
+      return json({ error: "Invalid call settings" }, 422);
+    }
+    const { data: current, error: readError } = await admin.from("crisal_ai_webhook_config")
+      .select("api_token,auto_call_enabled").eq("id", true).maybeSingle();
+    if (readError || !current) return json({ error: "Could not load current configuration" }, 500);
+    if (autoEnabled && !(apiToken || current.api_token)) return json({ error: "API Token সংরক্ষণ না করে অটো কল চালু করা যাবে না" }, 422);
+    const update: Record<string, unknown> = {
+      auto_call_enabled: autoEnabled,
+      first_call_delay_minutes: delay,
+      max_attempts: attempts,
+      retry_interval_minutes: retry,
+      enabled_at: autoEnabled && !current.auto_call_enabled ? new Date().toISOString() : autoEnabled ? undefined : null,
+    };
+    if (apiToken) update.api_token = apiToken;
+    const { error: saveError } = await admin.from("crisal_ai_webhook_config").update(update).eq("id", true);
+    if (saveError) return json({ error: "Could not save configuration" }, 500);
+    return json({ ok: true, has_api_token: Boolean(apiToken || current.api_token), auto_call_enabled: autoEnabled });
   }
 
   if (action === "list_events") {
@@ -125,11 +299,10 @@ Deno.serve(async (req) => {
     let query = admin.from("crisal_ai_call_events")
       .select("id,order_id,invoice_no,session_id,outcome,post_call_status,call_disposition,duration_sec,error_reason,received_at")
       .order("received_at", { ascending: false }).limit(100);
-    if (search) query = query.ilike("invoice_no", `%${search.replace(/[%_,]/g, "")}%`);
+    if (search) query = query.ilike("invoice_no", "%" + search.replace(/[%_,]/g, "") + "%");
     const { data, error } = await query;
     if (error) return json({ error: "Could not load call results" }, 500);
     return json({ ok: true, events: data ?? [] });
   }
-
   return json({ error: "Unsupported action" }, 400);
 });
