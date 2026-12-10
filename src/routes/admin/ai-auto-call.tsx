@@ -281,7 +281,7 @@ function AiAutoCallPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className="text-[11px] font-extrabold tracking-wide text-emerald-800">#{order.invoice_no || order.id.slice(0, 8).toUpperCase()}</span>
-                        <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold ${status.color}`}><StatusIcon className="h-3 w-3 shrink-0" /><span>{status.label}</span></span>
+                        <span className={`inline-flex h-10 w-[148px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-2 text-center font-bold leading-[1.15] ${status.color}`}><StatusIcon className="h-3 w-3 shrink-0" /><span className={`min-w-0 line-clamp-2 ${status.label.length > 32 ? "text-[8px]" : status.label.length > 20 ? "text-[9px]" : status.label.length > 13 ? "text-[10px]" : "text-[11px]"}`}>{status.label}</span></span>
                         <span className="ml-auto text-sm font-extrabold tabular-nums text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
                       </div>
                       <div className="mt-1.5 truncate text-sm font-extrabold text-slate-900">{order.customer_name || "নাম নেই"}</div>
