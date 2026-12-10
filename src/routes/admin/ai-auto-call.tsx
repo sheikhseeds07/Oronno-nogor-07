@@ -163,6 +163,7 @@ function AiAutoCallPage() {
               <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">API Endpoint</span><input className={inputClass + " font-mono text-xs"} readOnly value="https://console.crisalai.com/client/api/order-confirmation" /></label>
               <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">API Token</span><div className="relative"><input className={inputClass + " pr-12"} type={showToken ? "text" : "password"} autoComplete="new-password" value={token} onChange={e => setToken(e.target.value)} placeholder={hasToken ? "Token সংরক্ষিত আছে · পরিবর্তন করতে নতুন Token দিন" : "Crisal Dashboard-এর Bearer Token"} /><button type="button" onClick={() => setShowToken(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500">{showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></label>
               <div className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><ShieldCheck className="mr-1 inline h-4 w-4 text-emerald-700" /> Token শুধু সার্ভারে সংরক্ষিত হয়; ব্রাউজারে ফেরত পাঠানো হয় না। {hasToken ? "একটি Token সংরক্ষিত আছে।" : "এখনো Token সংরক্ষণ করা হয়নি।"}</div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800"><Info className="mr-1 inline h-4 w-4" /> Crisal-এর দেওয়া API ডকুমেন্টে ক্রেডিট/ব্যালেন্স দেখার কোনো endpoint নেই। তাই এখানে ব্যালেন্স সংখ্যা দেখানো যাচ্ছে না; রিচার্জের আগে Crisal Dashboard-এর Balance দেখুন। API থেকে 402 এলে সেটি insufficient balance হিসেবে ধরা হবে।</div>
             </div>
           </section>
 
@@ -205,7 +206,7 @@ function AiAutoCallPage() {
               const result = getQueueLabel(order);
               const Icon = result.icon;
               return <div key={order.id} className="flex gap-3 rounded-xl border border-slate-200 p-3">
-                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} />
+                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed","failed","skipped"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center justify-between gap-1"><div className="text-sm font-extrabold text-slate-800">#{order.invoice_no || order.id.slice(0,8).toUpperCase()}</div><div className="text-xs font-bold text-slate-700">৳{Number(order.total || 0).toLocaleString("en-US")}</div></div>
                   <div className="mt-1 text-xs text-slate-600">{order.customer_name || "নাম নেই"} · {order.customer_phone || "নম্বর নেই"}</div>
