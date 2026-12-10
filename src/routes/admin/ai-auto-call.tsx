@@ -29,6 +29,7 @@ function getQueueLabel(order: AiOrder) {
   if (label === "needs_attention" || label === "agent_ended") return { label: "কথোপকথন যাচাই প্রয়োজন", color: "text-amber-700 bg-amber-50", icon: Activity };
   if (label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) return { label: "কাস্টমার কল রিসিভ করেনি", color: "text-amber-700 bg-amber-50", icon: PhoneMissed };
   if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang")) return { label: "কাস্টমার কল সম্পূর্ণ হওয়ার আগে কেটে দিয়েছেন", color: "text-amber-700 bg-amber-50", icon: PhoneOff };
+  if (q === "skipped" && (err.includes("কুরিয়ার") || err.includes("courier"))) return { label: "কুরিয়ার শর্ত পূরণ হয়নি · AI কল হয়নি", color: "text-amber-700 bg-amber-50", icon: Ban };
   if (q === "sending") return { label: "কল হচ্ছে", color: "text-blue-700 bg-blue-50", icon: PhoneCall };
   if (q === "pending" || q === "retry") return { label: "কলের অপেক্ষায়", color: "text-blue-700 bg-blue-50", icon: Activity };
   if (q === "queued" || label === "queued") return { label: "কলের অনুরোধ পাঠানো হয়েছে", color: "text-blue-700 bg-blue-50", icon: Activity };
@@ -54,6 +55,8 @@ function AiAutoCallPage() {
   const [delay, setDelay] = useState("0");
   const [attempts, setAttempts] = useState("1");
   const [retry, setRetry] = useState("15");
+  const [courierMinRatio, setCourierMinRatio] = useState("80");
+  const [courierMinParcels, setCourierMinParcels] = useState("3");
   const [search, setSearch] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
   const [orders, setOrders] = useState<AiOrder[]>([]);
@@ -71,7 +74,9 @@ function AiAutoCallPage() {
     setAutoCall(Boolean(data.auto_call_enabled));
     setDelay(String(data.first_call_delay_minutes ?? 0));
     setAttempts(String(data.max_attempts ?? 1));
-    setRetry(String(data.retry_interval_minutes ?? 1));
+    setRetry(String(data.retry_interval_minutes ?? 15));
+    setCourierMinRatio(String(data.courier_min_delivery_ratio ?? 80));
+    setCourierMinParcels(String(data.courier_min_parcel_count ?? 3));
   };
 
   useEffect(() => {
@@ -85,7 +90,9 @@ function AiAutoCallPage() {
         setAutoCall(Boolean(data.auto_call_enabled));
         setDelay(String(data.first_call_delay_minutes ?? 1));
         setAttempts(String(data.max_attempts ?? 1));
-        setRetry(String(data.retry_interval_minutes ?? 1));
+        setRetry(String(data.retry_interval_minutes ?? 15));
+        setCourierMinRatio(String(data.courier_min_delivery_ratio ?? 80));
+        setCourierMinParcels(String(data.courier_min_parcel_count ?? 3));
       })
       .catch((error) => { if (alive) toast.error(error?.message || "সেটিংস লোড করা যায়নি"); })
       .finally(() => { if (alive) setLoadingConfig(false); });
@@ -138,6 +145,8 @@ function AiAutoCallPage() {
           first_call_delay_minutes: Number(delay),
           max_attempts: Number(attempts),
           retry_interval_minutes: Number(retry),
+          courier_min_delivery_ratio: Number(courierMinRatio),
+          courier_min_parcel_count: Number(courierMinParcels),
         },
       });
       if (error || !data?.ok) throw error || new Error(data?.error || "সেটিংস সংরক্ষণ করা যায়নি");
@@ -229,6 +238,14 @@ function AiAutoCallPage() {
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">প্রথম কলের সময়</span><select className={inputClass} value={delay} onChange={e => setDelay(e.target.value)}><option value="0">অর্ডার আসার সঙ্গে সঙ্গে</option><option value="1">১ মিনিট পর</option><option value="3">৩ মিনিট পর</option><option value="5">৫ মিনিট পর</option><option value="10">১০ মিনিট পর</option></select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">সর্বোচ্চ চেষ্টা</span><select className={inputClass} value={attempts} onChange={e => setAttempts(e.target.value)}><option value="1">১ বার</option><option value="2">২ বার</option><option value="3">৩ বার</option><option value="4">৪ বার</option><option value="5">৫ বার</option></select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি</span><select className={inputClass} value={retry} onChange={e => setRetry(e.target.value)}><option value="1">১ মিনিট</option><option value="5">৫ মিনিট</option><option value="10">১০ মিনিট</option><option value="15">১৫ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select></label>
+            </div>
+            <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3.5">
+              <div className="mb-3 flex items-center gap-2"><Activity className="h-4 w-4 text-emerald-700" /><h3 className="text-sm font-extrabold text-slate-800">কুরিয়ার রেশিও যাচাই · AI কলের আগে</h3></div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম ডেলিভারি রেশিও</span><select className={inputClass} value={courierMinRatio} onChange={e => setCourierMinRatio(e.target.value)}><option value="80">৮০% বা বেশি</option><option value="85">৮৫% বা বেশি</option><option value="90">৯০% বা বেশি</option><option value="95">৯৫% বা বেশি</option><option value="100">১০০%</option></select></label>
+                <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম পূর্বের পার্সেল</span><select className={inputClass} value={courierMinParcels} onChange={e => setCourierMinParcels(e.target.value)}><option value="3">কমপক্ষে ৩টি</option><option value="4">কমপক্ষে ৪টি</option><option value="5">কমপক্ষে ৫টি</option><option value="10">কমপক্ষে ১০টি</option></select></label>
+              </div>
+              <p className="mt-2 text-xs leading-5 text-slate-600">দুই শর্তই পূরণ হলে Crisal AI কল যাবে। কম রেশিও, ৩টির কম পার্সেল বা কোনো ইতিহাস না থাকলে AI কল হবে না; অর্ডার যাচাইয়ের জন্য আলাদা থাকবে। কুরিয়ার API সাময়িক ব্যর্থ হলে কল না দিয়ে পরে আবার যাচাই হবে।</p>
             </div>
             <p className="mt-3 text-xs leading-5 text-slate-500">শুধু নতুন Website · Web Pending অর্ডার এই queue-তে যাবে। অর্ডার ট্যাবে থাকা ওয়েব পেন্ডিং অর্ডার বেছে ম্যানুয়াল কিউতে দিতে পারবেন। Incomplete ও Message অর্ডার বাদ থাকবে।</p>
           </section>
