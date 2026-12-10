@@ -342,6 +342,13 @@ Deno.serve(async (req) => {
   }
 
   if (!(roles ?? []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "CEO access required" }, 403);
+  if (action === "reveal_api_token") {
+    const { data: config, error } = await admin.from("crisal_ai_webhook_config")
+      .select("api_token").eq("id", true).maybeSingle();
+    if (error) return json({ error: "Could not load API token" }, 500);
+    if (!config?.api_token) return json({ error: "API Token সংরক্ষিত নেই" }, 404);
+    return json({ ok: true, api_token: config.api_token });
+  }
   if (action === "get_config") {
     const { data: config, error } = await admin.from("crisal_ai_webhook_config")
       .select("webhook_token,api_token,auto_call_enabled,first_call_delay_minutes,max_attempts,retry_interval_minutes")
