@@ -9,23 +9,25 @@ export const Route = createFileRoute("/admin/ai-auto-call")({ component: AiAutoC
 
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/10 placeholder:text-slate-400";
 
-type CallEvent = {
-  id: string; order_id: string | null; invoice_no: string | null; session_id: string;
-  outcome: string; post_call_status: string | null; call_disposition: string | null;
-  duration_sec: number | null; error_reason: string | null; received_at: string;
+type AiOrder = {
+  id: string; invoice_no: string | null; customer_name: string | null; customer_phone: string | null;
+  total: number; created_at: string; queue_status: string | null; call_label: string | null;
+  error_reason: string | null;
 };
 
-function getOutcomeLabel(event: CallEvent) {
-  const post = (event.post_call_status || "").toLowerCase();
-  const disposition = (event.call_disposition || "").toLowerCase();
-  if (post === "queued") return { label: "কলের অনুরোধ পাঠানো হয়েছে · অপেক্ষমাণ", color: "text-blue-700 bg-blue-50", icon: Activity };
-  if (post === "order_confirmed") return { label: "AI কনফার্ম করেছে", color: "text-emerald-700 bg-emerald-50", icon: CheckCircle2 };
-  if (post === "order_rejected") return { label: "AI ক্যানসেল অনুরোধ পেয়েছে · মানব যাচাই প্রয়োজন", color: "text-rose-700 bg-rose-50", icon: Ban };
-  if (["no_answer", "unanswered", "busy", "not_answered"].some(v => disposition.includes(v))) return { label: "কাস্টমার কল রিসিভ করেনি", color: "text-amber-700 bg-amber-50", icon: PhoneMissed };
-  if (["hangup", "hang_up", "customer_hang", "disconnected_by_customer"].some(v => disposition.includes(v))) return { label: "কাস্টমার কল সম্পূর্ণ হওয়ার আগে কেটে দিয়েছেন", color: "text-amber-700 bg-amber-50", icon: PhoneOff };
-  if (event.outcome === "failed") return { label: "কল ব্যর্থ হয়েছে", color: "text-slate-700 bg-slate-100", icon: Activity };
-  if (post === "no_result") return { label: "কল হয়েছে · কোনো নিশ্চিত ফলাফল পাওয়া যায়নি", color: "text-amber-700 bg-amber-50", icon: PhoneMissed };
-  return { label: "কলের ফলাফল: " + (event.post_call_status || event.call_disposition || event.outcome), color: "text-slate-700 bg-slate-100", icon: Activity };
+function getQueueLabel(order: AiOrder) {
+  const q = (order.queue_status || "").toLowerCase();
+  const label = (order.call_label || "").toLowerCase();
+  if (label === "order_confirmed") return { label: "AI কনফার্ম করেছে", color: "text-emerald-700 bg-emerald-50", icon: CheckCircle2 };
+  if (label === "order_rejected") return { label: "AI ক্যানসেল অনুরোধ পেয়েছে · মানব যাচাই প্রয়োজন", color: "text-rose-700 bg-rose-50", icon: Ban };
+  if (label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) return { label: "কাস্টমার কল রিসিভ করেনি", color: "text-amber-700 bg-amber-50", icon: PhoneMissed };
+  if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang")) return { label: "কাস্টমার কল সম্পূর্ণ হওয়ার আগে কেটে দিয়েছেন", color: "text-amber-700 bg-amber-50", icon: PhoneOff };
+  if (q === "sending") return { label: "কল হচ্ছে", color: "text-blue-700 bg-blue-50", icon: PhoneCall };
+  if (q === "pending" || q === "retry") return { label: "কলের অপেক্ষায়", color: "text-blue-700 bg-blue-50", icon: Activity };
+  if (q === "queued" || label === "queued") return { label: "কলের অনুরোধ পাঠানো হয়েছে", color: "text-blue-700 bg-blue-50", icon: Activity };
+  if (q === "failed" || label === "failed") return { label: "কল ব্যর্থ হয়েছে", color: "text-slate-700 bg-slate-100", icon: Activity };
+  if (label === "no_result") return { label: "কল হয়েছে · নিশ্চিত ফলাফল পাওয়া যায়নি", color: "text-amber-700 bg-amber-50", icon: PhoneMissed };
+  return { label: "এখনো কল দেওয়া হয়নি", color: "text-slate-600 bg-slate-100", icon: Activity };
 }
 
 function AiAutoCallPage() {
@@ -39,9 +41,11 @@ function AiAutoCallPage() {
   const [retry, setRetry] = useState("15");
   const [search, setSearch] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
-  const [events, setEvents] = useState<CallEvent[]>([]);
+  const [orders, setOrders] = useState<AiOrder[]>([]);
+  const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [loadingConfig, setLoadingConfig] = useState(true);
   const [loadingEvents, setLoadingEvents] = useState(false);
+  const [queueing, setQueueing] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const loadConfig = async () => {
@@ -73,21 +77,39 @@ function AiAutoCallPage() {
     return () => { alive = false; };
   }, []);
 
-  const loadEvents = async (term = search) => {
+  const loadOrders = async (term = search) => {
     setLoadingEvents(true);
     try {
-      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", { body: { action: "list_events", search: term } });
-      if (error || !data?.ok) throw error || new Error(data?.error || "ফলাফল লোড করা যায়নি");
-      setEvents(Array.isArray(data.events) ? data.events : []);
+      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", { body: { action: "list_orders", search: term } });
+      if (error || !data?.ok) throw error || new Error(data?.error || "অর্ডার লোড করা যায়নি");
+      setOrders(Array.isArray(data.orders) ? data.orders : []);
+      setSelectedOrders([]);
     } catch (error: any) {
-      toast.error(error?.message || "AI কলের ফলাফল লোড করা যায়নি");
+      toast.error(error?.message || "ওয়েব পেন্ডিং অর্ডার লোড করা যায়নি");
     } finally {
       setLoadingEvents(false);
     }
   };
 
+  const queueSelected = async () => {
+    if (!selectedOrders.length) return;
+    setQueueing(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", {
+        body: { action: "queue_selected", order_ids: selectedOrders },
+      });
+      if (error || !data?.ok) throw error || new Error(data?.error || "অর্ডার কিউতে দেওয়া যায়নি");
+      toast.success(data.queued_count + "টি অর্ডার কলের কিউতে যোগ হয়েছে");
+      await loadOrders(search);
+    } catch (error: any) {
+      toast.error(error?.message || "অর্ডার কিউতে দেওয়া যায়নি");
+    } finally {
+      setQueueing(false);
+    }
+  };
+
   useEffect(() => {
-    if (tab === "orders") void loadEvents("");
+    if (tab === "orders") void loadOrders("");
   }, [tab]);
 
   const saveConfig = async () => {
@@ -161,7 +183,7 @@ function AiAutoCallPage() {
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">সর্বোচ্চ চেষ্টা</span><select className={inputClass} value={attempts} onChange={e => setAttempts(e.target.value)}><option value="1">১ বার</option><option value="2">২ বার</option><option value="3">৩ বার</option><option value="4">৪ বার</option><option value="5">৫ বার</option></select></label>
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি</span><select className={inputClass} value={retry} onChange={e => setRetry(e.target.value)}><option value="5">৫ মিনিট</option><option value="10">১০ মিনিট</option><option value="15">১৫ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select></label>
             </div>
-            <p className="mt-3 text-xs leading-5 text-slate-500">শুধু নতুন Website · Web Pending অর্ডার এই queue-তে যাবে। অটো কল চালু করার সময়ের আগের অর্ডার পাঠানো হবে না।</p>
+            <p className="mt-3 text-xs leading-5 text-slate-500">শুধু নতুন Website · Web Pending অর্ডার এই queue-তে যাবে। অর্ডার ট্যাবে থাকা ওয়েব পেন্ডিং অর্ডার বেছে ম্যানুয়াল কিউতে দিতে পারবেন। Incomplete ও Message অর্ডার বাদ থাকবে।</p>
           </section>
 
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
@@ -171,19 +193,28 @@ function AiAutoCallPage() {
 
           <button type="button" onClick={() => void saveConfig()} disabled={saving || loadingConfig} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? "সংরক্ষণ হচ্ছে..." : "সেটিংস সংরক্ষণ করুন"}</button>
         </div> : <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold text-slate-900">AI Call Orders</h2><p className="mt-1 text-xs text-slate-500">অর্ডার আইডির নিচে কলের ফলাফল · মূল Status অপরিবর্তিত</p></div><button type="button" onClick={() => void loadEvents()} disabled={loadingEvents} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold text-slate-600 disabled:opacity-50">{loadingEvents ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} রিফ্রেশ</button></div>
-          <form className="mt-4 flex gap-2" onSubmit={e => { e.preventDefault(); void loadEvents(search); }}><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={inputClass + " pl-9"} value={search} onChange={e => setSearch(e.target.value)} placeholder="Order ID দিয়ে খুঁজুন" /></div><button className="rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white" type="submit">খুঁজুন</button></form>
-          <div className="mt-4 space-y-2">
-            {loadingEvents ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-emerald-700" /></div> : events.length ? events.map(event => {
-              const result = getOutcomeLabel(event);
+          <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-extrabold text-slate-900">ওয়েব পেন্ডিং অর্ডার</h2><p className="mt-1 text-xs text-slate-500">শুধু Website · Web Pending · Incomplete ও Message অর্ডার বাদ</p></div><button type="button" onClick={() => void loadOrders()} disabled={loadingEvents} className="flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-bold text-slate-600 disabled:opacity-50">{loadingEvents ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} রিফ্রেশ</button></div>
+          <form className="mt-4 flex gap-2" onSubmit={e => { e.preventDefault(); void loadOrders(search); }}><div className="relative min-w-0 flex-1"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input className={inputClass + " pl-9"} value={search} onChange={e => setSearch(e.target.value)} placeholder="Order ID দিয়ে খুঁজুন" /></div><button className="rounded-xl bg-emerald-700 px-4 text-sm font-bold text-white" type="submit">খুঁজুন</button></form>
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-50 p-3">
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={orders.length > 0 && selectedOrders.length === orders.length} onChange={e => setSelectedOrders(e.target.checked ? orders.map(o => o.id) : [])} /> সব সিলেক্ট ({orders.length})</label>
+            <button type="button" onClick={() => void queueSelected()} disabled={!selectedOrders.length || queueing || !autoCall} className="rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white disabled:opacity-40">{queueing ? "কিউতে যাচ্ছে..." : `সিলেক্টেড ${selectedOrders.length}টি অটো কলে দিন`}</button>
+          </div>
+          {!autoCall && <p className="mt-2 text-xs text-amber-700">অটো কল বন্ধ আছে। সেটআপ থেকে চালু করে সেভ করুন।</p>}
+          <div className="mt-3 space-y-2">
+            {loadingEvents ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
+              const result = getQueueLabel(order);
               const Icon = result.icon;
-              return <div key={event.id} className="rounded-xl border border-slate-200 p-3">
-                <div className="text-sm font-extrabold text-slate-800">#{event.invoice_no || (event.order_id ? event.order_id.slice(0, 8).toUpperCase() : "অর্ডার আইডি পাওয়া যায়নি")}</div>
-                <div className="mt-1 text-[11px] text-slate-400">{new Date(event.received_at).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</div>
-                <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold ${result.color}`}><Icon className="h-3.5 w-3.5" />{result.label}</div>
-                {event.error_reason && <div className="mt-2 text-xs text-slate-500">কারণ: {event.error_reason}</div>}
+              return <div key={order.id} className="flex gap-3 rounded-xl border border-slate-200 p-3">
+                <input type="checkbox" className="mt-1 h-4 w-4 shrink-0" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center justify-between gap-1"><div className="text-sm font-extrabold text-slate-800">#{order.invoice_no || order.id.slice(0,8).toUpperCase()}</div><div className="text-xs font-bold text-slate-700">৳{Number(order.total || 0).toLocaleString("en-US")}</div></div>
+                  <div className="mt-1 text-xs text-slate-600">{order.customer_name || "নাম নেই"} · {order.customer_phone || "নম্বর নেই"}</div>
+                  <div className="mt-1 text-[11px] text-slate-400">{new Date(order.created_at).toLocaleString("bn-BD", { dateStyle: "medium", timeStyle: "short" })}</div>
+                  <div className={`mt-2 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-bold ${result.color}`}><Icon className="h-3.5 w-3.5" />{result.label}</div>
+                  {order.error_reason && <div className="mt-1 text-xs text-rose-600">কারণ: {order.error_reason}</div>}
+                </div>
               </div>;
-            }) : <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">এখনো কোনো AI কলের ফলাফল আসেনি।</div>}
+            }) : <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
           </div>
         </section>}
       </div>
