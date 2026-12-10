@@ -3,7 +3,7 @@ import { toImg } from "@/lib/img";
 import { SafeImage } from "@/components/SafeImage";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { useEffect, useState } from "react";
-import { PhoneCall, Settings2, ShoppingBag, KeyRound, Eye, EyeOff, Info, Clock3, Search, Webhook, Activity, CheckCircle2, PhoneMissed, PhoneOff, Ban, Copy, RefreshCw, Loader2, Save, ShieldCheck } from "lucide-react";
+import { PhoneCall, Settings2, ShoppingBag, KeyRound, Eye, EyeOff, Info, Clock3, Search, Webhook, Activity, CheckCircle2, PhoneMissed, PhoneOff, Ban, Copy, RefreshCw, Loader2, Save, ShieldCheck, MapPin, Package } from "lucide-react";
 import { supabase } from "@/lib/personal-supabase/client";
 import { toast } from "sonner";
 
@@ -218,30 +218,57 @@ function AiAutoCallPage() {
             {loadingEvents ? <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-emerald-700" /></div> : orders.length ? orders.map(order => {
               const result = getQueueLabel(order);
               const Icon = result.icon;
-              return <div key={order.id} className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 shadow-sm">
-                <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-                  <input type="checkbox" className="h-4 w-4 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed","failed","skipped"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} />
-                  <div className="min-w-0 flex-1 basis-[180px]">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="truncate text-xs font-extrabold text-slate-900">{order.customer_name || "নাম নেই"}</span>
-                      <span className="shrink-0 text-[10px] text-slate-500">{order.customer_phone || "নম্বর নেই"}</span>
+              const address = [order.customer_address, order.thana, order.district]
+                .map(part => typeof part === "string" ? part.trim() : "")
+                .filter(Boolean)
+                .join(", ");
+              return <article key={order.id} className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
+                <div className="flex flex-wrap items-start justify-between gap-3 p-3.5 sm:p-4">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                    <input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-emerald-700" checked={selectedOrders.includes(order.id)} disabled={["pending","sending","queued","completed","failed","skipped"].includes(order.queue_status || "")} onChange={e => setSelectedOrders(old => e.target.checked ? [...old, order.id] : old.filter(id => id !== order.id))} aria-label="অর্ডার সিলেক্ট করুন" />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <h3 className="text-sm font-extrabold text-slate-900">{order.customer_name || "নাম নেই"}</h3>
+                        <span className="text-xs font-semibold text-slate-600">{order.customer_phone || "নম্বর নেই"}</span>
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-500">
+                        <span className="font-semibold text-slate-600">#{order.invoice_no || order.id.slice(0,8).toUpperCase()}</span>
+                        <span>·</span>
+                        <span>{new Date(order.created_at).toLocaleString("bn-BD", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}</span>
+                      </div>
                     </div>
-                    <div className="text-[10px] text-slate-400">#{order.invoice_no || order.id.slice(0,8).toUpperCase()} · {new Date(order.created_at).toLocaleDateString("bn-BD", { day: "2-digit", month: "short" })}</div>
                   </div>
-                  <div className="flex min-w-0 flex-1 basis-[230px] items-center gap-2">
-                    {order.items?.[0]?.image_url ? <SafeImage src={toImg(order.items[0].image_url)} alt="" className="h-9 w-9 shrink-0 rounded-md border border-slate-100 object-cover" /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-slate-100 text-slate-400"><ShoppingBag className="h-4 w-4" /></div>}
-                    <div className="min-w-0">
-                      <div className="truncate text-[11px] font-semibold text-slate-700">{order.items?.length ? order.items.map(item => item.product_name + (Number(item.quantity) > 1 ? " ×" + item.quantity : "")).join(", ") : "পণ্যের তথ্য নেই"}</div>
-                      <div className="truncate text-[10px] text-slate-500">{[order.customer_address, order.thana, order.district].filter(Boolean).join(", ") || "ঠিকানা দেওয়া নেই"}</div>
-                    </div>
-                  </div>
-                  <div className="ml-auto flex shrink-0 items-center gap-2">
-                    <span className={`inline-flex max-w-[160px] items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold leading-4 ${result.color}`}><Icon className="h-3 w-3 shrink-0" />{result.label}</span>
-                    <span className="whitespace-nowrap text-xs font-extrabold text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
+                  <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 pl-7 sm:pl-0">
+                    <span className={`inline-flex max-w-[220px] items-center gap-1.5 rounded-full border px-2.5 py-1 text-[10px] font-bold leading-4 ${result.color}`}><Icon className="h-3 w-3 shrink-0" />{result.label}</span>
+                    <span className="whitespace-nowrap text-sm font-extrabold text-slate-900">৳{Number(order.total || 0).toLocaleString("en-US")}</span>
                   </div>
                 </div>
-                {order.error_reason && <div className="mt-1 text-[10px] text-rose-700">Crisal-এর উত্তর: {order.error_reason}</div>}
-              </div>;
+
+                <div className="border-t border-slate-100 bg-slate-50/60 px-3.5 py-3 sm:px-4">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-600"><Package className="h-3.5 w-3.5 text-emerald-700" /> অর্ডারের প্রোডাক্ট</div>
+                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-500 ring-1 ring-slate-200">{order.items?.length || 0}টি</span>
+                  </div>
+                  {order.items?.length ? <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {order.items.map((item, index) => <div key={`${order.id}-item-${index}`} className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200/80 bg-white p-2">
+                      {item.image_url ? <SafeImage src={toImg(item.image_url)} alt={item.product_name || "প্রোডাক্ট"} loading="lazy" className="h-12 w-12 shrink-0 rounded-lg border border-slate-100 object-cover" /> : null}
+                      <div className="min-w-0 flex-1">
+                        <div className="break-words text-xs font-bold leading-5 text-slate-800">{item.product_name || "নাম পাওয়া যায়নি"}</div>
+                        <div className="mt-0.5 text-[11px] font-medium text-slate-500">পরিমাণ: {Number(item.quantity) || 1}টি</div>
+                      </div>
+                    </div>)}
+                  </div> : <div className="rounded-lg border border-dashed border-slate-200 bg-white px-3 py-3 text-xs text-slate-500">এই অর্ডারের প্রোডাক্টের তথ্য পাওয়া যায়নি।</div>}
+                </div>
+
+                <div className="flex items-start gap-2.5 border-t border-slate-100 px-3.5 py-3 sm:px-4">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                  <div className="min-w-0 flex-1">
+                    <div className="text-[10px] font-bold uppercase tracking-wide text-slate-500">ডেলিভারি ঠিকানা</div>
+                    <div className="mt-0.5 whitespace-normal break-words text-xs leading-5 text-slate-700">{address || "ঠিকানা দেওয়া নেই"}</div>
+                  </div>
+                </div>
+                {order.error_reason && <div className="border-t border-rose-100 bg-rose-50 px-4 py-2 text-[11px] text-rose-700">Crisal-এর উত্তর: {order.error_reason}</div>}
+              </article>;
             }) : <div className="rounded-xl border border-dashed border-slate-300 py-10 text-center text-sm text-slate-500">এখন কোনো ওয়েব পেন্ডিং অর্ডার নেই।</div>}
           </div>
         </section>}
