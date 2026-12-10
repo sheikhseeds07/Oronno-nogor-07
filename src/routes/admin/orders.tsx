@@ -769,7 +769,7 @@ function OrdersTable({
         body: { action: "order_call_statuses", order_ids: visibleOrderIds },
       });
       if (error || !data?.ok) throw error || new Error(data?.error || "কলের স্ট্যাটাস লোড করা যায়নি");
-      return data.statuses as Array<{ order_id: string; queue_status: string | null; attempts: number; call_label: string | null; error_reason: string | null }>;
+      return data.statuses as Array<{ order_id: string; queue_status: string | null; attempts: number; call_label: string | null; call_disposition: string | null; error_reason: string | null }>;
     },
   });
   const aiCallStatusMap = useMemo(
@@ -2203,7 +2203,7 @@ function OrdersTableRows({
   lockMap?: Map<string, { user_id: string; user_name: string }>;
   currentUserId?: string | null;
   creatorMap?: Map<string, string>;
-  aiCallStatusMap: Map<string, { order_id: string; queue_status: string | null; attempts: number; call_label: string | null; error_reason: string | null }>;
+  aiCallStatusMap: Map<string, { order_id: string; queue_status: string | null; attempts: number; call_label: string | null; call_disposition: string | null; error_reason: string | null }>;
 }) {
   const isWeb = mode === "web";
   const isList = mode === "list";
