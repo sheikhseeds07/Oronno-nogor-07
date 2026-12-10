@@ -3497,7 +3497,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                   className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-extrabold transition ${aiCallOpen ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-700 hover:border-emerald-300 hover:text-emerald-800"}`}
                 >
                   <Headphones className="h-3.5 w-3.5" />
-                  AI কথোপকথন
+                  কল রেকর্ড শুনুন
                 </button>
                 {aiCallOpen && (
                   <div className="absolute left-0 z-[80] mt-1.5 w-[320px] max-w-[calc(100vw-24px)] overflow-hidden rounded-lg border border-emerald-200 bg-white shadow-xl">
