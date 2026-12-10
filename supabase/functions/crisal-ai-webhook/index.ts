@@ -96,15 +96,15 @@ Deno.serve(async (req) => {
       const disposition = String(callDisposition ?? "").trim().toLowerCase().replace(/[ -]/g, "_");
       const isNoAnswer = ["no_answer", "unanswered", "busy"].includes(disposition);
       const callDuration = Number(payload.duration_sec ?? 0);
-      // A call connected but ended almost immediately (e.g. greeting-only, <=3s) is treated
-      // as an interrupted conversation and retried, so the order is not silently lost.
+      // A connected call that the provider reports as customer_ended is NOT auto-retried.
+      // Recalling customers after they have already answered can annoy them; flag for review instead.
       const isShortInterruptedCall = outcome === "called" &&
         disposition === "customer_ended" && callDuration > 0 && callDuration <= 3;
       // A provider-confirmed failed call with zero duration and no disposition did not produce a conversation.
       // Retry it like a transient failure, but never retry ambiguous timeouts or calls with actual duration.
       const isConfirmedCallFailure = outcome === "failed" &&
         callDuration === 0 && !disposition;
-      const shouldRetry = outcome === "to_retry" || isNoAnswer || isConfirmedCallFailure || isShortInterruptedCall;
+      const shouldRetry = outcome === "to_retry" || isNoAnswer || isConfirmedCallFailure;
       const maxAttempts = Number(settings?.max_attempts ?? 3);
       const retryMinutes = Number(settings?.retry_interval_minutes ?? 15);
       if (shouldRetry && queueRow.attempts < maxAttempts) {
@@ -119,15 +119,17 @@ Deno.serve(async (req) => {
         if (isNoAnswer && queueRow.attempts >= maxAttempts) {
           await admin.from("crisal_ai_call_events").update({ post_call_status: "no_answer" }).eq("session_id", sessionId);
         }
-        if (isShortInterruptedCall && queueRow.attempts >= maxAttempts) {
+        if (isShortInterruptedCall) {
           await admin.from("crisal_ai_call_events").update({ post_call_status: "needs_attention" }).eq("session_id", sessionId);
         }
         await admin.from("crisal_ai_call_queue").update({
           status: outcome === "called" ? "completed" : "failed",
           updated_at: new Date().toISOString(),
-          last_error: isNoAnswer && queueRow.attempts >= maxAttempts
-            ? "Customer did not answer after maximum call attempts"
-            : payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
+          last_error: isShortInterruptedCall
+            ? "Call connected but ended within 3 seconds; no automatic redial to avoid disturbing the customer. Review Crisal transcript/recording."
+            : isNoAnswer && queueRow.attempts >= maxAttempts
+              ? "Customer did not answer after maximum call attempts"
+              : payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
         }).eq("id", queueRow.id);
       }
     }
@@ -321,7 +323,7 @@ Deno.serve(async (req) => {
               earlyDisposition === "customer_ended" && earlyDuration > 0 && earlyDuration <= 3;
             const earlyConfirmedFailure = earlyEvent.outcome === "failed" &&
               earlyDuration === 0 && !earlyDisposition;
-            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer || earlyConfirmedFailure || earlyShortInterruptedCall) && nextAttempt < cfg.max_attempts) {
+            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer || earlyConfirmedFailure) && nextAttempt < cfg.max_attempts) {
               await admin.from("crisal_ai_call_queue").update({
                 status: "retry", session_id: null,
                 next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
@@ -332,14 +334,16 @@ Deno.serve(async (req) => {
               if (earlyNoAnswer && nextAttempt >= cfg.max_attempts) {
                 await admin.from("crisal_ai_call_events").update({ post_call_status: "no_answer" }).eq("session_id", sessionId);
               }
-              if (earlyShortInterruptedCall && nextAttempt >= cfg.max_attempts) {
+              if (earlyShortInterruptedCall) {
                 await admin.from("crisal_ai_call_events").update({ post_call_status: "needs_attention" }).eq("session_id", sessionId);
               }
               await admin.from("crisal_ai_call_queue").update({
                 status: earlyEvent.outcome === "called" ? "completed" : "failed",
-                last_error: earlyNoAnswer && nextAttempt >= cfg.max_attempts
-                  ? "Customer did not answer after maximum call attempts"
-                  : earlyEvent.error_reason || null,
+                last_error: earlyShortInterruptedCall
+                  ? "Call connected but ended within 3 seconds; no automatic redial to avoid disturbing the customer. Review Crisal transcript/recording."
+                  : earlyNoAnswer && nextAttempt >= cfg.max_attempts
+                    ? "Customer did not answer after maximum call attempts"
+                    : earlyEvent.error_reason || null,
                 updated_at: new Date().toISOString(),
               }).eq("id", item.id);
             }
