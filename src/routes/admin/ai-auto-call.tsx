@@ -288,7 +288,7 @@ function AiAutoCallPage() {
                   .join(", ");
                 const status = getQueueLabel(order);
                 const StatusIcon = status.icon;
-                const disabled = order.queue_status === "sending";
+                const disabled = ["pending", "sending", "queued", "retry"].includes(order.queue_status || "");
                 const productSummary = order.items?.length
                   ? order.items.map(item => `${item.product_name || "নাম নেই"} ×${Number(item.quantity) || 1}`).join(" · ")
                   : "প্রোডাক্ট নেই";
