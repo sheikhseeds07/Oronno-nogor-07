@@ -1376,6 +1376,7 @@ function OrdersTable({
           lockMap={lockMap}
           currentUserId={currentUserId}
           creatorMap={creatorMap}
+          aiCallStatusMap={aiCallStatusMap}
           empty={isIncomplete ? "কোনো ইনকমপ্লিট অর্ডার নেই — কাস্টমার চেকআউটে ফোন দিয়ে অর্ডার শেষ না করলে এখানে আসবে" : (search ? `"${search}" এর সাথে মিলে এমন কোনো অর্ডার নেই` : "কোনো অর্ডার নেই")}
         />
 
@@ -2189,7 +2190,7 @@ function AmountSelectPopover({
 function OrdersTableRows({
   orders, loading, mode, onOpen, empty,
   selectedIds, onToggleOne, onToggleAll, allChecked, headerExtra,
-  lockMap, currentUserId, creatorMap,
+  lockMap, currentUserId, creatorMap, aiCallStatusMap,
 }: {
   orders: OrderRow[]; loading?: boolean; mode?: "web" | "list";
   onOpen: (id: string) => void;
@@ -2202,6 +2203,7 @@ function OrdersTableRows({
   lockMap?: Map<string, { user_id: string; user_name: string }>;
   currentUserId?: string | null;
   creatorMap?: Map<string, string>;
+  aiCallStatusMap: Map<string, { order_id: string; queue_status: string | null; attempts: number; call_label: string | null; error_reason: string | null }>;
 }) {
   const isWeb = mode === "web";
   const isList = mode === "list";
