@@ -757,19 +757,31 @@ function OrdersTable({
   });
   const orders = orderResult?.rows ?? [];
 
-  // Fetch Crisal call results once for the visible page, never once per order.
-  const visibleOrderIds = orders.filter((o) => !String(o.id).startsWith("inc:")).map((o) => o.id);
+  // Fetch Crisal statuses in bounded batches. The Edge Function accepts at most
+  // 100 UUIDs per request; larger page sizes must not fail the entire badge lookup.
+  const visibleOrderIds = Array.from(new Set(
+    orders.map((o) => String(o.id)).filter((id) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    ),
+  ));
   const { data: aiCallStatusData } = useQuery({
     queryKey: ["crisal-order-call-status", visibleOrderIds.join(",")],
     enabled: visibleOrderIds.length > 0,
     staleTime: 30_000,
     refetchInterval: false,
     queryFn: async () => {
-      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", {
-        body: { action: "order_call_statuses", order_ids: visibleOrderIds },
-      });
-      if (error || !data?.ok) throw error || new Error(data?.error || "কলের স্ট্যাটাস লোড করা যায়নি");
-      return data.statuses as Array<{ order_id: string; queue_status: string | null; attempts: number; call_label: string | null; call_disposition: string | null; error_reason: string | null }>;
+      const batches: string[][] = [];
+      for (let i = 0; i < visibleOrderIds.length; i += 100) {
+        batches.push(visibleOrderIds.slice(i, i + 100));
+      }
+      const results = await Promise.all(batches.map(async (order_ids) => {
+        const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", {
+          body: { action: "order_call_statuses", order_ids },
+        });
+        if (error || !data?.ok) throw error || new Error(data?.error || "কলের স্ট্যাটাস লোড করা যায়নি");
+        return data.statuses as Array<{ order_id: string; queue_status: string | null; attempts: number; call_label: string | null; call_disposition: string | null; error_reason: string | null }>;
+      }));
+      return results.flat();
     },
   });
   const aiCallStatusMap = useMemo(
