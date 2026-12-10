@@ -3002,6 +3002,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const [actionHistoryOpen, setActionHistoryOpen] = useState(false);
   const [aiCallOpen, setAiCallOpen] = useState(false);
   const [transcriptOpen, setTranscriptOpen] = useState(false);
+  const [recordingObjectUrl, setRecordingObjectUrl] = useState<string | null>(null);
+  const [recordingPreloadState, setRecordingPreloadState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const ensureInvoicesFn = useServerFn(ensureOrderInvoices);
 
   type OrderActionHistoryRow = {
@@ -3080,6 +3082,39 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       } | null;
     },
   });
+
+  // Download the complete recording as a Blob as soon as the order details load.
+  // Unlike <audio preload="auto">, this waits for the full response before marking it ready.
+  useEffect(() => {
+    const recordingUrl = aiCallArtifacts?.recording_url;
+    if (!recordingUrl) {
+      setRecordingObjectUrl(null);
+      setRecordingPreloadState("idle");
+      return;
+    }
+    const controller = new AbortController();
+    let objectUrl: string | null = null;
+    setRecordingObjectUrl(null);
+    setRecordingPreloadState("loading");
+    fetch(recordingUrl, { signal: controller.signal, cache: "force-cache" })
+      .then(async (response) => {
+        if (!response.ok) throw new Error(`Recording download failed (${response.status})`);
+        const blob = await response.blob();
+        if (!blob.size) throw new Error("Recording file is empty");
+        objectUrl = URL.createObjectURL(blob);
+        setRecordingObjectUrl(objectUrl);
+        setRecordingPreloadState("ready");
+      })
+      .catch((error) => {
+        if (controller.signal.aborted) return;
+        console.warn("Could not fully preload Crisal recording; falling back to streaming URL", error);
+        setRecordingPreloadState("error");
+      });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [aiCallArtifacts?.recording_url]);
 
   const { data: aiCallTranscript, isFetching: aiCallTranscriptLoading, error: aiCallTranscriptError } = useQuery({
     queryKey: ["crisal-call-transcript", detail?.id],
@@ -3441,14 +3476,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
   return (
     <div className="fixed inset-0 bg-black/50 z-50 overflow-y-auto" onClick={onClose}>
-      {aiCallArtifacts?.recording_url && (
-        <audio
-          className="hidden"
-          aria-hidden="true"
-          preload="auto"
-          src={aiCallArtifacts.recording_url}
-        />
-      )}
       <div className="min-h-full flex items-start justify-center p-2 sm:p-4">
         <div className="bg-white rounded-xl w-full max-w-5xl my-4" onClick={(e) => e.stopPropagation()}>
           {/* Header */}
@@ -3493,27 +3520,25 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                         </div>
                       ) : aiCallArtifacts?.recording_url ? (
                         <>
-                          <div className="text-[11px] font-semibold text-slate-700">কাস্টমারের সঙ্গে AI-এর কথোপকথন</div>
-                          <audio controls preload="auto" className="w-full" src={aiCallArtifacts.recording_url}>
+                          <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-700"><span>কাস্টমারের সঙ্গে AI-এর কথোপকথন</span><span className="text-[10px] font-medium text-slate-500">{recordingPreloadState === "loading" ? "অডিও সম্পূর্ণ লোড হচ্ছে…" : recordingPreloadState === "ready" ? "অডিও সম্পূর্ণ লোড হয়েছে" : recordingPreloadState === "error" ? "স্ট্রিমিং মোডে চলছে" : ""}</span></div>
+                          <audio controls preload="auto" className="w-full" src={recordingObjectUrl || aiCallArtifacts.recording_url}>
                             আপনার ব্রাউজার অডিও প্লে সমর্থন করে না।
                           </audio>
                           <div className="flex items-center justify-between gap-2 text-[10px] text-slate-500">
                             <span>{aiCallArtifacts.duration_sec != null ? `সময়: ${Math.floor(aiCallArtifacts.duration_sec / 60)}:${String(aiCallArtifacts.duration_sec % 60).padStart(2, "0")}` : "AI কল রেকর্ডিং"}</span>
                             {aiCallArtifacts.transcript_url && (
                               <button type="button" onClick={() => setTranscriptOpen(true)} className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-bold text-emerald-700 hover:bg-emerald-50">
-                                <FileText className="h-3 w-3" /> Transcript
+                                <FileText className="h-3 w-3" /> টেক্সট আকারে দেখুন
                               </button>
                             )}
                           </div>
-                          <div className="text-[9px] text-amber-700">Crisal-এর রেকর্ডিং লিংক কল শেষ হওয়ার ৭ দিন পর মেয়াদোত্তীর্ণ হবে।</div>
                         </>
                       ) : aiCallArtifacts?.transcript_url ? (
                         <>
                           <div className="text-[11px] text-slate-600">অডিও লিংক পাওয়া যায়নি, তবে কথোপকথনের Transcript পাওয়া গেছে।</div>
                           <button type="button" onClick={() => setTranscriptOpen(true)} className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-emerald-700">
-                            <FileText className="h-3.5 w-3.5" /> Transcript দেখুন
+                            <FileText className="h-3.5 w-3.5" /> টেক্সট আকারে দেখুন
                           </button>
-                          <div className="text-[9px] text-amber-700">লিংকটি কল শেষ হওয়ার ৭ দিন পর মেয়াদোত্তীর্ণ হবে।</div>
                         </>
                       ) : (
                         <div className="py-4 text-center text-[11px] leading-5 text-slate-500">
@@ -3528,7 +3553,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                 <div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/55 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="ai-transcript-title" onMouseDown={(e) => { if (e.target === e.currentTarget) setTranscriptOpen(false); }}>
                   <div className="flex max-h-[80vh] w-full max-w-xl flex-col overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-2xl">
                     <div className="flex items-center justify-between border-b border-emerald-100 bg-gradient-to-r from-emerald-950 to-teal-800 px-4 py-3 text-white">
-                      <div><h3 id="ai-transcript-title" className="text-sm font-extrabold">AI কথোপকথন · বাংলা Transcript</h3><p className="mt-0.5 text-[10px] text-emerald-100">কাস্টমার ও AI-এর কথাগুলো আলাদা করে দেখুন</p></div>
+                      <div><h3 id="ai-transcript-title" className="text-sm font-extrabold">কথোপকথন · টেক্সট আকারে</h3><p className="mt-0.5 text-[10px] text-emerald-100">কাস্টমার ও AI-এর কথাগুলো আলাদা করে দেখুন</p></div>
                       <button type="button" onClick={() => setTranscriptOpen(false)} className="rounded-lg p-2 text-white/90 hover:bg-white/15" aria-label="Transcript বন্ধ করুন"><X className="h-5 w-5" /></button>
                     </div>
                     <div className="min-h-0 flex-1 space-y-2 overflow-y-auto overscroll-contain bg-slate-50/80 p-3">
