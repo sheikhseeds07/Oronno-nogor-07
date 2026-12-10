@@ -145,10 +145,12 @@ Deno.serve(async (req) => {
   const workerToken = req.headers.get("x-crisal-worker-token") || "";
   if (workerToken) {
     const { data: cfg, error: cfgError } = await admin.from("crisal_ai_webhook_config")
-      .select("worker_token,api_token,auto_call_enabled,enabled_at,first_call_delay_minutes,max_attempts,retry_interval_minutes,courier_min_delivery_ratio,courier_min_parcel_count")
+      .select("worker_token,api_token,auto_call_enabled,enabled_at,first_call_delay_minutes,max_attempts,retry_interval_minutes,courier_min_delivery_ratio,courier_min_parcel_count,calls_paused")
       .eq("id", true).maybeSingle();
     if (cfgError) return json({ error: "Worker configuration unavailable" }, 500);
     if (!cfg?.worker_token || workerToken !== cfg.worker_token) return json({ error: "Unauthorized" }, 401);
+    // Global paid-call kill switch: blocks automatic AND manually queued calls while paused.
+    if (cfg.calls_paused === true) return json({ ok: true, skipped: "calls_paused" });
     if (!cfg.api_token) return json({ ok: true, skipped: "missing_api_token" });
 
     let enqueuedCount = 0;
