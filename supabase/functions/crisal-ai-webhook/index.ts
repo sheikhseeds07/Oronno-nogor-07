@@ -198,11 +198,32 @@ Deno.serve(async (req) => {
           status: "queued", session_id: sessionId, last_error: null, updated_at: new Date().toISOString(),
         }).eq("id", item.id);
         if (!queueSaveError) {
-          await admin.from("crisal_ai_call_events").upsert({
-            order_id: order.id, invoice_no: order.invoice_no, session_id: sessionId,
-            outcome: "to_retry", post_call_status: "queued", call_disposition: null,
-            duration_sec: null, credits_used: null, error_reason: null, received_at: new Date().toISOString(),
-          }, { onConflict: "session_id" });
+          // A very fast provider callback can arrive before this worker stores the session id.
+          // Preserve that real callback instead of overwriting it with the synthetic queued row.
+          const { data: earlyEvent } = await admin.from("crisal_ai_call_events")
+            .select("outcome,post_call_status,error_reason").eq("session_id", sessionId).maybeSingle();
+          if (earlyEvent && earlyEvent.post_call_status !== "queued") {
+            if (earlyEvent.outcome === "to_retry" && nextAttempt < cfg.max_attempts) {
+              await admin.from("crisal_ai_call_queue").update({
+                status: "retry", session_id: null,
+                next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
+                last_error: earlyEvent.error_reason || "Provider requested retry",
+                updated_at: new Date().toISOString(),
+              }).eq("id", item.id);
+            } else {
+              await admin.from("crisal_ai_call_queue").update({
+                status: earlyEvent.outcome === "called" ? "completed" : "failed",
+                last_error: earlyEvent.error_reason || null,
+                updated_at: new Date().toISOString(),
+              }).eq("id", item.id);
+            }
+          } else {
+            await admin.from("crisal_ai_call_events").upsert({
+              order_id: order.id, invoice_no: order.invoice_no, session_id: sessionId,
+              outcome: "to_retry", post_call_status: "queued", call_disposition: null,
+              duration_sec: null, credits_used: null, error_reason: null, received_at: new Date().toISOString(),
+            }, { onConflict: "session_id", ignoreDuplicates: true });
+          }
           sent++;
         }
       } else {
