@@ -305,6 +305,62 @@ Deno.serve(async (req) => {
     return json({ ok: true, has_api_token: Boolean(apiToken || current.api_token), auto_call_enabled: autoEnabled });
   }
 
+  if (action === "list_orders") {
+    const search = String(body.search ?? "").trim().slice(0, 80);
+    let orderQuery = admin.from("orders")
+      .select("id,invoice_no,customer_name,customer_phone,total,created_at")
+      .eq("source", "web").eq("status", "web_pending")
+      .order("created_at", { ascending: false }).limit(200);
+    if (search) orderQuery = orderQuery.ilike("invoice_no", "%" + search.replace(/[%_,]/g, "") + "%");
+    const { data: orders, error: ordersError } = await orderQuery;
+    if (ordersError) return json({ error: "Could not load web pending orders" }, 500);
+    const ids = (orders ?? []).map((o: { id: string }) => o.id);
+    if (!ids.length) return json({ ok: true, orders: [], total: 0 });
+    const [{ data: queueRows, error: queueError }, { data: callEvents, error: eventsError }] = await Promise.all([
+      admin.from("crisal_ai_call_queue").select("order_id,status,last_error").in("order_id", ids),
+      admin.from("crisal_ai_call_events").select("order_id,post_call_status,call_disposition,outcome,error_reason,received_at")
+        .in("order_id", ids).order("received_at", { ascending: false }),
+    ]);
+    if (queueError || eventsError) return json({ error: "Could not load AI call statuses" }, 500);
+    const queueByOrder = new Map((queueRows ?? []).map((q: any) => [q.order_id, q]));
+    const eventByOrder = new Map<string, any>();
+    for (const event of callEvents ?? []) if (event.order_id && !eventByOrder.has(event.order_id)) eventByOrder.set(event.order_id, event);
+    const result = (orders ?? []).map((order: any) => {
+      const queue = queueByOrder.get(order.id) as any;
+      const event = eventByOrder.get(order.id);
+      return {
+        ...order,
+        queue_status: queue?.status ?? null,
+        call_label: event?.post_call_status ?? event?.call_disposition ?? event?.outcome ?? null,
+        error_reason: event?.error_reason ?? queue?.last_error ?? null,
+      };
+    });
+    return json({ ok: true, orders: result, total: result.length });
+  }
+
+  if (action === "queue_selected") {
+    const ids = Array.isArray(body.order_ids)
+      ? [...new Set(body.order_ids.filter((v): v is string => typeof v === "string" && uuidPattern.test(v)))]
+      : [];
+    if (!ids.length || ids.length > 50) return json({ error: "একবারে ১–৫০টি অর্ডার সিলেক্ট করুন" }, 422);
+    const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
+      .select("auto_call_enabled,api_token").eq("id", true).maybeSingle();
+    if (configError || !config) return json({ error: "Auto Call configuration unavailable" }, 500);
+    if (!config.auto_call_enabled || !config.api_token) return json({ error: "অটো কল চালু ও API Token সংরক্ষিত থাকতে হবে" }, 409);
+    const { data: eligible, error: eligibleError } = await admin.from("orders")
+      .select("id,invoice_no").in("id", ids).eq("source", "web").eq("status", "web_pending");
+    if (eligibleError) return json({ error: "Could not validate selected orders" }, 500);
+    if (!eligible?.length) return json({ error: "সিলেক্ট করা অর্ডারগুলোর মধ্যে যোগ্য Web Pending অর্ডার নেই" }, 422);
+    const rows = eligible.map((order: any) => ({
+      order_id: order.id, invoice_no: order.invoice_no, status: "pending",
+      attempts: 0, next_attempt_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    }));
+    const { data: inserted, error: insertError } = await admin.from("crisal_ai_call_queue")
+      .upsert(rows, { onConflict: "order_id", ignoreDuplicates: true }).select("id");
+    if (insertError) return json({ error: "Could not queue selected orders" }, 500);
+    return json({ ok: true, queued_count: inserted?.length ?? 0, eligible_count: eligible.length });
+  }
+
   if (action === "list_events") {
     const search = String(body.search ?? "").trim().slice(0, 80);
     let query = admin.from("crisal_ai_call_events")
