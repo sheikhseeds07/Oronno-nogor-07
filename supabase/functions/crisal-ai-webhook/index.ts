@@ -415,19 +415,25 @@ Deno.serve(async (req) => {
         .in("order_id", ids).order("received_at", { ascending: false }),
       admin.from("order_items").select("id,order_id,product_id,product_name,quantity").in("order_id", ids),
     ]);
-    if (queueError || eventsError || itemsError) return json({ error: "Could not load AI order details" }, 500);
-    const productIds = [...new Set((orderItems ?? []).map((item: any) => item.product_id).filter(Boolean))];
-    const productNames = [...new Set((orderItems ?? []).map((item: any) => String(item.product_name ?? "").trim()).filter(Boolean))];
+    // Order rows are the primary payload. Call metadata and product images are optional:
+    // a failure in any auxiliary lookup must never prevent the Orders tab from opening.
+    if (queueError) console.error("list_orders queue lookup failed", queueError);
+    if (eventsError) console.error("list_orders call-events lookup failed", eventsError);
+    if (itemsError) console.error("list_orders order-items lookup failed", itemsError);
+    const safeItems = itemsError ? [] : (orderItems ?? []);
+    const productIds = [...new Set(safeItems.map((item: any) => item.product_id).filter(Boolean))];
+    const productNames = [...new Set(safeItems.map((item: any) => String(item.product_name ?? "").trim()).filter(Boolean))];
     const [byIdResult, byNameResult] = await Promise.all([
       productIds.length ? admin.from("products").select("id,name,images").in("id", productIds) : Promise.resolve({ data: [], error: null }),
       productNames.length ? admin.from("products").select("id,name,images").in("name", productNames) : Promise.resolve({ data: [], error: null }),
     ]);
-    if (byIdResult.error || byNameResult.error) return json({ error: "Could not load product images" }, 500);
+    if (byIdResult.error) console.error("list_orders product-id image lookup failed", byIdResult.error);
+    if (byNameResult.error) console.error("list_orders product-name image lookup failed", byNameResult.error);
     const imageFor = (product: any) => Array.isArray(product.images) ? product.images[0] ?? null : null;
-    const imageByProduct = new Map((byIdResult.data ?? []).map((product: any) => [product.id, imageFor(product)]));
-    const imageByName = new Map((byNameResult.data ?? []).map((product: any) => [String(product.name ?? "").trim().toLowerCase(), imageFor(product)]));
+    const imageByProduct = new Map(((byIdResult.error ? [] : byIdResult.data) ?? []).map((product: any) => [product.id, imageFor(product)]));
+    const imageByName = new Map(((byNameResult.error ? [] : byNameResult.data) ?? []).map((product: any) => [String(product.name ?? "").trim().toLowerCase(), imageFor(product)]));
     const itemsByOrder = new Map<string, any[]>();
-    for (const item of orderItems ?? []) {
+    for (const item of safeItems) {
       const rows = itemsByOrder.get(item.order_id) ?? [];
       const image = (item.product_id ? imageByProduct.get(item.product_id) : null)
         ?? imageByName.get(String(item.product_name ?? "").trim().toLowerCase())
@@ -435,9 +441,9 @@ Deno.serve(async (req) => {
       rows.push({ product_name: item.product_name, quantity: item.quantity, image_url: image });
       itemsByOrder.set(item.order_id, rows);
     }
-    const queueByOrder = new Map((queueRows ?? []).map((q: any) => [q.order_id, q]));
+    const queueByOrder = new Map((queueError ? [] : (queueRows ?? [])).map((q: any) => [q.order_id, q]));
     const eventByOrder = new Map<string, any>();
-    for (const event of callEvents ?? []) if (event.order_id && !eventByOrder.has(event.order_id)) eventByOrder.set(event.order_id, event);
+    for (const event of (eventsError ? [] : (callEvents ?? []))) if (event.order_id && !eventByOrder.has(event.order_id)) eventByOrder.set(event.order_id, event);
     const result = (orders ?? []).map((order: any) => {
       const queue = queueByOrder.get(order.id) as any;
       const event = eventByOrder.get(order.id);
