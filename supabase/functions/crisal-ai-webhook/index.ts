@@ -309,6 +309,33 @@ Deno.serve(async (req) => {
     return json({ ok: true, has_api_token: Boolean(apiToken || current.api_token), auto_call_enabled: autoEnabled });
   }
 
+  if (action === "order_call_statuses") {
+    const ids = Array.isArray(body.order_ids)
+      ? [...new Set(body.order_ids.filter((v): v is string => typeof v === "string" && uuidPattern.test(v)))]
+      : [];
+    if (!ids.length || ids.length > 100) return json({ error: "Invalid order IDs" }, 422);
+    const [{ data: queueRows, error: queueError }, { data: events, error: eventsError }] = await Promise.all([
+      admin.from("crisal_ai_call_queue").select("order_id,status,attempts,last_error").in("order_id", ids),
+      admin.from("crisal_ai_call_events").select("order_id,post_call_status,call_disposition,outcome,error_reason,received_at")
+        .in("order_id", ids).order("received_at", { ascending: false }),
+    ]);
+    if (queueError || eventsError) return json({ error: "Could not load call statuses" }, 500);
+    const queueMap = new Map((queueRows ?? []).map((q: any) => [q.order_id, q]));
+    const eventMap = new Map<string, any>();
+    for (const event of events ?? []) if (event.order_id && !eventMap.has(event.order_id)) eventMap.set(event.order_id, event);
+    return json({ ok: true, statuses: ids.map((id) => {
+      const queue = queueMap.get(id) as any;
+      const event = eventMap.get(id);
+      return {
+        order_id: id,
+        queue_status: queue?.status ?? null,
+        attempts: Number(queue?.attempts ?? 0),
+        call_label: event?.post_call_status ?? event?.call_disposition ?? event?.outcome ?? null,
+        error_reason: event?.error_reason ?? queue?.last_error ?? null,
+      };
+    }) });
+  }
+
   if (action === "list_orders") {
     const search = String(body.search ?? "").trim().slice(0, 80);
     let orderQuery = admin.from("orders")
