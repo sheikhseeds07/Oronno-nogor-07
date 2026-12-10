@@ -2284,7 +2284,7 @@ function OrdersTableRows({
                     else if (signal.includes("phone_off") || signal.includes("switched_off") || signal.includes("number_off") || signal.includes("not_reachable") || signal.includes("unreachable") || signal.includes("invalid_number")) { text = "নাম্বার বন্ধ"; color = "border-slate-300 bg-slate-100 text-slate-700"; }
                     else if (signal.includes("no_answer") || signal.includes("unanswered") || signal.includes("busy") || signal.includes("not_picked") || signal.includes("missed")) { text = "কল রিসিভ করে নাই"; color = "border-violet-200 bg-violet-50 text-violet-800"; }
                     else if (signal.includes("order_unresolved") || signal.includes("hangup") || signal.includes("hang_up") || signal.includes("customer_hang") || signal.includes("incomplete") || signal.includes("unfinished")) { text = "কথা শেষ করে নাই"; color = "border-amber-200 bg-amber-50 text-amber-800"; }
-                    else if (signal.includes("needs_attention")) { text = "যাচাই প্রয়োজন"; color = "border-orange-200 bg-orange-50 text-orange-800"; }
+                    else if (signal.includes("needs_attention")) { text = "মানুষের সাথে কথা বলতে চায়"; color = "border-fuchsia-200 bg-fuchsia-50 text-fuchsia-800"; }
                     else if (label === "no_result") { text = "ফলাফল নিশ্চিত নয়"; color = "border-yellow-200 bg-yellow-50 text-yellow-800"; }
                     else if (queue === "sending") { text = "কল চলছে"; color = "border-sky-200 bg-sky-50 text-sky-800"; }
                     else if (queue === "pending" || queue === "retry" || queue === "queued") { text = "কলের অপেক্ষায়"; color = "border-blue-200 bg-blue-50 text-blue-800"; }
@@ -2295,7 +2295,6 @@ function OrdersTableRows({
                       <span className={`inline-flex max-w-[145px] items-center rounded-full border px-1.5 py-0.5 text-[9px] font-bold leading-3 whitespace-normal break-words ${color}`}>
                         <span>{text}</span>
                       </span>
-                      {call.attempts > 0 && <span className="inline-flex items-center rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium leading-3 text-slate-500">{call.attempts} বার</span>}
                     </div>;
                   })()}
                   <div className="flex flex-wrap gap-1 mt-1">
