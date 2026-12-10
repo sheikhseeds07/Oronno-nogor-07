@@ -2293,7 +2293,7 @@ function OrdersTableRows({
                     else if (queue === "completed" && !label) { text = "ফলাফল পাওয়া যায়নি"; color = "border-yellow-200 bg-yellow-50 text-yellow-800"; }
                     else return null;
                     return <div className="mt-1 flex max-w-full flex-wrap items-center gap-1" title={text}>
-                      <span className={`inline-flex h-9 w-[116px] shrink-0 items-center justify-center rounded-lg border px-1.5 text-center font-bold leading-[1.1] ${color}`} title={text}>
+                      <span className={`inline-flex h-8 w-[116px] shrink-0 items-center justify-center rounded-lg border px-1.5 text-center font-bold leading-[1.1] ${color}`} title={text}>
                         <span className={`line-clamp-2 break-words ${text.length <= 10 ? "text-[11px]" : text.length <= 15 ? "text-[10px]" : text.length <= 22 ? "text-[9px]" : "text-[8px]"}`}>{text}</span>
                       </span>
                     </div>;
