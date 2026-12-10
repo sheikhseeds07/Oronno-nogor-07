@@ -47,6 +47,7 @@ function AiAutoCallPage() {
   }, [tab]);
 
   const [showToken, setShowToken] = useState(false);
+  const [revealedToken, setRevealedToken] = useState("");
   const [token, setToken] = useState("");
   const [hasToken, setHasToken] = useState(false);
   const [autoCall, setAutoCall] = useState(false);
@@ -157,6 +158,38 @@ function AiAutoCallPage() {
     catch { toast.error("কপি করা যায়নি"); }
   };
 
+  const toggleTokenVisibility = async () => {
+    if (showToken) { setShowToken(false); return; }
+    if (!token && hasToken && !revealedToken) {
+      try {
+        const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", { body: { action: "reveal_api_token" } });
+        if (error || !data?.ok || !data.api_token) throw error || new Error(data?.error || "Token দেখানো যাচ্ছে না");
+        setRevealedToken(data.api_token);
+      } catch (error: any) {
+        toast.error(error?.message || "Token দেখানো যাচ্ছে না");
+        return;
+      }
+    }
+    setShowToken(true);
+  };
+
+  const copyApiToken = async () => {
+    const value = token.trim() || revealedToken;
+    if (!value && hasToken) {
+      try {
+        const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", { body: { action: "reveal_api_token" } });
+        if (error || !data?.ok || !data.api_token) throw error || new Error(data?.error || "Token কপি করা যাচ্ছে না");
+        await navigator.clipboard.writeText(data.api_token);
+        setRevealedToken(data.api_token);
+        toast.success("API Token কপি হয়েছে");
+      } catch (error: any) { toast.error(error?.message || "Token কপি করা যায়নি"); }
+      return;
+    }
+    if (!value) return;
+    try { await navigator.clipboard.writeText(value); toast.success("API Token কপি হয়েছে"); }
+    catch { toast.error("কপি করা যায়নি"); }
+  };
+
   return (
     <AdminLayout>
       <div className="mx-auto max-w-5xl space-y-4">
@@ -175,9 +208,8 @@ function AiAutoCallPage() {
             <div className="mb-4 flex items-center gap-2"><KeyRound className="h-5 w-5 text-emerald-700" /><h2 className="font-extrabold text-slate-900">API Configuration</h2></div>
             <div className="space-y-4">
               <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">API Endpoint</span><input className={inputClass + " font-mono text-xs"} readOnly value="https://console.crisalai.com/client/api/order-confirmation" /></label>
-              <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">API Token</span><div className="relative"><input className={inputClass + " pr-12"} type={showToken ? "text" : "password"} autoComplete="new-password" value={token} onChange={e => setToken(e.target.value)} placeholder={hasToken ? "Token সংরক্ষিত আছে · পরিবর্তন করতে নতুন Token দিন" : "Crisal Dashboard-এর Bearer Token"} /><button type="button" onClick={() => setShowToken(v => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500">{showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></label>
-              <div className="rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600"><ShieldCheck className="mr-1 inline h-4 w-4 text-emerald-700" /> Token শুধু সার্ভারে সংরক্ষিত হয়; ব্রাউজারে ফেরত পাঠানো হয় না। {hasToken ? "একটি Token সংরক্ষিত আছে।" : "এখনো Token সংরক্ষণ করা হয়নি।"}</div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800"><Info className="mr-1 inline h-4 w-4" /> Crisal-এর দেওয়া API ডকুমেন্টে ক্রেডিট/ব্যালেন্স দেখার কোনো endpoint নেই। তাই এখানে ব্যালেন্স সংখ্যা দেখানো যাচ্ছে না; রিচার্জের আগে Crisal Dashboard-এর Balance দেখুন। API থেকে 402 এলে সেটি insufficient balance হিসেবে ধরা হবে।</div>
+              <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">API Token</span><div className="flex gap-2"><div className="relative min-w-0 flex-1"><input className={inputClass + " pr-10 font-mono"} type={showToken ? "text" : "password"} autoComplete="new-password" value={token || (showToken ? revealedToken : "")} onChange={e => setToken(e.target.value)} placeholder={hasToken ? "***" : "Crisal Dashboard-এর Bearer Token"} /><button type="button" onClick={() => void toggleTokenVisibility()} className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-500" aria-label={showToken ? "Hide API token" : "Show API token"}>{showToken ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div><button type="button" disabled={!hasToken && !token} onClick={() => void copyApiToken()} className="shrink-0 rounded-xl border border-slate-200 px-3 text-slate-600 disabled:opacity-40" aria-label="Copy API token"><Copy className="h-4 w-4" /></button></div></label>
+
             </div>
           </section>
 
@@ -186,7 +218,6 @@ function AiAutoCallPage() {
             <div className="space-y-3">
               <div><span className="mb-1.5 block text-xs font-bold text-slate-600">Webhook URL</span><div className="flex gap-2"><input className={inputClass + " min-w-0 font-mono text-[11px]"} readOnly value={loadingConfig ? "লোড হচ্ছে..." : webhookUrl || "Webhook URL পাওয়া যায়নি · CEO অ্যাক্সেস যাচাই করুন"} /><button type="button" disabled={!webhookUrl} onClick={copyWebhook} className="shrink-0 rounded-xl border border-slate-200 px-3 text-slate-600 disabled:opacity-40" aria-label="Copy webhook URL"><Copy className="h-4 w-4" /></button></div></div>
               <div><span className="mb-1.5 block text-xs font-bold text-slate-600">ইভেন্ট</span><div className="rounded-xl bg-slate-50 px-3.5 py-3 font-mono text-xs text-slate-700">order_confirmation.completed</div></div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800"><Info className="mr-1 inline h-4 w-4" /> URL-এ গোপন টোকেন আছে। শুধু Crisal Dashboard-এর Webhook URL ঘরে দিন। Crisal-এর signature support নিশ্চিত করা বাকি।</div>
             </div>
           </section>
 
@@ -199,11 +230,6 @@ function AiAutoCallPage() {
               <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি</span><select className={inputClass} value={retry} onChange={e => setRetry(e.target.value)}><option value="1">১ মিনিট</option><option value="5">৫ মিনিট</option><option value="10">১০ মিনিট</option><option value="15">১৫ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select></label>
             </div>
             <p className="mt-3 text-xs leading-5 text-slate-500">শুধু নতুন Website · Web Pending অর্ডার এই queue-তে যাবে। অর্ডার ট্যাবে থাকা ওয়েব পেন্ডিং অর্ডার বেছে ম্যানুয়াল কিউতে দিতে পারবেন। Incomplete ও Message অর্ডার বাদ থাকবে।</p>
-          </section>
-
-          <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-            <div className="mb-2 flex items-center gap-2"><Info className="h-5 w-5 text-emerald-700" /><h2 className="font-extrabold text-slate-900">AI Script</h2></div>
-            <p className="text-sm leading-6 text-slate-600">আপনার দেওয়া Crisal API request format-এ Script পাঠানোর কোনো field নেই। তাই সাইট থেকে Script পরিবর্তন করলে Crisal-এ কার্যকর হবে না। AI কথোপকথনের Script Crisal Dashboard-এ সেট করুন।</p>
           </section>
 
           <button type="button" onClick={() => void saveConfig()} disabled={saving || loadingConfig} className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3.5 text-sm font-extrabold text-white shadow-sm disabled:opacity-60">{saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {saving ? "সংরক্ষণ হচ্ছে..." : "সেটিংস সংরক্ষণ করুন"}</button>
