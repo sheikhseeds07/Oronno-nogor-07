@@ -341,6 +341,46 @@ Deno.serve(async (req) => {
     });
   }
 
+  // Transcript is available to the same staff who can open this order's call recording.
+  if (action === "get_call_transcript") {
+    const orderId = String(body.order_id ?? "").trim();
+    if (!uuidPattern.test(orderId)) return json({ error: "Invalid order ID" }, 422);
+    const roleNames = (roles ?? []).map((r: { role: string }) => r.role);
+    const elevated = roleNames.some((role: string) => role === "super_admin" || role === "admin");
+    const employee = roleNames.includes("employee");
+    const [{ data: order, error: orderError }, { data: employeeRow, error: employeeError }] = await Promise.all([
+      admin.from("orders").select("id,status,assigned_to").eq("id", orderId).maybeSingle(),
+      employee ? admin.from("employees").select("user_id").eq("user_id", authData.user.id).eq("is_active", true).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (orderError || employeeError) return json({ error: "Could not verify order access" }, 500);
+    if (!order) return json({ error: "Order not found" }, 404);
+    const employeeCanRead = employee && !!employeeRow &&
+      (String(order.status) !== "web_pending" || order.assigned_to === authData.user.id);
+    if (!elevated && !employeeCanRead) return json({ error: "এই অর্ডারের Transcript দেখার অনুমতি নেই" }, 403);
+
+    const { data: events, error: eventsError } = await admin.from("crisal_ai_call_events")
+      .select("transcript_url,received_at")
+      .eq("order_id", orderId).order("received_at", { ascending: false }).limit(10);
+    if (eventsError) return json({ error: "Could not load transcript link" }, 500);
+    const transcriptUrl = (events ?? []).map((row: any) => safeArtifactUrl(row.transcript_url)).find(Boolean);
+    if (!transcriptUrl) return json({ error: "এই কলের Transcript URL পাওয়া যায়নি" }, 404);
+
+    try {
+      const response = await fetch(transcriptUrl, { signal: AbortSignal.timeout(12000) });
+      if (!response.ok) return json({ error: "Crisal Transcript fetch failed (HTTP " + response.status + ")" }, 502);
+      const declaredLength = Number(response.headers.get("content-length") || 0);
+      if (declaredLength > 250000) return json({ error: "Transcript file is too large" }, 413);
+      const transcriptContent = await response.text();
+      if (!transcriptContent || transcriptContent.length > 250000) {
+        return json({ error: transcriptContent ? "Transcript file is too large" : "Transcript is empty" }, transcriptContent ? 413 : 502);
+      }
+      return json({ ok: true, transcript_content: transcriptContent });
+    } catch (error) {
+      return json({ error: "Transcript আনতে সমস্যা হয়েছে: " + String(error).slice(0, 180) }, 502);
+    }
+  }
+
   if (!(roles ?? []).some((r: { role: string }) => r.role === "super_admin")) return json({ error: "CEO access required" }, 403);
   if (action === "reveal_api_token") {
     const { data: config, error } = await admin.from("crisal_ai_webhook_config")
