@@ -365,7 +365,7 @@ Deno.serve(async (req) => {
     const delay = Number(body.first_call_delay_minutes);
     const attempts = Number(body.max_attempts);
     const retry = Number(body.retry_interval_minutes);
-    if (!Number.isInteger(delay) || delay < 1 || delay > 60 ||
+    if (!Number.isInteger(delay) || delay < 0 || delay > 60 ||
         !Number.isInteger(attempts) || attempts < 1 || attempts > 5 ||
         !Number.isInteger(retry) || retry < 1 || retry > 120) {
       return json({ error: "Invalid call settings" }, 422);
