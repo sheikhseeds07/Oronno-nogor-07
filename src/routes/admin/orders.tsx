@@ -757,6 +757,26 @@ function OrdersTable({
   });
   const orders = orderResult?.rows ?? [];
 
+  // Fetch Crisal call results once for the visible page, never once per order.
+  const visibleOrderIds = orders.filter((o) => !String(o.id).startsWith("inc:")).map((o) => o.id);
+  const { data: aiCallStatusData } = useQuery({
+    queryKey: ["crisal-order-call-status", visibleOrderIds.join(",")],
+    enabled: visibleOrderIds.length > 0,
+    staleTime: 30_000,
+    refetchInterval: false,
+    queryFn: async () => {
+      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", {
+        body: { action: "order_call_statuses", order_ids: visibleOrderIds },
+      });
+      if (error || !data?.ok) throw error || new Error(data?.error || "কলের স্ট্যাটাস লোড করা যায়নি");
+      return data.statuses as Array<{ order_id: string; queue_status: string | null; attempts: number; call_label: string | null; error_reason: string | null }>;
+    },
+  });
+  const aiCallStatusMap = useMemo(
+    () => new Map((aiCallStatusData ?? []).map((s) => [s.order_id, s])),
+    [aiCallStatusData],
+  );
+
   // Warm the next page in the background so paging feels instant.
   const total = orderResult?.total ?? 0;
   useEffect(() => {
@@ -2235,6 +2255,27 @@ function OrdersTableRows({
                 <td className="p-3 text-xs whitespace-nowrap min-w-[140px]">
                   <div className="font-semibold">{format(new Date(o.created_at), "dd MMM, hh:mm a")}</div>
                   <div className="font-mono text-[11px] text-muted-foreground mt-0.5">ID: {inv}</div>
+                  {(() => {
+                    const call = aiCallStatusMap.get(o.id);
+                    if (!call) return null;
+                    const label = (call.call_label ?? "").toLowerCase();
+                    const queue = (call.queue_status ?? "").toLowerCase();
+                    let text = "";
+                    let color = "text-slate-600";
+                    if (label === "order_confirmed") { text = "কনফার্ম হয়েছে"; color = "text-emerald-700"; }
+                    else if (label === "order_rejected") { text = "কাস্টমার ক্যানসেল অনুরোধ করেছে · যাচাই প্রয়োজন"; color = "text-rose-700"; }
+                    else if (label.includes("no_answer") || label.includes("unanswered") || label.includes("busy")) { text = "রিসিভ করেনি"; color = "text-amber-700"; }
+                    else if (label.includes("hangup") || label.includes("hang_up") || label.includes("customer_hang") || label === "no_result") { text = "কাস্টমার কথা শেষ করেনি"; color = "text-amber-700"; }
+                    else if (queue === "sending") { text = "কল চলছে"; color = "text-blue-700"; }
+                    else if (queue === "pending" || queue === "retry") { text = "কলের অপেক্ষায়"; color = "text-blue-700"; }
+                    else if (queue === "failed") { text = "কল ব্যর্থ"; color = "text-slate-600"; }
+                    else if (queue === "completed" && !label) { text = "কল সম্পন্ন · ফলাফল নেই"; color = "text-amber-700"; }
+                    else return null;
+                    return <div className={`mt-1 text-[12px] font-semibold leading-tight ${color}`} title={text}>
+                      <span className="mr-1">☎</span>{text}
+                      <span className="ml-1 text-[11px] font-medium text-muted-foreground">· {call.attempts || 0} বার</span>
+                    </div>;
+                  })()}
                   <div className="flex flex-wrap gap-1 mt-1">
                     {o.printed_at && <span className="px-1.5 py-0.5 rounded bg-blue-100 text-blue-700 text-[10px] font-semibold">Printed</span>}
                     {o.courier_consignment && <span className="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 text-[10px] font-semibold" title="Courier Consignment ID">{o.courier_consignment}</span>}
