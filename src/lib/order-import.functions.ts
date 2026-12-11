@@ -109,17 +109,24 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
       const compactMatches = candidates.filter((entry) => compactProductName(entry.name) === compactTarget);
       if (compactMatches.length === 1) return compactMatches[0].product;
 
-      // Whole-name and whole-token matching; ambiguous matches are deliberately rejected.
+      // Match complete word sequences, including product names followed by
+      // pack/quantity text. Ambiguous catalog matches are never guessed.
       const targetTokens = [...new Set(target.split(" ").filter(Boolean))];
+      const containsSequence = (words: string[], sequence: string[]) =>
+        sequence.length > 0 && words.some((_, start) =>
+          sequence.every((word, offset) => words[start + offset] === word),
+        );
       let bestScore = 0;
       let bestProduct: (typeof productList)[number] | undefined;
       let ambiguous = false;
       for (const entry of candidates) {
         const candidateTokens = [...new Set(entry.name.split(" ").filter(Boolean))];
         let score = 0;
-        if (target.length >= 8 && entry.name.length >= 8 &&
-            (target.includes(entry.name) || entry.name.includes(target))) {
-          score = 800 + Math.min(target.length, entry.name.length);
+        if (containsSequence(targetTokens, candidateTokens) && candidateTokens.some((token) => token.length >= 3)) {
+          score = 800 + candidateTokens.length * 10;
+        } else if (containsSequence(candidateTokens, targetTokens) && targetTokens.length >= 1 &&
+                   targetTokens.every((token) => token.length >= 4)) {
+          score = 500 + targetTokens.length * 10;
         } else {
           const overlap = candidateTokens.filter((token) => targetTokens.includes(token)).length;
           const smallerTokenCount = Math.min(candidateTokens.length, targetTokens.length);
