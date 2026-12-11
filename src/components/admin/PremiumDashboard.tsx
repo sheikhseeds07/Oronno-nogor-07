@@ -60,29 +60,29 @@ function BusinessPerformanceTrend(){
   const totalOrders = data.reduce((sum:any,row:any)=>sum+Number(row.orders||0),0);
   const monthOptions = Array.from({length:24},(_,i)=>{const dt=new Date();dt.setDate(1);dt.setMonth(dt.getMonth()-i);return new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Dhaka",year:"numeric",month:"2-digit"}).format(dt)});
   const compactDate = (v:string)=>v?.slice(8,10) || "";
-  return <section className="business-trend-card relative isolate -mx-2 mb-4 min-w-0 overflow-hidden rounded-none border-y border-emerald-100/90 bg-gradient-to-br from-white via-[#F7FBF9] to-[#EEF6F2] text-slate-900 shadow-[0_10px_30px_rgba(15,23,42,.08)] sm:-mx-3 sm:rounded-[20px] sm:border">
-    <div className="pointer-events-none absolute inset-0 opacity-60" style={{background:"radial-gradient(ellipse at 12% 0%,rgba(16,185,129,.10),transparent 48%),radial-gradient(ellipse at 88% 100%,rgba(212,166,75,.10),transparent 44%)"}}/>
+  return <section className="business-trend-card relative isolate -mx-2 mb-4 min-w-0 overflow-hidden rounded-none border-y border-[#C9E8D9] bg-gradient-to-br from-[#FFFFFF] via-[#F2FAF5] to-[#EAF4EE] text-slate-900 shadow-[0_10px_30px_rgba(15,23,42,.08)] sm:-mx-3 sm:rounded-[20px] sm:border">
+    <div className="pointer-events-none absolute inset-0 opacity-60" style={{background:"radial-gradient(ellipse at 12% 0%,rgba(5,150,105,.15),transparent 48%),radial-gradient(ellipse at 88% 100%,rgba(202,146,43,.14),transparent 44%)"}}/>
     <div className="relative px-3 py-3 sm:px-4 sm:py-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0"><div className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.8)]"/><h2 className="text-[11px] font-black tracking-[.14em] text-slate-700">BUSINESS PERFORMANCE</h2></div><div className="mt-1 text-[9px] font-medium text-slate-500">Confirmed order sales · Dhaka time</div></div>
+        <div className="min-w-0"><div className="flex items-center gap-2"><span className="h-1.5 w-1.5 rounded-full bg-[#10A86B] shadow-[0_0_10px_rgba(16,168,107,.65)]"/><h2 className="text-[11px] font-black tracking-[.14em] text-slate-700">BUSINESS PERFORMANCE</h2></div><div className="mt-1 text-[9px] font-medium text-slate-500">Confirmed order sales · Dhaka time</div></div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={()=>setMode("month")} className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-bold transition ${mode==="month"?"border-emerald-400/40 bg-emerald-400/10 text-emerald-300":"border-slate-200 bg-white/90 text-slate-600"}`}>Monthly</button>
-          <button type="button" onClick={()=>setMode("custom")} className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-bold transition ${mode==="custom"?"border-amber-300/40 bg-amber-300/10 text-amber-200":"border-slate-200 bg-white/90 text-slate-600"}`}>Custom Range</button>
+          <button type="button" onClick={()=>setMode("month")} className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-bold transition ${mode==="month"?"border-[#16885B] bg-[#DDF4E7] text-[#086341] shadow-sm":"border-slate-200 bg-white/90 text-slate-600"}`}>Monthly</button>
+          <button type="button" onClick={()=>setMode("custom")} className={`rounded-lg border px-2.5 py-1.5 text-[9px] font-bold transition ${mode==="custom"?"border-[#C18A2D] bg-[#FFF1CF] text-[#80520B] shadow-sm":"border-slate-200 bg-white/90 text-slate-600"}`}>Custom Range</button>
           {mode==="month" ? <select aria-label="Select month" value={month} onChange={e=>setMonth(e.target.value)} className="h-8 max-w-[138px] rounded-lg border border-slate-700 bg-white px-2 text-[10px] font-bold text-slate-800 outline-none focus:border-emerald-400">{monthOptions.map(v=><option key={v} value={v}>{new Intl.DateTimeFormat("en",{month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(v+"-01T00:00:00Z"))}</option>)}</select> : <div className="flex items-center gap-1"><input aria-label="Start date" type="date" value={from} max={to||undefined} onChange={e=>setFrom(e.target.value)} className="h-8 w-[116px] rounded-lg border border-slate-700 bg-white px-1.5 text-[9px] text-slate-800 [color-scheme:light]"/><span className="text-[9px] text-slate-500">to</span><input aria-label="End date" type="date" value={to} min={from||undefined} onChange={e=>setTo(e.target.value)} className="h-8 w-[116px] rounded-lg border border-slate-700 bg-white px-1.5 text-[9px] text-slate-800 [color-scheme:light]"/></div>}
         </div>
       </div>
       <div className="mt-3 flex items-end gap-5">
         <div><div className="text-[8px] font-bold uppercase tracking-[.13em] text-slate-500">Sales</div><div className="mt-0.5 text-[22px] font-black leading-none tracking-tight text-slate-900 sm:text-[25px]">{money(totalSales)}</div></div>
         <div className="mb-0.5 h-7 w-px bg-slate-200"/>
-        <div><div className="text-[8px] font-bold uppercase tracking-[.13em] text-slate-500">Confirmed Orders</div><div className="mt-0.5 text-[18px] font-extrabold leading-none text-emerald-300">{enDigits(totalOrders)}</div></div>
-        {isFetching&&<span className="mb-0.5 ml-auto text-[8px] font-semibold text-emerald-300/70">Updating…</span>}
+        <div><div className="text-[8px] font-bold uppercase tracking-[.13em] text-slate-500">Confirmed Orders</div><div className="mt-0.5 text-[18px] font-extrabold leading-none text-[#087A50]">{enDigits(totalOrders)}</div></div>
+        {isFetching&&<span className="mb-0.5 ml-auto text-[8px] font-semibold text-[#16885B]">Updating…</span>}
       </div>
       <div className="mt-2 h-[150px] w-full sm:h-[166px]">
         {error ? <div className="flex h-full items-center justify-center text-[10px] text-rose-300">গ্রাফের ডেটা লোড করা যায়নি</div> : <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={data} margin={{top:12,right:5,left:-20,bottom:0}}>
             <defs>
-              <linearGradient id="trendBarMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#8AF5D0"/><stop offset="18%" stopColor="#27DFA1"/><stop offset="100%" stopColor="#087653"/></linearGradient>
-              <linearGradient id="trendLineGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#B88735"/><stop offset="48%" stopColor="#FFF0B0"/><stop offset="100%" stopColor="#DCA43D"/></linearGradient>
+              <linearGradient id="trendBarMetal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#B8F7D6"/><stop offset="22%" stopColor="#35D69A"/><stop offset="68%" stopColor="#0C9B68"/><stop offset="100%" stopColor="#075C43"/></linearGradient>
+              <linearGradient id="trendLineGold" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#A96F16"/><stop offset="38%" stopColor="#F2C45B"/><stop offset="62%" stopColor="#FFE9A0"/><stop offset="100%" stopColor="#B77B1E"/></linearGradient>
               <filter id="trendGoldGlow" x="-30%" y="-60%" width="160%" height="220%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
             </defs>
             <CartesianGrid vertical={false} stroke="#DCE7E2" strokeDasharray="2 5"/>
@@ -90,12 +90,12 @@ function BusinessPerformanceTrend(){
             <YAxis yAxisId="orders" allowDecimals={false} tick={{fontSize:8,fill:"#64748B"}} tickLine={false} axisLine={false} width={28}/>
             <YAxis yAxisId="sales" orientation="right" hide domain={[0,"auto"]}/>
             <Tooltip cursor={{fill:"rgba(100,116,139,.08)"}} contentStyle={{background:"#FFFFFF",border:"1px solid #D7E5DE",borderRadius:10,color:"#0F172A",fontSize:10,boxShadow:"0 10px 30px rgba(15,23,42,.12)"}} labelStyle={{color:"#334155",fontWeight:800}} formatter={(value:any,name:any)=>[name==="Sales"?money(Number(value)):enDigits(Number(value)),name]}/>
-            <Bar yAxisId="orders" dataKey="orders" name="Orders" fill="url(#trendBarMetal)" stroke="#75EAC0" strokeOpacity={.45} strokeWidth={.5} radius={[2,2,0,0]} maxBarSize={13} isAnimationActive={false}/>
-            <Line yAxisId="sales" type="linear" dataKey="sales" name="Sales" stroke="url(#trendLineGold)" strokeWidth={2.4} dot={false} activeDot={{r:4,fill:"#FFF0B0",stroke:"#DCA43D",strokeWidth:2}} filter="url(#trendGoldGlow)" isAnimationActive={false}/>
+            <Bar yAxisId="orders" dataKey="orders" name="Orders" fill="url(#trendBarMetal)" stroke="#D0FBE5" strokeOpacity={.9} strokeWidth={.5} radius={[2,2,0,0]} maxBarSize={13} isAnimationActive={false}/>
+            <Line yAxisId="sales" type="linear" dataKey="sales" name="Sales" stroke="url(#trendLineGold)" strokeWidth={2.4} dot={false} activeDot={{r:4.5,fill:"#FFF2B8",stroke:"#B7791F",strokeWidth:2.2}} filter="url(#trendGoldGlow)" isAnimationActive={false}/>
           </ComposedChart>
         </ResponsiveContainer>}
       </div>
-      <div className="mt-1 flex items-center justify-center gap-4 text-[8px] font-semibold text-slate-600"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-[2px] bg-emerald-400 shadow-[0_0_7px_rgba(52,211,153,.55)]"/>Orders</span><span className="inline-flex items-center gap-1.5"><i className="h-[2px] w-3 rounded-full bg-amber-300 shadow-[0_0_7px_rgba(251,191,36,.6)]"/>Sales</span></div>
+      <div className="mt-1 flex items-center justify-center gap-4 text-[8px] font-semibold text-slate-600"><span className="inline-flex items-center gap-1.5"><i className="h-2 w-2 rounded-[2px] bg-gradient-to-r from-[#35D69A] to-[#087A50] shadow-[0_0_7px_rgba(16,168,107,.45)]"/>Orders</span><span className="inline-flex items-center gap-1.5"><i className="h-[2px] w-3 rounded-full bg-gradient-to-r from-[#B7791F] via-[#F2C45B] to-[#B7791F] shadow-[0_0_7px_rgba(183,121,31,.5)]"/>Sales</span></div>
     </div>
   </section>;
 }
