@@ -51,7 +51,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   const [formErrors, setFormErrors] = useState<{name?:string;phone?:string;address?:string}>({});
   // The route loader already fetched this row fresh on the server for this very
   // request, so hydration must not spend the visitor's bandwidth re-fetching it.
-  const { data: page, isLoading } = useQuery({ queryKey: ["landing-all-product", slug], staleTime: 5 * 60_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false, queryFn: () => getLandingPageForRoute({ data: { slug } }) as Promise<Page | null> });
+  const { data: page, isLoading } = useQuery({ queryKey: ["landing-all-product", slug], staleTime: 10_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false, queryFn: () => getLandingPageForRoute({ data: { slug } }) as Promise<Page | null> });
   const { data: settingsRow } = useQuery(publicSiteSettingsQuery);
   const settings = (settingsRow?.settings as { site_name?: string; tagline?: string; logo_url?: string }) ?? {};
   const product = page?.products ?? null;
