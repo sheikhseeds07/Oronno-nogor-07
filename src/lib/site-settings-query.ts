@@ -69,6 +69,8 @@ export const publicSiteSettingsQuery = {
   staleTime: SETTINGS_CACHE_TTL_MS,
   refetchOnMount: true,
   gcTime: 12 * 60 * 60_000,
-  refetchOnWindowFocus: true,
-  refetchOnReconnect: true,
+  // Keep settings fresh on stale page mounts and admin Realtime updates,
+  // but don't issue another read just because a visitor returns to the tab.
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
 };
