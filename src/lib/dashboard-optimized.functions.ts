@@ -513,22 +513,13 @@ export const getTodayImportedOrderCount = createServerFn({ method: "POST" })
     const from = new Date(`${today}T00:00:00+06:00`).toISOString();
     const to = new Date(`${tomorrow}T00:00:00+06:00`).toISOString();
 
-    const db = supabaseAdmin as any;
-    const [live, archived] = await Promise.all([
-      db.from("orders")
-        .select("id", { count: "exact", head: true })
-        .eq("originated_from_import", true)
-        .gte("created_at", from)
-        .lt("created_at", to),
-      db.from("deleted_orders")
-        .select("id", { count: "exact", head: true })
-        .eq("order_data->>originated_from_import", "true")
-        .gte("original_created_at", from)
-        .lt("original_created_at", to),
-    ]);
-    if (live.error) throw new Error(live.error.message);
-    if (archived.error) throw new Error(archived.error.message);
-    return Number(live.count ?? 0) + Number(archived.count ?? 0);
+    const { count, error } = await (supabaseAdmin as any)
+      .from("order_import_events")
+      .select("order_id", { count: "exact", head: true })
+      .gte("imported_at", from)
+      .lt("imported_at", to);
+    if (error) throw new Error(error.message);
+    return Number(count ?? 0);
   });
 
 export const getEmployeeMonthlyBonusProgress = createServerFn({ method: "POST" })
