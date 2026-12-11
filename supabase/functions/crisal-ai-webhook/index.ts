@@ -111,8 +111,9 @@ Deno.serve(async (req) => {
       // Never retry ambiguous outbound API timeouts because Crisal may already have accepted them.
       const isConfirmedCallFailure = outcome === "failed" &&
         callDuration === 0 && !disposition;
-      const shouldRetry = outcome === "to_retry" || isNoAnswer ||
-        isConfirmedCallFailure || isUnresolvedCustomerEndedCall;
+      // Zero-duration provider failures are held for review: automatic retries can waste paid credits
+      // and the provider diagnostic must be checked before another outbound attempt.
+      const shouldRetry = outcome === "to_retry" || isNoAnswer || isUnresolvedCustomerEndedCall;
       const maxAttempts = Number(settings?.max_attempts ?? 3);
       const retryMinutes = Number(settings?.retry_interval_minutes ?? 15);
       if (shouldRetry && queueRow.attempts < maxAttempts) {
@@ -338,7 +339,7 @@ Deno.serve(async (req) => {
               earlyDisposition === "customer_ended" && earlyDuration > 0 && earlyDuration <= 3;
             const earlyConfirmedFailure = earlyEvent.outcome === "failed" &&
               earlyDuration === 0 && !earlyDisposition;
-            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer || earlyConfirmedFailure || earlyShortInterruptedCall) && nextAttempt < cfg.max_attempts) {
+            if ((earlyEvent.outcome === "to_retry" || earlyNoAnswer || earlyShortInterruptedCall) && nextAttempt < cfg.max_attempts) {
               await admin.from("crisal_ai_call_queue").update({
                 status: "retry", session_id: null,
                 next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
