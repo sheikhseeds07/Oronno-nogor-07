@@ -650,7 +650,7 @@ function OrdersTable({
 
   // Status counts (for badges on filter buttons). Realtime subscription below
   // keeps this fresh — no polling needed.
-  const { data: counts } = useQuery({
+  const { data: counts, isError: countsError } = useQuery({
     queryKey: ["order-status-counts", mode, statuses.join(",")],
     queryFn: () => fetchCounts({ data: { statuses: statuses as string[] } }),
     staleTime: 5 * 60_000,
@@ -724,7 +724,7 @@ function OrdersTable({
     const list = (filter === "all" ? statuses : [filter]).filter((status) => status !== "incomplete");
     let query = supabase
       .from("orders")
-      .select("id,invoice_no,status,source,marketing_source,customer_name,customer_phone,alternative_phone,customer_address,thana,district,total,courier_consignment,courier_display_name,printed_at,created_at,updated_at,shipped_at,created_by,assigned_to,originated_from_incomplete,originated_from_import,notes,order_items(id,product_name,quantity,price,product_id)", { count: "exact" })
+      .select("id,invoice_no,status,source,marketing_source,customer_name,customer_phone,alternative_phone,customer_address,thana,district,total,courier_consignment,courier_display_name,printed_at,created_at,updated_at,shipped_at,created_by,assigned_to,originated_from_incomplete,originated_from_import,notes,order_items(id,product_name,quantity,price,product_id)", { count: debouncedSearch.trim() ? "exact" : undefined })
       .in("status", list as Exclude<OrderStatus, "incomplete">[]);
     query = mode === "list"
       ? (isShippedFilter
@@ -750,7 +750,10 @@ function OrdersTable({
 
   const { data: orderResult, isFetching, isError, error: ordersError } = useQuery({
     queryKey: ["admin-orders", mode, filter, page, pageSize, debouncedSearch],
-    enabled: !isIncomplete,
+    // For unsearched lists, wait for the grouped status-count RPC and reuse
+    // its exact totals instead of running an expensive COUNT(*) on every page.
+    // If the RPC fails, fall back to the original exact-count query.
+    enabled: !isIncomplete && (!!debouncedSearch.trim() || counts !== undefined || countsError),
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
     queryFn: () => fetchOrdersPage(page),
@@ -797,7 +800,9 @@ function OrdersTable({
   );
 
   // Warm the next page in the background so paging feels instant.
-  const total = orderResult?.total ?? 0;
+  const total = debouncedSearch.trim()
+    ? (orderResult?.total ?? 0)
+    : (counts ? unsearchedStatusTotal : (orderResult?.total ?? 0));
   useEffect(() => {
     // Prefetch only normal-sized pages. Prefetching 200/500-row pages doubles
     // large payload/egress for a page the admin may never open.
@@ -935,7 +940,17 @@ function OrdersTable({
         return inv.includes(searchTerm) || phone.includes(searchTerm) || name.includes(searchTerm) || cn.includes(searchTerm);
       })
     : baseRows;
-  const totalRows = isIncomplete ? rows.length : (orderResult?.total ?? 0);
+  const unsearchedStatusTotal = filter === "all"
+    ? statuses.filter((status) => status !== "incomplete").reduce((sum, status) => sum + (counts?.[status] ?? 0), 0)
+      + (mode === "web" ? (incompleteCount ?? 0) : 0)
+    : filter === "incomplete" ? (incompleteCount ?? 0) : (counts?.[filter] ?? 0);
+  const totalRows = isIncomplete
+    ? rows.length
+    : debouncedSearch.trim()
+      ? (orderResult?.total ?? 0)
+      : counts
+        ? unsearchedStatusTotal
+        : (orderResult?.total ?? 0);
   const totalPages = Math.max(1, Math.ceil(totalRows / pageSize));
   const displayRows = isIncomplete ? rows.slice((page - 1) * pageSize, page * pageSize) : rows;
   const scrollStateKey = `admin-orders-scroll:${mode}:${filter}:${page}:${pageSize}:${debouncedSearch}`;
