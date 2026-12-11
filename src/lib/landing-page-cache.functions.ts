@@ -9,7 +9,7 @@ type EdgeCache = {
   put(request: Request, response: Response): Promise<void>;
 };
 
-const LANDING_CACHE_TTL_MS = 5 * 60_000;
+const LANDING_CACHE_TTL_MS = 10_000;
 // Worker-isolate cache avoids repeated Supabase reads when the Cache API is
 // unavailable and collapses concurrent cold requests for the same slug.
 const localLandingCache = new Map<string, { expiresAt: number; page: unknown }>();
@@ -19,7 +19,7 @@ function edgeCacheKey(slug: string): Request | null {
   try {
     const request = getRequest();
     if (!request?.url) return null;
-    const url = new URL(`/__oronno_edge_cache/landing-pages/${encodeURIComponent(slug)}?v=landing-v4`, request.url);
+    const url = new URL(`/__oronno_edge_cache/landing-pages/${encodeURIComponent(slug)}?v=landing-v5`, request.url);
     return new Request(url.toString(), { method: "GET" });
   } catch {
     return null;
@@ -46,7 +46,7 @@ async function writeEdgeCache(slug: string, page: unknown): Promise<void> {
   if (!cache || !key) return;
   try {
     await cache.put(key, new Response(JSON.stringify({ page }), {
-      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+      headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=10" },
     }));
   } catch {
     // Cache failures must never affect landing-page rendering.
