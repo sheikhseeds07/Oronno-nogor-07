@@ -74,18 +74,20 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
     await assertCanManageOrders(context.userId);
 
     // Match product names to real products so imported orders carry product links.
-    const { data: products } = await supabaseAdmin
+    const { data: products, error: productLookupError } = await supabaseAdmin
       .from("products")
       .select("id,name,price,sale_price");
+    if (productLookupError) throw new Error("সাইটের প্রোডাক্ট তালিকা লোড করা যায়নি; তাই কোনো অর্ডার ইমপোর্ট করা হয়নি। " + productLookupError.message);
     const productList = products ?? [];
+    if (!productList.length) throw new Error("সাইটে কোনো প্রোডাক্ট পাওয়া যায়নি; তাই কোনো অর্ডার ইমপোর্ট করা হয়নি।");
     const normalizeProductName = (value: string) => value
       .normalize("NFKC")
       .toLowerCase()
-      .replace(/[\\u200B-\\u200D\\uFEFF]/g, "")
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
-      .replace(/\\s+/g, " ")
+      .replace(/[\u200B-\u200D\uFEFF]/g, "")
+      .replace(/[^\p{L}\p{N}]+/gu, " ")
+      .replace(/\s+/g, " ")
       .trim();
-    const compactProductName = (value: string) => normalizeProductName(value).replace(/\\s+/g, "");
+    const compactProductName = (value: string) => normalizeProductName(value).replace(/\s+/g, "");
     const findProduct = (rawName: string) => {
       const target = normalizeProductName(rawName);
       if (!target) return undefined;
@@ -109,17 +111,24 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
       const compactMatches = candidates.filter((entry) => compactProductName(entry.name) === compactTarget);
       if (compactMatches.length === 1) return compactMatches[0].product;
 
-      // Whole-name and whole-token matching; ambiguous matches are deliberately rejected.
+      // Match complete word sequences, including product names followed by
+      // pack/quantity text. Ambiguous catalog matches are never guessed.
       const targetTokens = [...new Set(target.split(" ").filter(Boolean))];
+      const containsSequence = (words: string[], sequence: string[]) =>
+        sequence.length > 0 && words.some((_, start) =>
+          sequence.every((word, offset) => words[start + offset] === word),
+        );
       let bestScore = 0;
       let bestProduct: (typeof productList)[number] | undefined;
       let ambiguous = false;
       for (const entry of candidates) {
         const candidateTokens = [...new Set(entry.name.split(" ").filter(Boolean))];
         let score = 0;
-        if (target.length >= 8 && entry.name.length >= 8 &&
-            (target.includes(entry.name) || entry.name.includes(target))) {
-          score = 800 + Math.min(target.length, entry.name.length);
+        if (containsSequence(targetTokens, candidateTokens) && candidateTokens.some((token) => token.length >= 3)) {
+          score = 800 + candidateTokens.length * 10;
+        } else if (containsSequence(candidateTokens, targetTokens) && targetTokens.length >= 1 &&
+                   targetTokens.every((token) => token.length >= 4)) {
+          score = 500 + targetTokens.length * 10;
         } else {
           const overlap = candidateTokens.filter((token) => targetTokens.includes(token)).length;
           const smallerTokenCount = Math.min(candidateTokens.length, targetTokens.length);
@@ -184,12 +193,15 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
     }> = [];
 
 
+    const unresolvedProductNames = new Set<string>();
+
     for (const o of data.orders) {
       const ref = o.order_ref?.trim() || null;
       if (ref && existingRefs.has(ref)) { skipped++; continue; }
 
       const items = o.items.map((it) => {
         const p = findProduct(it.product_name);
+        if (!p) unresolvedProductNames.add(it.product_name);
         const price = it.price > 0 ? it.price : Number(p?.sale_price ?? p?.price ?? 0);
         return {
           product_id: p?.id ?? null,
@@ -223,6 +235,13 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
           originated_from_import: true,
         },
       });
+    }
+
+    if (unresolvedProductNames.size) {
+      const names = [...unresolvedProductNames].slice(0, 10).join("、");
+      throw new Error(
+        `সাইটের প্রোডাক্টের সঙ্গে ${unresolvedProductNames.size} ধরনের নাম মেলেনি (${names})। কোনো অর্ডার ইমপোর্ট করা হয়নি, যাতে ছবি ছাড়া অর্ডার তৈরি না হয়।`,
+      );
     }
 
     type PrevOrder = {

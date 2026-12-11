@@ -1777,9 +1777,14 @@ async function loadProductImageCache() {
   if (productImageCachePromise) return productImageCachePromise;
 
   productImageCachePromise = (async () => {
-    const [{ data: catalog }, { data: pages }] = await Promise.all([
+    const [{ data: catalog }, { data: pages }, { data: seedComboPage }] = await Promise.all([
       supabase.from("products").select("id,name,images"),
       supabase.from("landing_pages").select("slug,title,hero_image,addons,planting_steps,products(name,images)").limit(200),
+      // Fetch the exact 48-type offer separately so pagination can never omit its hero image.
+      supabase.from("landing_pages")
+        .select("slug,title,hero_image,addons,planting_steps,products(name,images)")
+        .eq("slug", "seedcombo-copy-mwanao76")
+        .maybeSingle(),
     ]);
 
     const idMap: Record<string, string> = {};
@@ -1802,7 +1807,7 @@ async function loadProductImageCache() {
       .filter((p) => p.name && p.image);
 
     const landingCandidates: Array<{ name: string; image: string }> = [];
-    for (const pg of (pages ?? []) as any[]) {
+    for (const pg of [...(pages ?? []), ...(seedComboPage ? [seedComboPage] : [])] as any[]) {
       const pageSlug = normalizeProductName(String(pg?.slug ?? ""));
       const pageTitle = normalizeProductName(String(pg?.title ?? ""));
       const heroImage = String(pg?.hero_image ?? "").trim();
@@ -1908,10 +1913,10 @@ async function attachProductImages(orders: OrderRow[]): Promise<OrderRow[]> {
         ...it,
         image: toR2MediaUrl(
           (/nutrimix|নিউট্রিমিক্স|অনুখাদ্য/i.test(itemName) && nutrimixImage) ||
-          (is48SeedCombo && comboImageMap["48 seed combo"]) ||
+          ((it.product_id === "4e66b185-981a-4a9d-b23f-23ec18a77c21" || is48SeedCombo) && comboImageMap["48 seed combo"]) ||
+          (it.product_id ? idMap[it.product_id] : "") ||
           nameMap[key] ||
           comboImageMap[key] ||
-          (it.product_id ? idMap[it.product_id] : "") ||
           findBestProductImage(it.product_name, productCandidates ?? []) ||
           findBestProductImage(it.product_name, landingCandidates ?? []) ||
           it.image ||
