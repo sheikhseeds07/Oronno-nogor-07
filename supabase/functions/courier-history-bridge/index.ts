@@ -311,7 +311,7 @@ Deno.serve(async (req) => {
   const orderCreatedAtMs = body.orderCreatedAt ? new Date(String(body.orderCreatedAt)).getTime() : 0;
   const forceRefresh = body.forceRefresh === true;
   const memory = readMemory(phone);
-  if (!forceRefresh && !orderCreatedAtMs && memory && !memory.error && hasRecords(memory)) return json(memory);
+  if (!forceRefresh && !orderCreatedAtMs && memory && memory.configured && !memory.error && memory.overall) return json(memory);
   const persistent = await readPersistent(admin, phone);
   const orderIsNewerThanCache = Boolean(orderCreatedAtMs > 0 && persistent?.fetchedAtMs && orderCreatedAtMs > persistent.fetchedAtMs);
   const mustRefresh = forceRefresh || orderIsNewerThanCache;
@@ -323,7 +323,7 @@ Deno.serve(async (req) => {
     if (waitMs > 0) await sleep(waitMs);
     const afterWait = await readPersistent(admin, phone);
     const orderStillNewerThanCache = Boolean(orderCreatedAtMs > 0 && afterWait?.fetchedAtMs && orderCreatedAtMs > afterWait.fetchedAtMs);
-    if (!forceRefresh && !orderStillNewerThanCache && afterWait?.fresh && !afterWait.result.error && hasRecords(afterWait.result)) return afterWait.result;
+    if (!forceRefresh && !orderStillNewerThanCache && afterWait?.fresh && !afterWait.result.error && afterWait.result.overall) return afterWait.result;
     const result = await fetchHoorin(admin, phone);
     if (!result.error) {
       const live = {
