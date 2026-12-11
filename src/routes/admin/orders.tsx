@@ -2020,32 +2020,40 @@ function escapeHtml(s: string) {
   return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-// Keep the first successful all-courier result for each phone in browser storage.
-// It is intentionally not time-limited: refreshing the order list must not
-// trigger another provider lookup for a phone that has already been checked.
-const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v12";
+// Successful courier history is scoped to a single web-order lifecycle.
+const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v13";
+const COURIER_HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-function readCourierClientCache(phone: string): any | null {
+function courierClientCacheKey(phone: string, orderCreatedAt?: string | null) {
+  return `${COURIER_CLIENT_CACHE_VERSION}:${phone}:${orderCreatedAt ?? "no-order-date"}`;
+}
+
+function readCourierClientCache(phone: string, orderCreatedAt?: string | null): any | null {
   if (!phone || typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(`${COURIER_CLIENT_CACHE_VERSION}:${phone}`);
+    const raw = window.localStorage.getItem(courierClientCacheKey(phone, orderCreatedAt));
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (!parsed?.configured || parsed?.error || !parsed?.overall) return null;
+    const fetchedAt = Number(parsed?._fetchedAt ?? 0);
+    const orderAt = orderCreatedAt ? new Date(orderCreatedAt).getTime() : 0;
+    if (!parsed?.configured || parsed?.error || !parsed?.overall ||
+        !Number.isFinite(fetchedAt) || fetchedAt <= 0 ||
+        Date.now() - fetchedAt >= COURIER_HISTORY_MAX_AGE_MS ||
+        (orderAt > 0 && fetchedAt < orderAt)) return null;
     return parsed;
   } catch { return null; }
 }
 
-function useSharedCourierHistory(phone: string, enabled: boolean) {
+function useSharedCourierHistory(phone: string, enabled: boolean, orderCreatedAt?: string | null) {
   const fn = useServerFn(fetchCourierHistory);
-  const cached = readCourierClientCache(phone);
+  const cached = readCourierClientCache(phone, orderCreatedAt);
   const query = useQuery({
-    queryKey: [COURIER_CLIENT_CACHE_VERSION, phone],
+    queryKey: [COURIER_CLIENT_CACHE_VERSION, phone, orderCreatedAt ?? null],
     enabled: enabled && phone.length >= 10,
-    queryFn: async () => readCourierClientCache(phone) ?? fn({ data: { phone } }),
+    queryFn: async () => readCourierClientCache(phone, orderCreatedAt) ?? fn({ data: { phone, orderCreatedAt: orderCreatedAt ?? undefined } }),
     initialData: cached ?? undefined,
-    staleTime: (q) => q.state.data?.configured && !q.state.data?.error && q.state.data?.overall ? Infinity : 15_000,
-    gcTime: 24 * 60 * 60 * 1000,
+    staleTime: COURIER_HISTORY_MAX_AGE_MS,
+    gcTime: COURIER_HISTORY_MAX_AGE_MS,
     refetchOnMount: true,
     refetchOnWindowFocus: false,
     retry: 1,
@@ -2054,17 +2062,17 @@ function useSharedCourierHistory(phone: string, enabled: boolean) {
   useEffect(() => {
     const result = query.data;
     if (!result?.configured || result.error || !result.overall || typeof window === "undefined") return;
-    try { window.localStorage.setItem(`${COURIER_CLIENT_CACHE_VERSION}:${phone}`, JSON.stringify({ ...result, _fetchedAt: Date.now() })); } catch { /* server cache fallback */ }
-  }, [phone, query.data]);
+    try { window.localStorage.setItem(courierClientCacheKey(phone, orderCreatedAt), JSON.stringify({ ...result, _fetchedAt: Date.now() })); } catch { /* server cache fallback */ }
+  }, [phone, orderCreatedAt, query.data]);
   return query;
 }
 
-function CourierSuccessCell({ phone }: { phone: string; orderCreatedAt?: string | null }) {
+function CourierSuccessCell({ phone, orderCreatedAt, mode }: { phone: string; orderCreatedAt?: string | null; mode: "web" | "list" }) {
   const cellRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   const digits = normalizePhone(phone);
-  const enabled = digits.length >= 10;
-  const cachedClientResult = readCourierClientCache(digits);
+  const enabled = mode === "web" && digits.length >= 10;
+  const cachedClientResult = readCourierClientCache(digits, orderCreatedAt);
 
   useEffect(() => {
     if (!enabled || cachedClientResult || inView) return;
@@ -2077,7 +2085,7 @@ function CourierSuccessCell({ phone }: { phone: string; orderCreatedAt?: string 
     return () => observer.disconnect();
   }, [cachedClientResult, enabled, inView]);
 
-  const { data, isFetching } = useSharedCourierHistory(digits, enabled && (inView || !!cachedClientResult));
+  const { data, isFetching } = useSharedCourierHistory(digits, enabled && (inView || !!cachedClientResult), orderCreatedAt);
 
   let content: ReactNode = <span className="text-xs text-muted-foreground">—</span>;
   const displayData = data ?? cachedClientResult;
@@ -2407,7 +2415,7 @@ function OrdersTableRows({
                 </td>
                 {/* Courier Success Rate */}
                 <td className="p-3 min-w-[190px] whitespace-nowrap">
-                  <CourierSuccessCell phone={o.customer_phone} orderCreatedAt={o.created_at} />
+                  <CourierSuccessCell phone={o.customer_phone} orderCreatedAt={o.created_at} mode={mode} />
                 </td>
                 {/* Action */}
                 <td className="p-3 text-right min-w-[150px] whitespace-nowrap">
