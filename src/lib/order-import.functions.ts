@@ -78,12 +78,67 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
       .from("products")
       .select("id,name,price,sale_price");
     const productList = products ?? [];
-    const findProduct = (name: string) => {
-      const n = name.trim().toLowerCase();
-      return (
-        productList.find((p) => p.name.trim().toLowerCase() === n) ??
-        productList.find((p) => n.includes(p.name.trim().toLowerCase()) || p.name.trim().toLowerCase().includes(n))
-      );
+    const normalizeProductName = (value: string) => value
+      .normalize("NFKC")
+      .toLowerCase()
+      .replace(/[\\u200B-\\u200D\\uFEFF]/g, "")
+      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
+      .replace(/\\s+/g, " ")
+      .trim();
+    const compactProductName = (value: string) => normalizeProductName(value).replace(/\\s+/g, "");
+    const findProduct = (rawName: string) => {
+      const target = normalizeProductName(rawName);
+      if (!target) return undefined;
+
+      // 24 + 24 free combo title variants always map to the same catalog product.
+      const is48SeedCombo =
+        (/(?:48|৪৮)/.test(rawName) || /(?:24|২৪)[^0-9০-৯]*(?:24|২৪)/.test(rawName)) &&
+        /(?:combo|কম্বো|প্রকার|seed|বীজ|free|ফ্রি)/i.test(rawName);
+      if (is48SeedCombo) {
+        const combo = productList.find((p) => p.id === "4e66b185-981a-4a9d-b23f-23ec18a77c21");
+        if (combo) return combo;
+      }
+
+      const candidates = productList
+        .map((product) => ({ product, name: normalizeProductName(product.name ?? "") }))
+        .filter((entry) => entry.name);
+      const exact = candidates.find((entry) => entry.name === target);
+      if (exact) return exact.product;
+
+      const compactTarget = compactProductName(rawName);
+      const compactMatches = candidates.filter((entry) => compactProductName(entry.name) === compactTarget);
+      if (compactMatches.length === 1) return compactMatches[0].product;
+
+      // Whole-name and whole-token matching; ambiguous matches are deliberately rejected.
+      const targetTokens = [...new Set(target.split(" ").filter(Boolean))];
+      let bestScore = 0;
+      let bestProduct: (typeof productList)[number] | undefined;
+      let ambiguous = false;
+      for (const entry of candidates) {
+        const candidateTokens = [...new Set(entry.name.split(" ").filter(Boolean))];
+        let score = 0;
+        if (target.length >= 8 && entry.name.length >= 8 &&
+            (target.includes(entry.name) || entry.name.includes(target))) {
+          score = 800 + Math.min(target.length, entry.name.length);
+        } else {
+          const overlap = candidateTokens.filter((token) => targetTokens.includes(token)).length;
+          const smallerTokenCount = Math.min(candidateTokens.length, targetTokens.length);
+          const largerTokenCount = Math.max(candidateTokens.length, targetTokens.length);
+          if (overlap >= 2 && overlap === smallerTokenCount) {
+            score = 600 + overlap * 10 - (largerTokenCount - smallerTokenCount);
+          } else if (overlap >= 2 && overlap / largerTokenCount >= 0.8) {
+            score = 400 + Math.round((overlap / largerTokenCount) * 100);
+          }
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestProduct = entry.product;
+          ambiguous = false;
+        } else if (score > 0 && score === bestScore && entry.product.id !== bestProduct?.id) {
+          ambiguous = true;
+        }
+      }
+      return ambiguous ? undefined : bestProduct;
     };
 
     let skipped = 0;
