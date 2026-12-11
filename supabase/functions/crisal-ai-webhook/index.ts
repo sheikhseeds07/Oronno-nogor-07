@@ -48,6 +48,10 @@ Deno.serve(async (req) => {
 
     const payload = raw.data && typeof raw.data === "object" && !Array.isArray(raw.data)
       ? raw.data as Record<string, unknown> : raw;
+    const diagnosticFields = ["event", "type", "session_id", "outcome", "post_call_status", "call_disposition", "duration_sec", "error_reason", "error_code", "provider_error", "hangup_reason", "end_reason", "termination_reason", "call_status", "status", "reason", "request_id", "call_id"];
+    const diagnostic: Record<string, unknown> = {};
+    for (const key of diagnosticFields) if (payload[key] != null) diagnostic[key] = String(payload[key]).slice(0, 300);
+    console.info("crisal_webhook_event", JSON.stringify(diagnostic));
     const eventName = String(raw.event ?? raw.type ?? payload.event ?? payload.type ?? "");
     if (eventName && eventName !== "order_confirmation.completed") return json({ ok: true, ignored: true });
     const sessionId = String(payload.session_id ?? "").trim();
@@ -183,7 +187,7 @@ Deno.serve(async (req) => {
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts,manual_override")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
-      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(10);
+      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(3);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
 
     let sent = 0;
@@ -296,10 +300,15 @@ Deno.serve(async (req) => {
           method: "POST",
           headers: { "content-type": "application/json", "authorization": "Bearer " + cfg.api_token },
           body: JSON.stringify(requestBody),
-          signal: AbortSignal.timeout(10000),
+          signal: AbortSignal.timeout(20000),
         });
         const parsed = await response.json().catch(() => ({}));
         responseBody = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+        const responseDiagnostic: Record<string, unknown> = { http_status: response.status };
+        for (const key of ["ok", "message", "error", "code", "status", "request_id", "session_id"]) {
+          if (responseBody[key] != null) responseDiagnostic[key] = String(responseBody[key]).slice(0, 300);
+        }
+        console.info("crisal_api_response", JSON.stringify(responseDiagnostic));
       } catch (error) {
         // A timeout is ambiguous: Crisal may have accepted the call before the connection dropped.
         // Do not auto-resend an ambiguous request, because that could call the customer twice.
@@ -376,7 +385,7 @@ Deno.serve(async (req) => {
         }).eq("id", item.id);
       }
     };
-    // Run up to ten separate customer calls concurrently; each queue row is conditionally claimed first.
+    // Conservative temporary cap: reduce provider pressure while diagnosing failed zero-duration calls.
     await Promise.allSettled((dueRows ?? []).map((item: any) => processItem(item)));    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent });
   }
 
@@ -495,6 +504,7 @@ Deno.serve(async (req) => {
         attempts: Number(queue?.attempts ?? 0),
         call_label: event?.post_call_status ?? event?.call_disposition ?? event?.outcome ?? null,
         call_disposition: event?.call_disposition ?? null,
+        call_outcome: event?.outcome ?? null,
         error_reason: event?.error_reason ?? queue?.last_error ?? null,
       };
     }) });
