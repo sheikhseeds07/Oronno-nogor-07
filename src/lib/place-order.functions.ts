@@ -105,12 +105,6 @@ async function saveOrderMarketingSource(orderId: string, inputSource?: string | 
   if (error) logger.error("[order attribution] failed to save marketing source:", error.message);
 }
 
-async function saveIntentMarketingSource(intentId: string, inputSource?: string | null, sourceUrl?: string | null) {
-  const marketingSource = resolveMarketingSource(inputSource, sourceUrl);
-  const { error } = await (supabaseAdmin as any).from("landing_checkout_intents").update({ marketing_source: marketingSource }).eq("id", intentId);
-  if (error) logger.error("[intent attribution] failed to save marketing source:", error.message);
-}
-
 type LandingAddon = { product_id?: string | null; name?: string; price?: number; delivery_fee?: number | null };
 
 const SEEDCOMBO_48_SLUGS = ["seedcombo-copy-mwanao76", "48-seed-combo-new"] as const;
@@ -260,7 +254,6 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" }).in
     throw new Error(error.message || "Checkout intent create failed");
   }
   if (!intentId || typeof intentId !== "string") throw new Error("Checkout intent create failed");
-  await saveIntentMarketingSource(intentId, data.marketing_source, data.source_url);
   // Keep ad-click details so a timer-finalized order still sends an attributable Purchase.
   try {
     await supabaseAdmin.rpc("set_landing_intent_tracking" as never, {
@@ -403,7 +396,6 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       p_alternative_phone: data.alternative_phone ?? null,
     } as never);
     if (error || !intentId || typeof intentId !== "string") throw new Error(error?.message || "Checkout intent create failed");
-    await saveIntentMarketingSource(intentId, data.marketing_source, data.source_url);
     try {
       await supabaseAdmin.rpc("set_landing_intent_tracking" as never, {
         p_intent_id: intentId, p_fbp: data.fbp ?? null, p_fbc: data.fbc ?? null,
@@ -614,7 +606,6 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     if (/blocked/i.test(rpcMessage)) throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
     throw new Error(rpcMessage || "Checkout intent create failed");
   }
-  await saveIntentMarketingSource(intentId, data.marketing_source, data.source_url);
   // This direct landing-order path also persists the original landing URL so
   // the database finalizer can classify Meta/TikTok even if client state is lost.
   try {
