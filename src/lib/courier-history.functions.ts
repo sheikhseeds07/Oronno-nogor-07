@@ -174,6 +174,10 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
     const phone = data.phone.replace(/\D/g, "");
     const cacheKey = `${CACHE_VERSION}:${phone}`;
     const memoryCached = readCache(cacheKey);
+    // A valid in-process success result already has the same 24-hour freshness
+    // window as the persistent row. Do not read Supabase again on every order
+    // render when this server isolate already has that result.
+    if (memoryCached) return memoryCached;
     const persistent = await readPersistentCache(phone);
 
     if (data.cacheOnly) {
