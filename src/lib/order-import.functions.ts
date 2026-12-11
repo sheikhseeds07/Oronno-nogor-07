@@ -81,11 +81,11 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
     const normalizeProductName = (value: string) => value
       .normalize("NFKC")
       .toLowerCase()
-      .replace(/[\\u200B-\\u200D\\uFEFF]/g, "")
-      .replace(/[^\\p{L}\\p{N}]+/gu, " ")
-      .replace(/\\s+/g, " ")
+      .replace(/[\u200B-\\u200D\\uFEFF]/g, "")
+      .replace(/[^\p{L}\\p{N}]+/gu, " ")
+      .replace(/\s+/g, " ")
       .trim();
-    const compactProductName = (value: string) => normalizeProductName(value).replace(/\\s+/g, "");
+    const compactProductName = (value: string) => normalizeProductName(value).replace(/\s+/g, "");
     const findProduct = (rawName: string) => {
       const target = normalizeProductName(rawName);
       if (!target) return undefined;
