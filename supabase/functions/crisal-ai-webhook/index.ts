@@ -411,8 +411,7 @@ Deno.serve(async (req) => {
     ]);
     if (orderError || employeeError) return json({ error: "Could not verify order access" }, 500);
     if (!order) return json({ error: "Order not found" }, 404);
-    const employeeCanRead = employee && !!employeeRow &&
-      (String(order.status) !== "web_pending" || order.assigned_to === authData.user.id);
+    const employeeCanRead = employee && !!employeeRow;
     if (!elevated && !employeeCanRead) return json({ error: "এই অর্ডারের কল রেকর্ডিং দেখার অনুমতি নেই" }, 403);
     const { data: events, error: eventsError } = await admin.from("crisal_ai_call_events")
       .select("session_id,recording_url,transcript_url,duration_sec,received_at")
@@ -444,8 +443,7 @@ Deno.serve(async (req) => {
     ]);
     if (orderError || employeeError) return json({ error: "Could not verify order access" }, 500);
     if (!order) return json({ error: "Order not found" }, 404);
-    const employeeCanRead = employee && !!employeeRow &&
-      (String(order.status) !== "web_pending" || order.assigned_to === authData.user.id);
+    const employeeCanRead = employee && !!employeeRow;
     if (!elevated && !employeeCanRead) return json({ error: "এই অর্ডারের Transcript দেখার অনুমতি নেই" }, 403);
 
     const { data: events, error: eventsError } = await admin.from("crisal_ai_call_events")
@@ -532,6 +530,16 @@ Deno.serve(async (req) => {
   }
 
   if (action === "order_call_statuses") {
+    const roleNames = (roles ?? []).map((r: { role: string }) => r.role);
+    const elevated = roleNames.some((role: string) => role === "super_admin" || role === "admin");
+    const employee = roleNames.includes("employee");
+    if (!elevated) {
+      if (!employee) return json({ error: "Staff access required" }, 403);
+      const { data: employeeRow, error: employeeError } = await admin.from("employees")
+        .select("user_id").eq("user_id", authData.user.id).eq("is_active", true).maybeSingle();
+      if (employeeError) return json({ error: "Could not verify employee access" }, 500);
+      if (!employeeRow) return json({ error: "Active employee access required" }, 403);
+    }
     const ids = Array.isArray(body.order_ids)
       ? [...new Set(body.order_ids.filter((v): v is string => typeof v === "string" && uuidPattern.test(v)))]
       : [];
