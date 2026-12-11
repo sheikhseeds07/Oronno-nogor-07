@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth, type Permissions } from "@/lib/auth";
 import { supabase } from "@/lib/personal-supabase/client";
-import { readPublicSettingsCache, writePublicSettingsCache } from "@/lib/public-settings-cache";
+import { writePublicSettingsCache } from "@/lib/public-settings-cache";
+import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { LayoutDashboard, Package, ShoppingBag, Users, FolderTree, Image as ImageIcon, Settings, Globe, UserCog, LogOut, Repeat2, Menu, X, Layers, FileSpreadsheet, PanelLeftClose, PanelLeftOpen, ChevronRight, Sparkles, Leaf, Headset, GitBranch, PhoneCall } from "lucide-react";
 import { NewOrderNotifier } from "@/components/admin/NewOrderNotifier";
 import { AdminOrderStability } from "@/components/admin/AdminOrderStability";
@@ -236,36 +237,7 @@ export function AdminLayout({ children, headerExtra }: { children: React.ReactNo
   const navigate = useNavigate(); const loc = useLocation();
   const [open, setOpen] = useState(false); const [mounted, setMounted] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const { data: brandRow, isFetched: brandSettingsFetched } = useQuery({
-    queryKey: ["site-settings-public"],
-    queryFn: async () => {
-      // site_settings can contain multiple rows; merge oldest → newest so
-      // newer values win instead of failing maybeSingle() and dropping the logo.
-      const { data, error } = await supabase
-        .from("site_settings")
-        .select("settings")
-        .order("updated_at", { ascending: true });
-      if (error) throw error;
-      const mergedSettings = (data ?? []).reduce(
-        (merged, row) => ({ ...merged, ...((row.settings ?? {}) as SiteSettings) }),
-        {} as SiteSettings,
-      );
-      if (Object.keys(mergedSettings).length) writePublicSettingsCache(mergedSettings);
-      return { settings: mergedSettings };
-    },
-    // Show the last known brand immediately while fresh settings load.
-    initialData: () => {
-      const cached = readPublicSettingsCache<SiteSettings>();
-      return cached ? { settings: cached } : undefined;
-    },
-    // Settings changes are pushed over the existing Realtime/broadcast channel.
-    // Avoid periodic and tab-focus REST reads; the query is invalidated on UPDATE.
-    staleTime: 15 * 60_000,
-    // Realtime updates immediately; keep a slower fallback if the channel drops.
-    refetchInterval: 30 * 60_000,
-    refetchOnMount: true,
-    refetchOnWindowFocus: false,
-  });
+  const { data: brandRow, isFetched: brandSettingsFetched } = useQuery(publicSiteSettingsQuery);
   const brand = (brandRow?.settings as SiteSettings) ?? {};
   // Derive the announcement from the same settings row instead of issuing a
   // second PostgREST request; realtime broadcasts still update it immediately.
