@@ -16,12 +16,71 @@ const EventSchema = z.object({
   clientIp: z.string().max(100).optional().nullable(),
   userAgent: z.string().max(1000).optional().nullable(),
 });
+type TikTokPublicConfigEdgeCache = {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+};
+
+const TIKTOK_PUBLIC_CONFIG_CACHE_KEY = new Request("https://oronno-internal-cache.invalid/tiktok-public-config-v1");
+let tiktokPublicConfigMemoryCache: { response: Response; expiresAt: number } | null = null;
+let tiktokPublicConfigPending: Promise<Response> | null = null;
+
+function getTikTokPublicConfigEdgeCache(): TikTokPublicConfigEdgeCache | undefined {
+  return (globalThis as { caches?: { default?: TikTokPublicConfigEdgeCache } }).caches?.default;
+}
+
+async function getCachedTikTokPublicConfig(): Promise<Response> {
+  const cache = getTikTokPublicConfigEdgeCache();
+  if (cache) {
+    try {
+      const hit = await cache.match(TIKTOK_PUBLIC_CONFIG_CACHE_KEY);
+      if (hit) return hit;
+    } catch {
+      // Cache is an optimization only; fall back to the short isolate cache.
+    }
+  }
+
+  const now = Date.now();
+  if (tiktokPublicConfigMemoryCache && tiktokPublicConfigMemoryCache.expiresAt > now) {
+    return tiktokPublicConfigMemoryCache.response.clone();
+  }
+
+  if (!tiktokPublicConfigPending) {
+    tiktokPublicConfigPending = (async () => {
+      const config = await getTikTokPublicConfig();
+      // Enabled config uses the same five-minute freshness already advertised
+      // to browsers. Disabled/error responses are cached only briefly.
+      const ttlSeconds = config.enabled && config.pixel_id ? 300 : 30;
+      const headers = {
+        "Cache-Control": `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`,
+      };
+      const response = Response.json(config, { headers });
+      tiktokPublicConfigMemoryCache = {
+        response: response.clone(),
+        expiresAt: Date.now() + ttlSeconds * 1000,
+      };
+      if (cache) {
+        try {
+          await cache.put(TIKTOK_PUBLIC_CONFIG_CACHE_KEY, response.clone());
+        } catch {
+          // Cache write failures must never disable the browser pixel.
+        }
+      }
+      return response;
+    })().finally(() => {
+      tiktokPublicConfigPending = null;
+    });
+  }
+
+  return (await tiktokPublicConfigPending).clone();
+}
+
 export const Route = createFileRoute("/api/public/tiktok-events")({
   server: { handlers: {
     GET: async ({ request }) => {
       const url = new URL(request.url);
       if (url.searchParams.get("status") === "1") return Response.json(await getTikTokStatus(), { headers: { "Cache-Control": "no-store" } });
-      return Response.json(await getTikTokPublicConfig(), { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } });
+      return getCachedTikTokPublicConfig();
     },
     POST: async ({ request }) => {
       try {
