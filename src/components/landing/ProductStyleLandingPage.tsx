@@ -36,7 +36,7 @@ export function ProductStyleLandingPage({ slug, karala }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });
-  const { data: page, isLoading } = useQuery({ queryKey: ["landing-product-style", slug], staleTime: 5 * 60_000, refetchOnWindowFocus: false, queryFn: () => getLandingPageForRoute({ data: { slug } }) as Promise<Page | null> });
+  const { data: page, isLoading } = useQuery({ queryKey: ["landing-product-style", slug], staleTime: 10_000, refetchOnWindowFocus: false, queryFn: () => getLandingPageForRoute({ data: { slug } }) as Promise<Page | null> });
   const { data: settingsRow } = useQuery(publicSiteSettingsQuery);
   const settings = (settingsRow?.settings as { site_name?: string; tagline?: string; logo_url?: string }) ?? {};
   const C = mergeContent(page?.planting_steps);
