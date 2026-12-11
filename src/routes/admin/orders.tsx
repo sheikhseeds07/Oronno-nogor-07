@@ -1898,7 +1898,7 @@ async function attachProductImages(orders: OrderRow[]): Promise<OrderRow[]> {
     order_items: (o.order_items ?? []).map((it) => {
       const key = normalizeProductName(it.product_name);
       const itemName = String(it.product_name ?? "");
-      const is48SeedCombo = /(?:48|৪৮)/.test(itemName) &&
+      const is48SeedCombo = (/(?:48|৪৮)/.test(itemName) || /(?:24|২৪)[^0-9০-৯]*(?:24|২৪)/.test(itemName)) &&
         /(?:combo|কম্বো|প্রকার|seed|বীজ|free|ফ্রি)/i.test(itemName);
       return {
         ...it,
