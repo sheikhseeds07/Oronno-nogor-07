@@ -38,7 +38,7 @@ let integrationCache: { expiresAt: number; value: TikTokIntegration } | null = n
 let integrationRead: Promise<{ value: TikTokIntegration | null; error: unknown | null }> | null = null;
 
 // Reuse the small server-side pixel configuration between warm Edge invocations.
-// Settings changes become visible within at most 30 seconds; failed reads are never cached.
+// Settings changes become visible within at most five minutes; failed reads are never cached.
 async function getTikTokIntegration(db: any) {
   const now = Date.now();
   if (integrationCache && integrationCache.expiresAt > now) {
@@ -52,7 +52,7 @@ async function getTikTokIntegration(db: any) {
           config: (data?.config ?? {}) as Record<string, unknown>,
           enabled: data?.is_active === true,
         };
-        integrationCache = { value, expiresAt: Date.now() + 30_000 };
+        integrationCache = { value, expiresAt: Date.now() + 300_000 };
         return { value, error: null };
       })
       .finally(() => { integrationRead = null; });
