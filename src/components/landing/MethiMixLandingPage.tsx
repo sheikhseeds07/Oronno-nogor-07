@@ -1,3 +1,4 @@
+import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 import { SafeImage } from "@/components/SafeImage";
 import { FacebookPixel } from "@/components/layout/FacebookPixel";
 import { placeLandingOrder } from "@/lib/place-order.functions";
@@ -5,8 +6,6 @@ import { getFbContext } from "@/lib/fb-context";
 import { notifyOrderError } from "@/lib/order-block";
 import { taka } from "@/lib/format";
 import { toImg } from "@/lib/img";
-import { LANDING_PAGES_COLUMNS, LANDING_PRODUCT_COLUMNS } from "@/lib/read-columns";
-import { supabase } from "@/lib/personal-supabase/client";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,7 +40,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
     staleTime: 5 * 60_000,
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
-    queryFn: async () => (await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(${LANDING_PRODUCT_COLUMNS})`).eq("slug", slug).eq("is_published", true).maybeSingle()).data,
+    queryFn: () => getLandingPageForRoute({ data: { slug } }),
   });
   useEffect(() => {
     if (isLoading || !page) return;
