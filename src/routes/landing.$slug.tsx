@@ -7,6 +7,7 @@ import { mergeContent } from "@/lib/landing-content";
 import { landingBaseSlug, landingDataSlug } from "@/lib/landing-slug";
 import { toImg } from "@/lib/img";
 import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
+import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 
 const LEGACY_SLUGS = new Set(["seeds-combo-24"]);
 
@@ -37,9 +38,6 @@ const LANDING_CACHE_KEYS = ["landing", "landing-clean", "landing-all-product", "
 const LANDING_SERVER_CACHE_TTL_MS = 5 * 60_000;
 type LandingServerCacheEntry = { expiresAt: number; page: unknown };
 const landingServerCache = new Map<string, LandingServerCacheEntry>();
-const SITE_SETTINGS_CACHE_TTL_MS = 300_000;
-let siteSettingsServerCache: { expiresAt: number; settings: unknown } | null = null;
-
 function getCachedLandingPage(slug: string): unknown | undefined {
   const hit = landingServerCache.get(slug);
   if (!hit) return undefined;
@@ -72,12 +70,7 @@ export const Route = createFileRoute("/landing/$slug")({
         });
     const settingsPromise = hasSettings
       ? Promise.resolve(null)
-      : siteSettingsServerCache && siteSettingsServerCache.expiresAt > Date.now()
-        ? Promise.resolve({ data: siteSettingsServerCache.settings })
-        : supabase.from("site_settings").select("settings").maybeSingle().then((res) => {
-            if (res.data) siteSettingsServerCache = { expiresAt: Date.now() + SITE_SETTINGS_CACHE_TTL_MS, settings: res.data };
-            return res;
-          });
+      : queryClient.fetchQuery(publicSiteSettingsQuery).then((data) => ({ data }));
     const [page, settingsRes] = await Promise.all([pagePromise, settingsPromise]);
     for (const key of LANDING_CACHE_KEYS) queryClient.setQueryData([key, params.slug], page);
     if (settingsRes?.data) queryClient.setQueryData(["site-settings-public"], settingsRes.data);
