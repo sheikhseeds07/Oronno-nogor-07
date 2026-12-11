@@ -1760,7 +1760,7 @@ function toR2MediaUrl(raw: string): string {
  *  1) by product_id, 2) by product name from the products table,
  *  3) by product name from landing page packages/addons (custom landing offers). */
 const PRODUCT_IMAGE_CACHE_TTL = 30 * 60_000; // ৩০ মিনিট — ডেটা খরচ কমাতে
-const PRODUCT_IMAGE_CACHE_KEY = "admin-product-image-cache-v8";
+const PRODUCT_IMAGE_CACHE_KEY = "admin-product-image-cache-v9";
 let productImageCache: { expiresAt: number; idMap: Record<string, string>; nameMap: Record<string, string>; comboImageMap: Record<string, string>; nutrimixImage: string; productCandidates: Array<{ name: string; image: string }>; landingCandidates: Array<{ name: string; image: string }> } | null = null;
 let productImageCachePromise: Promise<typeof productImageCache> | null = null;
 
@@ -1808,9 +1808,12 @@ async function loadProductImageCache() {
       if (heroImage) {
         if (pageSlug) landingCandidates.push({ name: pageSlug, image: heroImage });
         if (pageTitle) landingCandidates.push({ name: pageTitle, image: heroImage });
-        // The dedicated 48-type (24 + 24 free) seed-combo landing page
-        // uses its hero image as the authoritative order thumbnail.
-        if (pageSlug === "seedcombo copy mwanao76" || pageSlug === "48 seed combo new" || pageSlug.includes("48 seed combo")) {
+        // Prefer the CURRENT 48-type offer page (৳299, nationwide free delivery).
+        // The legacy "48-seed-combo-new" page is an older ৳349/৳350 offer;
+        // it must never overwrite the current offer image if Supabase returns it later.
+        const isCurrent48ComboPage = pageSlug === "seedcombo copy mwanao76";
+        const isLegacy48ComboPage = pageSlug === "48 seed combo new" || pageSlug.includes("48 seed combo");
+        if (isCurrent48ComboPage || (isLegacy48ComboPage && !comboImageMap["48 seed combo"])) {
           comboImageMap["48 seed combo"] = heroImage;
           comboImageMap["৪৮ প্রকার কম্বো"] = heroImage;
           comboImageMap["২৪ প্রকার ২৪ প্রকার ফ্রি"] = heroImage;
