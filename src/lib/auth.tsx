@@ -17,6 +17,8 @@ const customerState: AuthSnapshot = { session: null, user: null, role: null, per
 const listeners = new Set<() => void>();
 let bootstrapped = false;
 let staffLoadSeq = 0;
+const STAFF_ACCESS_CACHE_TTL_MS = 3 * 60 * 1000;
+const staffAccessRequests = new Map<string, Promise<any>>();
 
 function notify() { listeners.forEach(l => l()); }
 function setStaff(p: Partial<AuthSnapshot>) { Object.assign(staffState, p); notify(); }
@@ -72,27 +74,44 @@ async function loadStaff(s: Session | null, force = false) {
   // remains the source of truth while fresh auth data is loaded in the background.
   let cachedRole: StaffRole | null = null;
   let cachedPermissions: Permissions = ALL_FALSE;
+  let cacheIsFresh = false;
   if (sameUser || !staffState.initialized) {
     try {
       const raw = window.localStorage.getItem("ss_auth_cache_v1");
       const cached = raw ? JSON.parse(raw) : null;
-      if (cached?.user_id === s.user.id && cached?.role) {
+      const validRole = cached?.role === "super_admin" || cached?.role === "admin" || cached?.role === "employee";
+      if (cached?.user_id === s.user.id && validRole) {
         cachedRole = cached.role as StaffRole;
         cachedPermissions = cached.permissions ? readPerms(cached.permissions) : ALL_FALSE;
-        setStaff({ session: s, user: s.user, role: cachedRole, permissions: cachedPermissions, loading: true, initialized: true });
+        cacheIsFresh = Number.isFinite(cached.fetched_at) && Date.now() - cached.fetched_at < STAFF_ACCESS_CACHE_TTL_MS;
+        setStaff({ session: s, user: s.user, role: cachedRole, permissions: cachedPermissions, loading: !cacheIsFresh, initialized: true });
       }
     } catch {}
+  }
+  // A recently verified role/permission snapshot avoids another RPC on quick
+  // reloads and duplicate auth bootstrap events. Server-side guards/RLS remain
+  // authoritative; stale snapshots are revalidated after at most three minutes.
+  if (cacheIsFresh && cachedRole) {
+    if (seq === staffLoadSeq) setStaff({ session: s, user: s.user, role: cachedRole, permissions: cachedPermissions, loading: false, initialized: true });
+    return;
   }
   if (!cachedRole) setStaff({ session: s, user: s.user, loading: true, ...(sameUser ? {} : { role: null, permissions: ALL_FALSE }) });
 
   try {
-    // One authenticated, SECURITY INVOKER RPC returns the caller's own role
-    // and permission row under the same RLS rules as the previous two reads.
-    const { data: access } = await withRetry(async () => {
-      const result = await staffSupabase.rpc("get_my_staff_access");
-      if (result.error) throw result.error;
-      return result;
-    });
+    // Share one in-flight access lookup across concurrent auth bootstrap events.
+    let request = staffAccessRequests.get(s.user.id);
+    if (!request) {
+      request = withRetry(async () => {
+        const result = await staffSupabase.rpc("get_my_staff_access");
+        if (result.error) throw result.error;
+        return result;
+      });
+      staffAccessRequests.set(s.user.id, request);
+      void request.finally(() => {
+        if (staffAccessRequests.get(s.user.id) === request) staffAccessRequests.delete(s.user.id);
+      }).catch(() => {});
+    }
+    const { data: access } = await request;
     if (seq !== staffLoadSeq) return;
     const staffAccess = access && typeof access === "object" ? access as Record<string, unknown> : {};
     const dbRole = typeof staffAccess.role === "string" ? staffAccess.role : null;
@@ -107,7 +126,7 @@ async function loadStaff(s: Session | null, force = false) {
       : role
         ? staffAccess.permissions ? readPerms(staffAccess.permissions) : ALL_FALSE
         : ALL_FALSE;
-    try { window.localStorage.setItem("ss_auth_cache_v1", JSON.stringify({ role, permissions, user_id: s.user.id })); } catch {}
+    try { window.localStorage.setItem("ss_auth_cache_v1", JSON.stringify({ role, permissions, user_id: s.user.id, fetched_at: Date.now() })); } catch {}
     if (seq !== staffLoadSeq) return;
     if (role) markStaffBypass();
     setStaff({ session: s, user: s.user, role, permissions, loading: false, initialized: true });
