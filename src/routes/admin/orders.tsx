@@ -2292,6 +2292,8 @@ function OrdersTableRows({
                     else if (signal.includes("no_answer") || signal.includes("unanswered") || signal.includes("busy") || signal.includes("not_picked") || signal.includes("missed")) { text = "কল রিসিভ করে নাই"; color = "border-violet-200 bg-violet-50 text-violet-800"; }
                     else if (signal.includes("order_unresolved") || signal.includes("hangup") || signal.includes("hang_up") || signal.includes("customer_hang") || signal.includes("incomplete") || signal.includes("unfinished")) { text = "কথা শেষ করে নাই"; color = "border-amber-200 bg-amber-50 text-amber-800"; }
                     else if (signal.includes("needs_attention") || signal.includes("agent_ended") || signal.includes("agent-ended")) { text = "কথোপকথন যাচাই প্রয়োজন"; color = "border-amber-200 bg-amber-50 text-amber-800"; }
+                    else if (outcome === "failed" && (disposition === "no_answer" || disposition === "unanswered" || disposition === "busy")) { text = "কল রিসিভ করে নাই"; color = "border-violet-200 bg-violet-50 text-violet-800"; }
+                    else if (outcome === "failed") { text = "কল ব্যর্থ"; color = "border-slate-200 bg-slate-100 text-slate-700"; }
                     else if (label === "no_result") { text = "ফলাফল নিশ্চিত নয়"; color = "border-yellow-200 bg-yellow-50 text-yellow-800"; }
                     else if (queue === "sending") { text = "কল চলছে"; color = "border-sky-200 bg-sky-50 text-sky-800"; }
                     else if (queue === "pending" || queue === "retry" || queue === "queued") { text = "কলের অপেক্ষায়"; color = "border-blue-200 bg-blue-50 text-blue-800"; }
