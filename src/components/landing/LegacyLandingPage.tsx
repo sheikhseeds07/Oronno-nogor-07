@@ -2,6 +2,7 @@ import { SafeImage } from "@/components/SafeImage";
 import { LANDING_PAGES_COLUMNS, LANDING_PRODUCT_COLUMNS } from "@/lib/read-columns";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
+import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useMemo, useEffect, useRef } from "react";
 import { supabase } from "@/lib/personal-supabase/client";
@@ -56,13 +57,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
     queryFn: async () => (await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(${LANDING_PRODUCT_COLUMNS})`).eq("slug", slug).eq("is_published", true).maybeSingle()).data,
   });
 
-  const { data: settingsRow } = useQuery({
-    queryKey: ["site-settings-public"],
-    staleTime: 5 * 60_000,
-    gcTime: 10 * 60_000,
-    refetchOnWindowFocus: false,
-    queryFn: async () => (await supabase.from("site_settings").select("settings").maybeSingle()).data,
-  });
+  const { data: settingsRow } = useQuery(publicSiteSettingsQuery);
   const settings = (settingsRow?.settings as SiteSettings) ?? {};
 
   const asArr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
