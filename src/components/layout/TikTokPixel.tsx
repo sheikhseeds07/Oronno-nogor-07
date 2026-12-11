@@ -46,7 +46,7 @@ function isTikTokEntry(): boolean {
   if (params.has("ttclid") || ["tiktok", "tiktok_ads", "tt"].includes(source)) return true;
   try {
     const referrerHost = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : "";
-    return /(^|\\.)tiktok\\.com$/i.test(referrerHost);
+    return /(^|\.)tiktok\.com$/i.test(referrerHost);
   } catch {
     return false;
   }
