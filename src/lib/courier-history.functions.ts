@@ -26,7 +26,7 @@ type CourierHistoryResult = {
 type CacheEntry = { expiresAt: number; result: CourierHistoryResult };
 type PersistentHit = { result: CourierHistoryResult; fresh: boolean; fetchedAtMs: number };
 
-const SUCCESS_CACHE_TTL_MS = Number.POSITIVE_INFINITY;
+const SUCCESS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const FAILURE_CACHE_TTL_MS = 15 * 1000;
 const STALE_CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_VERSION = "courier-history-v18-hoorin-all-couriers";
@@ -153,7 +153,7 @@ async function readPersistentCache(phone: string): Promise<PersistentHit | null>
     source: "cache",
   };
   const fetchedAtMs = new Date(String(data.fetched_at ?? "")).getTime();
-  const hit = { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4", fetchedAtMs };
+  const hit = { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4" && Number.isFinite(fetchedAtMs) && Date.now() - fetchedAtMs < SUCCESS_CACHE_TTL_MS, fetchedAtMs };
   persistentReadCache.set(phone, { expiresAt: Date.now() + PERSISTENT_READ_TTL_MS, hit });
   return hit;
 }
@@ -169,19 +169,19 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
     await assertCanManageOrders(context.userId);
 
     const phone = data.phone.replace(/\D/g, "");
-    const cacheKey = `${CACHE_VERSION}:${phone}`;
+    const orderCreatedAtMs = data.orderCreatedAt ? new Date(data.orderCreatedAt).getTime() : 0;
+    const cacheKey = `${CACHE_VERSION}:${phone}:${data.orderCreatedAt ?? "no-order-date"}`;
     const memoryCached = readCache(cacheKey);
-    // A valid in-process success result already has the same 24-hour freshness
-    // window as the persistent row. Do not read Supabase again on every order
-    // render when this server isolate already has that result.
     if (memoryCached) return memoryCached;
     const persistent = await readPersistentCache(phone);
+    const orderIsNewerThanCache = Boolean(orderCreatedAtMs > 0 && persistent?.fetchedAtMs && orderCreatedAtMs > persistent.fetchedAtMs);
+    const cacheExpired = Boolean(persistent?.fetchedAtMs && Date.now() - persistent.fetchedAtMs >= SUCCESS_CACHE_TTL_MS);
+    const forceRefresh = orderIsNewerThanCache || cacheExpired;
 
     if (data.cacheOnly) {
-      if (persistent?.result.configured && !persistent.result.error) {
-        const cached = persistent.fresh ? persistent.result : { ...persistent.result, stale: true };
-        writeCache(cacheKey, cached);
-        return cached;
+      if (persistent?.result.configured && !persistent.result.error && !forceRefresh) {
+        writeCache(cacheKey, persistent.result);
+        return persistent.result;
       }
       if (memoryCached) return memoryCached;
       return { configured: false, stats: [], error: null };
@@ -192,7 +192,7 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
       // Courier success history changes when the courier provider updates its
       // records, not when a new local shop order is created. Reuse the persisted
       // 24-hour result instead of forcing another Edge/provider round-trip.
-      if (beforeInvoke?.fresh && beforeInvoke.result.configured && !beforeInvoke.result.error) {
+      if (!forceRefresh && beforeInvoke?.fresh && beforeInvoke.result.configured && !beforeInvoke.result.error) {
         return beforeInvoke.result;
       }
 
@@ -214,7 +214,7 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          body: JSON.stringify({ phone }),
+          body: JSON.stringify({ phone, forceRefresh }),
         });
         const bridgeText = await bridgeResponse.text();
         let bridgePayload: any = null;
