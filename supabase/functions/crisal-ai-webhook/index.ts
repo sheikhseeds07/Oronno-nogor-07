@@ -39,6 +39,7 @@ async function loadAdminAuth(admin: ReturnType<typeof createClient>, token: stri
 
   const { data: authData, error: authError } = await admin.auth.getUser(token);
   if (authError || !authData.user) return null;
+  const authUserId = authData.user.id;
   const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", authUserId);
   if (roleError) throw roleError;
 
