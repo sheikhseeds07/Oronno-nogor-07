@@ -2020,7 +2020,9 @@ function escapeHtml(s: string) {
   return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v11";
+// v12 invalidates older browser entries that could contain partial courier data
+// (e.g. Pathao/Carrybee only) while the server cache already has all couriers.
+const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v12";
 const COURIER_CLIENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 function readCourierClientCache(phone: string): any | null {
