@@ -26,7 +26,7 @@ type CourierHistoryResult = {
 type CacheEntry = { expiresAt: number; result: CourierHistoryResult };
 type PersistentHit = { result: CourierHistoryResult; fresh: boolean; fetchedAtMs: number };
 
-const SUCCESS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const SUCCESS_CACHE_TTL_MS = Number.MAX_SAFE_INTEGER;
 const FAILURE_CACHE_TTL_MS = 15 * 1000;
 const STALE_CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_VERSION = "courier-history-v18-hoorin-all-couriers";
@@ -58,7 +58,6 @@ function writeCache(key: string, result: CourierHistoryResult) {
     if (!first) break;
     courierCache.delete(first);
   }
-  const hasCourierRecords = Number(result.overall?.total ?? 0) > 0 || result.stats.some((row) => row.total > 0 || row.success > 0 || row.cancelled > 0);
   const ttl = result.stale
     ? STALE_CACHE_TTL_MS
     : result.error || !result.configured || !hasCourierRecords
@@ -153,10 +152,14 @@ async function readPersistentCache(phone: string): Promise<PersistentHit | null>
     error: typeof data.error === "string" ? data.error : null,
     source: "cache",
   };
-  const expiresAt = new Date(String(data.expires_at ?? "")).getTime();
   const fetchedAtMs = new Date(String(data.fetched_at ?? "")).getTime();
-  const hasCourierRecords = Number(result.overall?.total ?? 0) > 0 || courierStats.some((row) => row.total > 0 || row.success > 0 || row.cancelled > 0);
-  const hit = { result, fresh: hasCourierRecords && Number.isFinite(expiresAt) && expiresAt > Date.now() && data.steadfast_source === "hoorin-all-couriers-v4", fetchedAtMs };
+  const hit = {
+    result,
+    // A successful provider response is a one-time phone lookup, including a valid zero-record result.
+    // The DB migration pins completed rows to infinity; do not expire them here.
+    fresh: result.configured && !result.error && Number.isFinite(fetchedAtMs) && data.steadfast_source === "hoorin-all-couriers-v4",
+    fetchedAtMs,
+  };
   persistentReadCache.set(phone, { expiresAt: Date.now() + PERSISTENT_READ_TTL_MS, hit });
   return hit;
 }
@@ -174,9 +177,8 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
     const phone = data.phone.replace(/\D/g, "");
     const cacheKey = `${CACHE_VERSION}:${phone}`;
     const memoryCached = readCache(cacheKey);
-    // A valid in-process success result already has the same 24-hour freshness
-    // window as the persistent row. Do not read Supabase again on every order
-    // render when this server isolate already has that result.
+    // A successful phone lookup remains valid indefinitely in this server isolate.
+    // Repeated order renders and refreshes reuse the same result.
     if (memoryCached) return memoryCached;
     const persistent = await readPersistentCache(phone);
 
@@ -192,9 +194,8 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
 
     const request = (async (): Promise<CourierHistoryResult> => {
       const beforeInvoke = persistent ?? await readPersistentCache(phone);
-      // Courier success history changes when the courier provider updates its
-      // records, not when a new local shop order is created. Reuse the persisted
-      // 24-hour result instead of forcing another Edge/provider round-trip.
+      // Courier history is a one-time lookup per normalized phone. Reuse the
+      // first successful persisted result indefinitely, including zero-record results.
       if (beforeInvoke?.fresh && beforeInvoke.result.configured && !beforeInvoke.result.error) {
         return beforeInvoke.result;
       }
