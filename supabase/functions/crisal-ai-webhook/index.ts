@@ -530,17 +530,9 @@ Deno.serve(async (req) => {
   }
 
   if (action === "order_call_statuses") {
-    const roleNames = (roles ?? []).map((r: { role: string }) => r.role);
-    const elevated = roleNames.some((role: string) => role === "super_admin" || role === "admin");
-    if (!elevated) {
-      // Every employee account can read call statuses, including inactive
-      // employee profiles. Employee status visibility is not assignment-based.
-      const hasEmployeeRole = roleNames.includes("employee");
-      const { data: employeeRow, error: employeeError } = await admin.from("employees")
-        .select("user_id").eq("user_id", authData.user.id).maybeSingle();
-      if (employeeError) return json({ error: "Could not verify employee access" }, 500);
-      if (!hasEmployeeRole && !employeeRow) return json({ error: "Employee access required" }, 403);
-    }
+    // Any authenticated site account may read AI call status badges.
+    // Visibility is global across CEO, admin, and every employee account;
+    // it is intentionally independent of role, assignment, and active state.
     const ids = Array.isArray(body.order_ids)
       ? [...new Set(body.order_ids.filter((v): v is string => typeof v === "string" && uuidPattern.test(v)))]
       : [];
