@@ -2020,10 +2020,10 @@ function escapeHtml(s: string) {
   return (s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 }
 
-// v12 invalidates older browser entries that could contain partial courier data
-// (e.g. Pathao/Carrybee only) while the server cache already has all couriers.
+// Keep the first successful all-courier result for each phone in browser storage.
+// It is intentionally not time-limited: refreshing the order list must not
+// trigger another provider lookup for a phone that has already been checked.
 const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v12";
-const COURIER_CLIENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 function readCourierClientCache(phone: string): any | null {
   if (!phone || typeof window === "undefined") return null;
@@ -2031,10 +2031,7 @@ function readCourierClientCache(phone: string): any | null {
     const raw = window.localStorage.getItem(`${COURIER_CLIENT_CACHE_VERSION}:${phone}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    const fetchedAt = Number(parsed?._fetchedAt ?? 0);
-    const total = Number(parsed?.overall?.total ?? 0);
-    if (!parsed?.configured || parsed?.error || !parsed?.overall || total <= 0) return null;
-    if (!fetchedAt || Date.now() - fetchedAt > COURIER_CLIENT_CACHE_TTL_MS) return null;
+    if (!parsed?.configured || parsed?.error || !parsed?.overall) return null;
     return parsed;
   } catch { return null; }
 }
@@ -2047,8 +2044,8 @@ function useSharedCourierHistory(phone: string, enabled: boolean) {
     enabled: enabled && phone.length >= 10,
     queryFn: async () => readCourierClientCache(phone) ?? fn({ data: { phone } }),
     initialData: cached ?? undefined,
-    staleTime: (q) => Number(q.state.data?.overall?.total ?? 0) > 0 ? COURIER_CLIENT_CACHE_TTL_MS : 15_000,
-    gcTime: COURIER_CLIENT_CACHE_TTL_MS,
+    staleTime: (q) => q.state.data?.configured && !q.state.data?.error && q.state.data?.overall ? Infinity : 15_000,
+    gcTime: 24 * 60 * 60 * 1000,
     refetchOnMount: true,
     refetchOnWindowFocus: false,
     retry: 1,
@@ -2056,7 +2053,7 @@ function useSharedCourierHistory(phone: string, enabled: boolean) {
   });
   useEffect(() => {
     const result = query.data;
-    if (!result?.configured || result.error || !result.overall || Number(result.overall.total ?? 0) <= 0 || typeof window === "undefined") return;
+    if (!result?.configured || result.error || !result.overall || typeof window === "undefined") return;
     try { window.localStorage.setItem(`${COURIER_CLIENT_CACHE_VERSION}:${phone}`, JSON.stringify({ ...result, _fetchedAt: Date.now() })); } catch { /* server cache fallback */ }
   }, [phone, query.data]);
   return query;
