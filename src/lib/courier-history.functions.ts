@@ -26,7 +26,7 @@ type CourierHistoryResult = {
 type CacheEntry = { expiresAt: number; result: CourierHistoryResult };
 type PersistentHit = { result: CourierHistoryResult; fresh: boolean; fetchedAtMs: number };
 
-const SUCCESS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const SUCCESS_CACHE_TTL_MS = Number.POSITIVE_INFINITY;
 const FAILURE_CACHE_TTL_MS = 15 * 1000;
 const STALE_CACHE_TTL_MS = 30 * 60 * 1000;
 const CACHE_VERSION = "courier-history-v18-hoorin-all-couriers";
@@ -61,7 +61,7 @@ function writeCache(key: string, result: CourierHistoryResult) {
   const hasCourierRecords = Number(result.overall?.total ?? 0) > 0 || result.stats.some((row) => row.total > 0 || row.success > 0 || row.cancelled > 0);
   const ttl = result.stale
     ? STALE_CACHE_TTL_MS
-    : result.error || !result.configured || !hasCourierRecords
+    : result.error || !result.configured
       ? FAILURE_CACHE_TTL_MS
       : SUCCESS_CACHE_TTL_MS;
   courierCache.set(key, { expiresAt: now + ttl, result });
@@ -156,7 +156,7 @@ async function readPersistentCache(phone: string): Promise<PersistentHit | null>
   const expiresAt = new Date(String(data.expires_at ?? "")).getTime();
   const fetchedAtMs = new Date(String(data.fetched_at ?? "")).getTime();
   const hasCourierRecords = Number(result.overall?.total ?? 0) > 0 || courierStats.some((row) => row.total > 0 || row.success > 0 || row.cancelled > 0);
-  const hit = { result, fresh: hasCourierRecords && Number.isFinite(expiresAt) && expiresAt > Date.now() && data.steadfast_source === "hoorin-all-couriers-v4", fetchedAtMs };
+  const hit = { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4", fetchedAtMs };
   persistentReadCache.set(phone, { expiresAt: Date.now() + PERSISTENT_READ_TTL_MS, hit });
   return hit;
 }
