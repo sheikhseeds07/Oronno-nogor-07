@@ -58,7 +58,6 @@ function writeCache(key: string, result: CourierHistoryResult) {
     if (!first) break;
     courierCache.delete(first);
   }
-  const hasCourierRecords = Number(result.overall?.total ?? 0) > 0 || result.stats.some((row) => row.total > 0 || row.success > 0 || row.cancelled > 0);
   const ttl = result.stale
     ? STALE_CACHE_TTL_MS
     : result.error || !result.configured
@@ -153,9 +152,7 @@ async function readPersistentCache(phone: string): Promise<PersistentHit | null>
     error: typeof data.error === "string" ? data.error : null,
     source: "cache",
   };
-  const expiresAt = new Date(String(data.expires_at ?? "")).getTime();
   const fetchedAtMs = new Date(String(data.fetched_at ?? "")).getTime();
-  const hasCourierRecords = Number(result.overall?.total ?? 0) > 0 || courierStats.some((row) => row.total > 0 || row.success > 0 || row.cancelled > 0);
   const hit = { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4", fetchedAtMs };
   persistentReadCache.set(phone, { expiresAt: Date.now() + PERSISTENT_READ_TTL_MS, hit });
   return hit;
