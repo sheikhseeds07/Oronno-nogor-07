@@ -1778,7 +1778,7 @@ async function loadProductImageCache() {
   productImageCachePromise = (async () => {
     const [{ data: catalog }, { data: pages }] = await Promise.all([
       supabase.from("products").select("id,name,images"),
-      supabase.from("landing_pages").select("hero_image,addons,planting_steps,products(name,images)").limit(200),
+      supabase.from("landing_pages").select("slug,title,hero_image,addons,planting_steps,products(name,images)").limit(200),
     ]);
 
     const idMap: Record<string, string> = {};
@@ -1802,6 +1802,25 @@ async function loadProductImageCache() {
 
     const landingCandidates: Array<{ name: string; image: string }> = [];
     for (const pg of (pages ?? []) as any[]) {
+      const pageSlug = normalizeProductName(String(pg?.slug ?? ""));
+      const pageTitle = normalizeProductName(String(pg?.title ?? ""));
+      const heroImage = String(pg?.hero_image ?? "").trim();
+      if (heroImage) {
+        if (pageSlug) landingCandidates.push({ name: pageSlug, image: heroImage });
+        if (pageTitle) landingCandidates.push({ name: pageTitle, image: heroImage });
+        // The dedicated 48-type (24 + 24 free) seed-combo landing page
+        // uses its hero image as the authoritative order thumbnail.
+        if (pageSlug === "48 seed combo new" || pageSlug.includes("48 seed combo")) {
+          comboImageMap["48 seed combo"] = heroImage;
+          comboImageMap["৪৮ প্রকার কম্বো"] = heroImage;
+          comboImageMap["২৪ প্রকার ২৪ প্রকার ফ্রি"] = heroImage;
+          landingCandidates.push(
+            { name: "48 seed combo", image: heroImage },
+            { name: "৪৮ প্রকার কম্বো", image: heroImage },
+            { name: "২৪ প্রকার ২৪ প্রকার ফ্রি", image: heroImage },
+          );
+        }
+      }
       const mainProduct = pg?.products;
       if (mainProduct?.name) {
         const key = normalizeProductName(mainProduct.name);
@@ -1878,10 +1897,14 @@ async function attachProductImages(orders: OrderRow[]): Promise<OrderRow[]> {
     ...o,
     order_items: (o.order_items ?? []).map((it) => {
       const key = normalizeProductName(it.product_name);
+      const itemName = String(it.product_name ?? "");
+      const is48SeedCombo = /(?:48|৪৮)/.test(itemName) &&
+        /(?:combo|কম্বো|প্রকার|seed|বীজ|free|ফ্রি)/i.test(itemName);
       return {
         ...it,
         image: toR2MediaUrl(
-          (/nutrimix|নিউট্রিমিক্স|অনুখাদ্য/i.test(String(it.product_name ?? "")) && nutrimixImage) ||
+          (/nutrimix|নিউট্রিমিক্স|অনুখাদ্য/i.test(itemName) && nutrimixImage) ||
+          (is48SeedCombo && comboImageMap["48 seed combo"]) ||
           nameMap[key] ||
           comboImageMap[key] ||
           (it.product_id ? idMap[it.product_id] : "") ||
