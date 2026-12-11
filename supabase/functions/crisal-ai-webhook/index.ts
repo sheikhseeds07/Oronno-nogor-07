@@ -533,13 +533,13 @@ Deno.serve(async (req) => {
     const roleNames = (roles ?? []).map((r: { role: string }) => r.role);
     const elevated = roleNames.some((role: string) => role === "super_admin" || role === "admin");
     if (!elevated) {
-      // The active employees row is the canonical staff-access record. Do not
-      // additionally require a user_roles join here: older employee accounts
-      // can have a valid active employee profile while role metadata is stale.
+      // Every employee account can read call statuses, including inactive
+      // employee profiles. Employee status visibility is not assignment-based.
+      const hasEmployeeRole = roleNames.includes("employee");
       const { data: employeeRow, error: employeeError } = await admin.from("employees")
-        .select("user_id").eq("user_id", authData.user.id).eq("is_active", true).maybeSingle();
+        .select("user_id").eq("user_id", authData.user.id).maybeSingle();
       if (employeeError) return json({ error: "Could not verify employee access" }, 500);
-      if (!employeeRow) return json({ error: "Active employee access required" }, 403);
+      if (!hasEmployeeRole && !employeeRow) return json({ error: "Employee access required" }, 403);
     }
     const ids = Array.isArray(body.order_ids)
       ? [...new Set(body.order_ids.filter((v): v is string => typeof v === "string" && uuidPattern.test(v)))]
