@@ -1,11 +1,10 @@
+import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 import { SafeImage } from "@/components/SafeImage";
-import { LANDING_PAGES_COLUMNS, LANDING_PRODUCT_COLUMNS } from "@/lib/read-columns";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { supabase } from "@/lib/personal-supabase/client";
 import { placeOrder } from "@/lib/place-order.functions";
 import { useCheckoutAutofill } from "@/lib/useCheckoutAutofill";
 import { taka, bnDigits } from "@/lib/format";
@@ -54,7 +53,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
     staleTime: 5 * 60_000,
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
-    queryFn: async () => (await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(${LANDING_PRODUCT_COLUMNS})`).eq("slug", slug).eq("is_published", true).maybeSingle()).data,
+    queryFn: () => getLandingPageForRoute({ data: { slug } }),
   });
 
   const { data: settingsRow } = useQuery(publicSiteSettingsQuery);

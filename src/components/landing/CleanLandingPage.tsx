@@ -1,11 +1,10 @@
+import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 import { SafeImage } from "@/components/SafeImage";
-import { LANDING_PAGES_COLUMNS, LANDING_PRODUCT_COLUMNS } from "@/lib/read-columns";
 import { useNavigate } from "@tanstack/react-router";
 import { landingBaseSlug, landingDataSlug } from "@/lib/landing-slug";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useMemo, useRef, useEffect, useCallback } from "react";
-import { supabase } from "@/lib/personal-supabase/client";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { createLandingCheckoutIntent, finalizeLandingCheckoutIntent, placeOrder } from "@/lib/place-order.functions";
 import { useCheckoutAutofill } from "@/lib/useCheckoutAutofill";
@@ -213,7 +212,7 @@ type SiteSettings={site_name?:string;tagline?:string;logo_url?:string};
 export function CleanLandingPage({slug}:{slug:string}){
  const navigate=useNavigate(); const runPlaceOrder=useServerFn(placeOrder); const runCreateLandingIntent=useServerFn(createLandingCheckoutIntent); const runFinalizeLandingIntent=useServerFn(finalizeLandingCheckoutIntent); const [submitting,setSubmitting]=useState(false); const [nutrimixOpen,setNutrimixOpen]=useState(false); const [nutrimix,setNutrimix]=useState<any>(null); const orderInFlightRef=useRef(false); const orderCreatedRef=useRef(false); const landingIntentIdRef=useRef<string|null>(null); const landingCheckoutSessionRef=useRef<string|null>(null); const landingInitiateCheckoutRef=useRef(false); const [selectedPkg,setSelectedPkg]=useState(0); const [seedPulse,setSeedPulse]=useState<number|null>(null); const [form,setForm]=useState({name:"",phone:"",address:"",note:"",altPhone:""}); const [formInView,setFormInView]=useState(false); const [phoneErr,setPhoneErr]=useState("");
  const orderSectionRef=useRef<HTMLElement|null>(null); const phoneRef=useRef<HTMLInputElement|null>(null);
- const {data:page,isLoading}=useQuery({queryKey:["landing-clean",slug],staleTime:5*60_000,gcTime:10*60_000,refetchOnWindowFocus:false,queryFn:async()=>(await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(${LANDING_PRODUCT_COLUMNS})`).eq("slug",landingDataSlug(slug)).eq("is_published",true).maybeSingle()).data});
+ const {data:page,isLoading}=useQuery({queryKey:["landing-clean",slug],staleTime:5*60_000,gcTime:10*60_000,refetchOnWindowFocus:false,queryFn: () => getLandingPageForRoute({ data: { slug: landingDataSlug(slug) } })});
  const { data: settingsRow } = useQuery(publicSiteSettingsQuery); const settings=(settingsRow?.settings as SiteSettings)??{};
  const C=mergeContent((page as {planting_steps?:unknown}|null)?.planting_steps);
  const asArr=<T,>(v:unknown):T[]=>Array.isArray(v)?v as T[]:[]; const product=(page?.products??null) as {id:string;name:string;price:number;sale_price:number|null;images:string[]|null}|null; const addons=asArr<Addon>(page?.addons);

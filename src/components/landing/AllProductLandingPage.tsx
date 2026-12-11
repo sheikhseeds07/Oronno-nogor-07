@@ -1,11 +1,10 @@
+import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 import { SafeImage } from "@/components/SafeImage";
-import { LANDING_PAGES_COLUMNS } from "@/lib/read-columns";
 import { useEffect, useMemo, useState, useRef, type ReactElement, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Check, Gift, Leaf, MapPin, PackageCheck, Phone, ShieldCheck, ShoppingBag, Sparkles, Truck, User, Wallet, X } from "lucide-react";
-import { supabase } from "@/lib/personal-supabase/client";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { createLandingCheckoutIntent, finalizeLandingCheckoutIntent, placeOrder } from "@/lib/place-order.functions";
 import { useCheckoutAutofill } from "@/lib/useCheckoutAutofill";
@@ -52,7 +51,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   const [formErrors, setFormErrors] = useState<{name?:string;phone?:string;address?:string}>({});
   // The route loader already fetched this row fresh on the server for this very
   // request, so hydration must not spend the visitor's bandwidth re-fetching it.
-  const { data: page, isLoading } = useQuery({ queryKey: ["landing-all-product", slug], staleTime: 5 * 60_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false, queryFn: async () => (await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(id,name,price,sale_price,images)`).eq("slug", slug).eq("is_published", true).maybeSingle()).data as Page | null });
+  const { data: page, isLoading } = useQuery({ queryKey: ["landing-all-product", slug], staleTime: 5 * 60_000, gcTime: 10 * 60_000, refetchOnWindowFocus: false, queryFn: () => getLandingPageForRoute({ data: { slug } }) as Promise<Page | null> });
   const { data: settingsRow } = useQuery(publicSiteSettingsQuery);
   const settings = (settingsRow?.settings as { site_name?: string; tagline?: string; logo_url?: string }) ?? {};
   const product = page?.products ?? null;

@@ -1,12 +1,11 @@
+import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 import { SafeImage } from "@/components/SafeImage";
-import { LANDING_PAGES_COLUMNS } from "@/lib/read-columns";
 import { useEffect, useMemo, useState } from "react";
 import { landingBaseSlug } from "@/lib/landing-slug";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck, Star, Truck } from "lucide-react";
-import { supabase } from "@/lib/personal-supabase/client";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { placeLandingOrder } from "@/lib/place-order.functions";
 import { useCheckoutAutofill } from "@/lib/useCheckoutAutofill";
@@ -37,7 +36,7 @@ export function ProductStyleLandingPage({ slug, karala }: Props) {
   const [submitting, setSubmitting] = useState(false);
   const [checkoutVisible, setCheckoutVisible] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });
-  const { data: page, isLoading } = useQuery({ queryKey: ["landing-product-style", slug], staleTime: 5 * 60_000, refetchOnWindowFocus: false, queryFn: async () => (await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(id,name,price,sale_price,images)`).eq("slug", slug).eq("is_published", true).maybeSingle()).data as Page | null });
+  const { data: page, isLoading } = useQuery({ queryKey: ["landing-product-style", slug], staleTime: 5 * 60_000, refetchOnWindowFocus: false, queryFn: () => getLandingPageForRoute({ data: { slug } }) as Promise<Page | null> });
   const { data: settingsRow } = useQuery(publicSiteSettingsQuery);
   const settings = (settingsRow?.settings as { site_name?: string; tagline?: string; logo_url?: string }) ?? {};
   const C = mergeContent(page?.planting_steps);
