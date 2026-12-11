@@ -224,7 +224,8 @@ async function writePersistent(admin: ReturnType<typeof createClient>, phone: st
   const expiresAt = new Date("9999-12-31T23:59:59.999Z").toISOString();
   const cachedResult: HistoryResult = { configured: true, stats: courierStats, overall, error: null, source: "cache" };
   const { error } = await admin.from("courier_history_cache").upsert({ phone, configured: true, stats: persistedStats, error: null, steadfast_source: "hoorin-all-couriers-v4", fetched_at: new Date(now).toISOString(), expires_at: expiresAt }, { onConflict: "phone" });
-  if (!error) persistentReadCache.set(phone, { expiresAt: Date.now() + PERSISTENT_READ_TTL_MS, hit: { result: cachedResult, fresh: true } });
+  if (error) throw new Error("Could not persist courier history cache");
+  persistentReadCache.set(phone, { expiresAt: Date.now() + PERSISTENT_READ_TTL_MS, hit: { result: cachedResult, fresh: true } });
 }
 
 async function reserveProviderSlot(admin: ReturnType<typeof createClient>) {
@@ -299,18 +300,17 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const phone = String(body.phone ?? "").replace(/\D/g, "");
   if (phone.length < 6 || phone.length > 20) return json({ error: "Invalid phone" }, 400);
-  const forceRefresh = body.forceRefresh === true;
   const memory = readMemory(phone);
-  if (!forceRefresh && memory && memory.configured && !memory.error && memory.overall) return json(memory);
+  if (memory && memory.configured && !memory.error && memory.overall) return json(memory);
   const persistent = await readPersistent(admin, phone);
-  if (!forceRefresh && persistent?.fresh && persistent.result.configured && !persistent.result.error && persistent.result.overall) { writeMemory(phone, persistent.result); return json(persistent.result); }
+  if (persistent?.fresh && persistent.result.configured && !persistent.result.error && persistent.result.overall) { writeMemory(phone, persistent.result); return json(persistent.result); }
   const existing = inFlight.get(phone);
   if (existing) return json(await existing);
   const request = (async (): Promise<HistoryResult> => {
     const waitMs = await reserveProviderSlot(admin);
     if (waitMs > 0) await sleep(waitMs);
     const afterWait = await readPersistent(admin, phone);
-    if (!forceRefresh && afterWait?.fresh && afterWait.result.configured && !afterWait.result.error && afterWait.result.overall) return afterWait.result;
+    if (afterWait?.fresh && afterWait.result.configured && !afterWait.result.error && afterWait.result.overall) return afterWait.result;
     const result = await fetchHoorin(admin, phone);
     if (!result.error) {
       const live = {
