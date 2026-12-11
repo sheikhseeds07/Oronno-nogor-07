@@ -25,13 +25,12 @@ export type PublicSiteSettings = Record<string, unknown> & {
 export type PublicSiteSettingsRow = { settings: PublicSiteSettings } | null;
 
 let serverSettingsCache: { at: number; value: PublicSiteSettingsRow } | null = null;
-const SETTINGS_CACHE_TTL_MS = 5 * 60_000;
+const SETTINGS_CACHE_TTL_MS = 60 * 60_000;
 
 /**
- * Public settings use a short five-minute cache to protect Supabase from
- * repeated reads. Browser cache timestamps are preserved so expired values
- * never become artificially fresh during hydration. Admin saves write through
- * to both the browser cache and React Query cache.
+ * Public settings use a one-hour shared cache to avoid repeated reads across
+ * page mounts and checkout refreshes. Browser timestamps remain authoritative
+ * during hydration; admin saves still write through immediately.
  */
 export const publicSiteSettingsQuery = {
   queryKey: ["site-settings-public"] as const,
