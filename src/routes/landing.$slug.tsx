@@ -2,7 +2,6 @@ import { LANDING_PAGES_COLUMNS, LANDING_PRODUCT_COLUMNS } from "@/lib/read-colum
 import { createFileRoute, useParams } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect } from "react";
-import { supabase } from "@/lib/personal-supabase/client";
 import { mergeContent } from "@/lib/landing-content";
 import { landingBaseSlug, landingDataSlug } from "@/lib/landing-slug";
 import { toImg } from "@/lib/img";
@@ -200,7 +199,7 @@ function LandingPageTemplate({ slug }: { slug: string }) {
   const compact = COMPACT_SLUGS.has(behaviorSlug);
   // The route loader already seeded this key with server-fresh data, so no extra
   // browser round-trip is needed before the template renders.
-  const { data, isLoading } = useQuery({ enabled: !isLegacySlug && !isSeedCombo, staleTime: 5*60_000, gcTime:10*60_000, refetchOnWindowFocus: false, queryKey:["landing-template",slug], queryFn:async() => (await supabase.from("landing_pages").select("planting_steps").eq("slug",slug).maybeSingle()).data ?? null });
+  const { data, isLoading } = useQuery({ enabled: !isLegacySlug && !isSeedCombo, staleTime: 10_000, gcTime:10*60_000, refetchOnWindowFocus: false, queryKey:["landing-template",slug], queryFn: () => getLandingPageForRoute({ data: { slug: landingDataSlug(slug) } }) });
   const popupBehaviorEnabled = isSeedCombo || behaviorSlug === "seeds-combo-24";
   const resolvedTemplate = mergeContent(data?.planting_steps).template as string;
   const karalaStyle = isKaralaStyle(slug) || resolvedTemplate === "all-product";
