@@ -20,6 +20,46 @@ const safeArtifactUrl = (value: unknown): string | null => {
 };
 const API_ENDPOINT = "https://console.crisalai.com/client/api/order-confirmation";
 
+type CachedAdminAuth = { expiresAt: number; userId: string; roles: Array<{ role: string }> };
+const adminAuthCache = new Map<string, CachedAdminAuth>();
+const ADMIN_AUTH_CACHE_TTL_MS = 60_000;
+const ADMIN_AUTH_CACHE_MAX = 1000;
+
+async function hashAccessToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+async function loadAdminAuth(admin: ReturnType<typeof createClient>, token: string) {
+  const key = await hashAccessToken(token);
+  const now = Date.now();
+  const cached = adminAuthCache.get(key);
+  if (cached && cached.expiresAt > now) return cached;
+  if (cached) adminAuthCache.delete(key);
+
+  const { data: authData, error: authError } = await admin.auth.getUser(token);
+  if (authError || !authData.user) return null;
+  const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", authUserId);
+  if (roleError) throw roleError;
+
+  for (const [cacheKey, entry] of adminAuthCache) {
+    if (entry.expiresAt <= now) adminAuthCache.delete(cacheKey);
+  }
+  while (adminAuthCache.size >= ADMIN_AUTH_CACHE_MAX) {
+    const oldest = adminAuthCache.keys().next().value;
+    if (!oldest) break;
+    adminAuthCache.delete(oldest);
+  }
+
+  const value = {
+    userId: authUserId,
+    roles: (roles ?? []).map((row: { role: string }) => ({ role: String(row.role) })),
+    expiresAt: now + ADMIN_AUTH_CACHE_TTL_MS,
+  };
+  adminAuthCache.set(key, value);
+  return value;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return json({ ok: true });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -394,10 +434,15 @@ Deno.serve(async (req) => {
   const authHeader = req.headers.get("authorization") || "";
   const accessToken = authHeader.toLowerCase().startsWith("bearer ") ? authHeader.slice(7).trim() : "";
   if (!accessToken) return json({ error: "Unauthorized" }, 401);
-  const { data: authData, error: authError } = await admin.auth.getUser(accessToken);
-  if (authError || !authData.user) return json({ error: "Unauthorized" }, 401);
-  const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", authData.user.id);
-  if (roleError) return json({ error: "Could not verify access" }, 500);
+  let adminAuth: Awaited<ReturnType<typeof loadAdminAuth>>;
+  try {
+    adminAuth = await loadAdminAuth(admin, accessToken);
+  } catch {
+    return json({ error: "Could not verify access" }, 500);
+  }
+  if (!adminAuth) return json({ error: "Unauthorized" }, 401);
+  const authUserId = adminAuth.userId;
+  const roles = adminAuth.roles;
 
   let body: Record<string, unknown>;
   try {
@@ -417,7 +462,7 @@ Deno.serve(async (req) => {
     const employee = roleNames.includes("employee");
     const [{ data: order, error: orderError }, { data: employeeRow, error: employeeError }] = await Promise.all([
       admin.from("orders").select("id,status,assigned_to").eq("id", orderId).maybeSingle(),
-      employee ? admin.from("employees").select("user_id").eq("user_id", authData.user.id).eq("is_active", true).maybeSingle()
+      employee ? admin.from("employees").select("user_id").eq("user_id", authUserId).eq("is_active", true).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (orderError || employeeError) return json({ error: "Could not verify order access" }, 500);
@@ -449,7 +494,7 @@ Deno.serve(async (req) => {
     const employee = roleNames.includes("employee");
     const [{ data: order, error: orderError }, { data: employeeRow, error: employeeError }] = await Promise.all([
       admin.from("orders").select("id,status,assigned_to").eq("id", orderId).maybeSingle(),
-      employee ? admin.from("employees").select("user_id").eq("user_id", authData.user.id).eq("is_active", true).maybeSingle()
+      employee ? admin.from("employees").select("user_id").eq("user_id", authUserId).eq("is_active", true).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
     ]);
     if (orderError || employeeError) return json({ error: "Could not verify order access" }, 500);
