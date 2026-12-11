@@ -49,7 +49,7 @@ function BusinessPerformanceTrend(){
   const safeRange = mode === "month"
     ? (()=>{const [y,m]=month.split("-").map(Number);const start=new Date(Date.UTC(y,m-1,1));const end=new Date(Date.UTC(y,m,0));return {from:new Date(Date.UTC(start.getUTCFullYear(),start.getUTCMonth(),start.getUTCDate(),-6)).toISOString(),to:new Date(Date.UTC(end.getUTCFullYear(),end.getUTCMonth(),end.getUTCDate(),17,59,59,999)).toISOString()}})()
     : {from:new Date(from+"T00:00:00+06:00").toISOString(),to:new Date(to+"T23:59:59.999+06:00").toISOString()};
-  const valid = mode === "month" ? /^\\d{4}-\\d{2}$/.test(month) : Boolean(from && to && from <= to);
+  const valid = mode === "month" ? /^\d{4}-\d{2}$/.test(month) : Boolean(from && to && from <= to);
   const {data=[],isFetching,error} = useQuery({
     queryKey:["business-performance-trend",mode,mode==="month"?month:from,mode==="month"?month:to],
     queryFn:()=>fetchTrend({data:safeRange}),
@@ -89,7 +89,7 @@ function BusinessPerformanceTrend(){
             <XAxis dataKey="day" tick={{fontSize:8,fill:"#8493A8"}} tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={14} tickFormatter={compactDate}/>
             <YAxis yAxisId="orders" allowDecimals={false} tick={{fontSize:8,fill:"#718096"}} tickLine={false} axisLine={false} width={28}/>
             <YAxis yAxisId="sales" orientation="right" hide domain={[0,"auto"]}/>
-            <Tooltip cursor={{fill:"rgba(148,163,184,.07)"}} contentStyle={{background:"#101A29",border:"1px solid #334155",borderRadius:10,color:"#F8FAFC",fontSize:10,boxShadow:"0 10px 30px rgba(0,0,0,.35)"}} labelStyle={{color:"#CBD5E1",fontWeight:800}} formatter={(value:any,name:string)=>[name==="Sales"?money(Number(value)):enDigits(Number(value)),name]}/>
+            <Tooltip cursor={{fill:"rgba(148,163,184,.07)"}} contentStyle={{background:"#101A29",border:"1px solid #334155",borderRadius:10,color:"#F8FAFC",fontSize:10,boxShadow:"0 10px 30px rgba(0,0,0,.35)"}} labelStyle={{color:"#CBD5E1",fontWeight:800}} formatter={(value:any,name:any)=>[name==="Sales"?money(Number(value)):enDigits(Number(value)),name]}/>
             <Bar yAxisId="orders" dataKey="orders" name="Orders" fill="url(#trendBarMetal)" stroke="#75EAC0" strokeOpacity={.45} strokeWidth={.5} radius={[2,2,0,0]} maxBarSize={13} isAnimationActive={false}/>
             <Line yAxisId="sales" type="linear" dataKey="sales" name="Sales" stroke="url(#trendLineGold)" strokeWidth={2.4} dot={false} activeDot={{r:4,fill:"#FFF0B0",stroke:"#DCA43D",strokeWidth:2}} filter="url(#trendGoldGlow)" isAnimationActive={false}/>
           </ComposedChart>
