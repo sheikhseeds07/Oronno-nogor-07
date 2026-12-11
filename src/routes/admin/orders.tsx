@@ -1715,7 +1715,38 @@ function OrderItemsThumbs({ items }: { items: OrderItemRow[] }) {
 }
 
 const normalizeProductName = (name: string) =>
-  (name ?? "").toString().toLowerCase().replace(/\s+/g, " ").trim();
+  (name ?? "").toString().normalize("NFKC").toLowerCase()
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, " ").replace(/\s+/g, " ").trim();
+
+/** Conservative fallback: exact/full-token matches only; ambiguous matches stay empty. */
+function findBestProductImage(raw: string, candidates: Array<{ name: string; image: string }>) {
+  const target = normalizeProductName(raw);
+  if (!target) return "";
+  const targetTokens = target.split(" ").filter(Boolean);
+  let bestImage = "";
+  let bestScore = 0;
+  let tied = false;
+  for (const candidate of candidates) {
+    if (!candidate.name || !candidate.image) continue;
+    const name = normalizeProductName(candidate.name);
+    if (!name) continue;
+    const tokens = name.split(" ").filter(Boolean);
+    let score = 0;
+    if (target === name) score = 100;
+    else if (tokens.length >= 2 && target.includes(name)) score = 90 + tokens.length;
+    else if (tokens.length >= 2 && tokens.every((token) => targetTokens.includes(token))) score = 80 + tokens.length;
+    else if (tokens.length === 1 && tokens[0].length >= 4 && targetTokens.includes(tokens[0])) score = 70;
+    if (score > bestScore) {
+      bestScore = score;
+      bestImage = candidate.image;
+      tied = false;
+    } else if (score > 0 && score === bestScore && candidate.image !== bestImage) {
+      tied = true;
+    }
+  }
+  return tied ? "" : bestImage;
+}
 
 /** Always deliver order thumbnails through the site's Cloudflare R2-backed media route.
  * Existing records may still contain legacy Supabase Storage URLs; those are converted
@@ -1729,8 +1760,8 @@ function toR2MediaUrl(raw: string): string {
  *  1) by product_id, 2) by product name from the products table,
  *  3) by product name from landing page packages/addons (custom landing offers). */
 const PRODUCT_IMAGE_CACHE_TTL = 30 * 60_000; // ৩০ মিনিট — ডেটা খরচ কমাতে
-const PRODUCT_IMAGE_CACHE_KEY = "admin-product-image-cache-v7";
-let productImageCache: { expiresAt: number; idMap: Record<string, string>; nameMap: Record<string, string>; comboImageMap: Record<string, string>; nutrimixImage: string } | null = null;
+const PRODUCT_IMAGE_CACHE_KEY = "admin-product-image-cache-v8";
+let productImageCache: { expiresAt: number; idMap: Record<string, string>; nameMap: Record<string, string>; comboImageMap: Record<string, string>; nutrimixImage: string; productCandidates: Array<{ name: string; image: string }>; landingCandidates: Array<{ name: string; image: string }> } | null = null;
 let productImageCachePromise: Promise<typeof productImageCache> | null = null;
 
 async function loadProductImageCache() {
@@ -1811,36 +1842,13 @@ async function loadProductImageCache() {
       }
     }
 
-    const bestImage = (raw: string, candidates: Array<{ name: string; image: string }>) => {
-      const target = normalizeProductName(raw);
-      if (!target) return "";
-      const exactMap = candidates === productCatalog ? nameMap : null;
-      if (exactMap?.[target]) return exactMap[target];
-
-      const targetTokens = new Set(target.split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 2));
-      let best = "";
-      let bestScore = 0;
-      for (const p of candidates) {
-        if (!p.name || !p.image) continue;
-        let score = target.includes(p.name) || p.name.includes(target) ? 8 : 0;
-        const shared = p.name.split(/[^\p{L}\p{N}]+/u).filter((x) => x.length >= 2)
-          .filter((x) => targetTokens.has(x)).length;
-        score += shared * 2;
-        if (shared >= 2 && score > bestScore) {
-          bestScore = score;
-          best = p.image;
-        }
-      }
-      return best;
-    };
-
     // Landing-page editor images above intentionally override the global catalog image.
     // Do not fuzzy-match similar product names: Rani Lanka must never resolve to Naga.
 
     // Persist only after landing-page add-ons and popup offers are merged.
     // Saving earlier left Nutrimix absent after a refresh until the cache expired.
     const expiresAt = Date.now() + PRODUCT_IMAGE_CACHE_TTL;
-    productImageCache = { expiresAt, idMap, nameMap, comboImageMap, nutrimixImage };
+    productImageCache = { expiresAt, idMap, nameMap, comboImageMap, nutrimixImage, productCandidates: productCatalog, landingCandidates };
     try { window.localStorage.setItem(PRODUCT_IMAGE_CACHE_KEY, JSON.stringify(productImageCache)); } catch {}
 
     return productImageCache;
@@ -1864,7 +1872,7 @@ async function attachProductImages(orders: OrderRow[]): Promise<OrderRow[]> {
   const cache = await loadProductImageCache();
   if (!cache) return orders;
 
-  const { idMap, nameMap, comboImageMap, nutrimixImage } = cache;
+  const { idMap, nameMap, comboImageMap, nutrimixImage, productCandidates, landingCandidates } = cache;
 
   return orders.map((o) => ({
     ...o,
@@ -1877,6 +1885,8 @@ async function attachProductImages(orders: OrderRow[]): Promise<OrderRow[]> {
           nameMap[key] ||
           comboImageMap[key] ||
           (it.product_id ? idMap[it.product_id] : "") ||
+          findBestProductImage(it.product_name, productCandidates ?? []) ||
+          findBestProductImage(it.product_name, landingCandidates ?? []) ||
           it.image ||
           "",
         ),
