@@ -30,7 +30,7 @@ export function SiteLayout({ children }: Props) {
       if (cached?.value) queryClient.setQueryData(["site-settings-public"], { settings: cached.value });
     };
     const onStorage = (event: StorageEvent) => {
-      if (event.key === "sheikh_seeds_public_site_settings_v2" || event.key === null) syncPublicSettings();
+      if (event.key === "sheikh_seeds_public_site_settings_v3" || event.key === null) syncPublicSettings();
     };
     window.addEventListener("storage", onStorage);
     window.addEventListener("admin-settings-saved", syncPublicSettings);
