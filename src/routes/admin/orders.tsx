@@ -1904,10 +1904,10 @@ async function attachProductImages(orders: OrderRow[]): Promise<OrderRow[]> {
         ...it,
         image: toR2MediaUrl(
           (/nutrimix|নিউট্রিমিক্স|অনুখাদ্য/i.test(itemName) && nutrimixImage) ||
-          (is48SeedCombo && comboImageMap["48 seed combo"]) ||
+          ((it.product_id === "4e66b185-981a-4a9d-b23f-23ec18a77c21" || is48SeedCombo) && comboImageMap["48 seed combo"]) ||
+          (it.product_id ? idMap[it.product_id] : "") ||
           nameMap[key] ||
           comboImageMap[key] ||
-          (it.product_id ? idMap[it.product_id] : "") ||
           findBestProductImage(it.product_name, productCandidates ?? []) ||
           findBestProductImage(it.product_name, landingCandidates ?? []) ||
           it.image ||
