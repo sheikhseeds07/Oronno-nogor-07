@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://oronnonogor.com",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
 const allowedEvents = new Set(["PageView","ViewContent","Search","AddToCart","InitiateCheckout","Lead","Contact","AddToWishlist","CompleteRegistration","Purchase"]);
 const allowedHosts = new Set(["oronnonogor.com","www.oronnonogor.com","sheikhseeds.com","www.sheikhseeds.com"]);
@@ -16,7 +16,30 @@ function response(body: unknown, status = 200) {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return response({ ok:false },405);
+
+  const statusRequest = req.method === "GET" && new URL(req.url).searchParams.get("action") === "status";
+  if (req.method !== "POST" && !statusRequest) return response({ ok:false },405);
+
+  const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!key) return response({ok:false,error:"server_not_configured"},503);
+  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+
+  // Public-safe readiness only. The access token remains inside Supabase and is never returned.
+  // This replaces the intentionally non-public SECURITY DEFINER status RPC for storefront SSR.
+  if (statusRequest) {
+    const {data:row,error}=await db.from("integrations").select("config,is_active").eq("name","facebook_capi").maybeSingle();
+    if (error) return response({ok:false,error:"status_unavailable"},503);
+    const config=(row?.config ?? {}) as Record<string,unknown>;
+    const pixelId=typeof config.pixel_id==="string" ? config.pixel_id.trim() : typeof config.pixelId==="string" ? config.pixelId.trim() : "";
+    const accessToken=[config.access_token,config.accessToken,config.conversion_api_access_token,config.conversions_api_access_token,config.capi_access_token]
+      .find((value)=>typeof value==="string"&&value.trim()) as string | undefined;
+    const testCode=typeof config.test_event_code==="string" ? config.test_event_code.trim() : typeof config.testEventCode==="string" ? config.testEventCode.trim() : "";
+    const enabled=row?.is_active===true;
+    return new Response(JSON.stringify({
+      enabled,pixel_id:pixelId||null,access_token_present:!!accessToken,
+      test_event_code_present:!!testCode,server_events_ready:enabled&&!!pixelId&&!!accessToken,
+    }),{status:200,headers:{...corsHeaders,"Content-Type":"application/json","Cache-Control":"public, max-age=900"}});
+  }
 
   const ip = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const now = Date.now(), bucket = rate.get(ip);
@@ -34,10 +57,6 @@ Deno.serve(async (req: Request) => {
     try { if(!allowedHosts.has(new URL(event.event_source_url).hostname.toLowerCase())) return response({ok:false,error:"invalid_source"},400); }
     catch { return response({ok:false,error:"invalid_source"},400); }
   }
-
-  const url=Deno.env.get("SUPABASE_URL"), key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if(!url||!key) return response({ok:false,error:"server_not_configured"},503);
-  const db=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
 
   if(event.event_name==="Purchase") {
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(event.event_id)) return response({ok:false,error:"invalid_order_id"},400);
