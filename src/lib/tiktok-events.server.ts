@@ -17,6 +17,24 @@ type TikTokEvent = {
 
 const endpoint = `${LIVE_DATABASE_URL}/functions/v1/tiktok-events`;
 
+type TikTokPublicConfig = { pixel_id: string | null; enabled: boolean };
+let publicConfigCache: { value: TikTokPublicConfig; expiresAt: number } | null = null;
+let publicConfigPending: Promise<TikTokPublicConfig> | null = null;
+
+async function getCachedTikTokPublicConfig(): Promise<TikTokPublicConfig> {
+  const now = Date.now();
+  if (publicConfigCache && publicConfigCache.expiresAt > now) return publicConfigCache.value;
+  if (!publicConfigPending) {
+    publicConfigPending = getTikTokPublicConfig().then((value) => {
+      publicConfigCache = { value, expiresAt: Date.now() + 300_000 };
+      return value;
+    }).finally(() => {
+      publicConfigPending = null;
+    });
+  }
+  return publicConfigPending;
+}
+
 async function callTikTokFunction(path = "", init?: RequestInit) {
   const target = new URL(`${endpoint}${path}`);
   // TikTok blocks requests originating from some regions. Pin only this
@@ -102,6 +120,13 @@ export async function sendTikTokPurchase(input: {
   ttclid?: string | null;
   ttp?: string | null;
 }) {
+  // Order creation can run independently of the browser pixel. Check the
+  // cached integration switch first so disabled TikTok does not invoke the
+  // Supabase Events Function for every new order.
+  const config = await getCachedTikTokPublicConfig();
+  if (!config.enabled || !config.pixel_id) {
+    return { ok: false, message: "TikTok integration is disabled" };
+  }
   return sendTikTokEvent({
     event: "Purchase",
     event_id: input.orderId,
