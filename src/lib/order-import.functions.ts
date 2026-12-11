@@ -261,7 +261,7 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
         errors.push(`${chunk[0]?.name ?? "অর্ডার"}: ${itemErr.message}`);
         continue;
       }
-      const { error: ledgerError } = await supabaseAdmin
+      const { error: ledgerError } = await (supabaseAdmin as any)
         .from("order_import_events")
         .insert(created.map((order) => ({ order_id: order.id })));
       if (ledgerError) {
