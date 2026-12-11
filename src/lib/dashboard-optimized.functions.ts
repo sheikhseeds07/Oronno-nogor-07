@@ -493,7 +493,7 @@ export const getWebProcessingOrderCount = createServerFn({ method: "POST" })
     return Number(count ?? 0);
   });
 
-export const getTodayImportedOrderCount = createServerFn({ method: "POST" })
+export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const role = await supabaseAdmin
@@ -505,21 +505,56 @@ export const getTodayImportedOrderCount = createServerFn({ method: "POST" })
     if (role.error) throw new Error(role.error.message);
     if (!role.data?.length) throw new Error("Unauthorized");
 
-    // Count imports by their original creation date in Bangladesh time.
-    // Archived orders remain included, and status changes do not affect the count.
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+    // Build a stable YYYY-MM-DD date from Asia/Dhaka parts. Avoid locale
+    // formatting differences that can turn the date into MM/DD/YYYY.
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Dhaka",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(new Date());
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+    const today = `${part("year")}-${part("month")}-${part("day")}`;
     const [year, month, day] = today.split("-").map(Number);
     const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
     const from = new Date(`${today}T00:00:00+06:00`).toISOString();
     const to = new Date(`${tomorrow}T00:00:00+06:00`).toISOString();
 
-    const { count, error } = await (supabaseAdmin as any)
+    const db = supabaseAdmin as any;
+    const { data: events, error: eventsError } = await db
       .from("order_import_events")
-      .select("order_id", { count: "exact", head: true })
+      .select("order_id")
       .gte("imported_at", from)
       .lt("imported_at", to);
-    if (error) throw new Error(error.message);
-    return Number(count ?? 0);
+    if (eventsError) throw new Error(eventsError.message);
+
+    const ids = Array.from(new Set((events ?? []).map((event: any) => String(event.order_id)).filter(Boolean)));
+    if (!ids.length) return { total: 0, confirmed: 0, processing: 0, cancelled: 0 };
+
+    const [liveResult, archivedResult] = await Promise.all([
+      db.from("orders").select("id,status").in("id", ids),
+      db.from("deleted_orders").select("id,original_status").in("id", ids),
+    ]);
+    if (liveResult.error) throw new Error(liveResult.error.message);
+    if (archivedResult.error) throw new Error(archivedResult.error.message);
+
+    const statusById = new Map<string, string>();
+    for (const order of liveResult.data ?? []) statusById.set(String(order.id), String(order.status ?? ""));
+    for (const order of archivedResult.data ?? []) {
+      if (!statusById.has(String(order.id))) statusById.set(String(order.id), String(order.original_status ?? ""));
+    }
+
+    let processing = 0;
+    let cancelled = 0;
+    let confirmed = 0;
+    for (const id of ids) {
+      const status = statusById.get(id) ?? "";
+      if (status === "web_pending") processing += 1;
+      else if (status === "cancelled") cancelled += 1;
+      else confirmed += 1;
+    }
+
+    return { total: ids.length, confirmed, processing, cancelled };
   });
 
 export const getEmployeeMonthlyBonusProgress = createServerFn({ method: "POST" })
