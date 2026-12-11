@@ -30,7 +30,7 @@ function LandingTemplateBoundary({ children }: { children: React.ReactNode }) {
 // the server during SSR and seed every template cache key, so the visitor gets
 // finished HTML instead of a blank screen plus a browser round-trip. The fetch
 // revalidates every 10 seconds, so admin edits stay visible quickly without making every ad request hit Postgres.
-const LANDING_CACHE_KEYS = ["landing", "landing-clean", "landing-all-product", "landing-professional", "landing-product-style", "landing-template"] as const;
+const LANDING_CACHE_KEYS = ["landing", "landing-clean", "landing-all-product", "landing-professional", "landing-product-style", "landing-methi-mix", "landing-template"] as const;
 
 
 // Short server-side cache for anonymous landing-page SSR. Keep it aligned with
