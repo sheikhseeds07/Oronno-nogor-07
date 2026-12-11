@@ -37,7 +37,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
   const [isCheckoutVisible, setIsCheckoutVisible] = useState(false);
   const { data: page, isLoading } = useQuery({
     queryKey: ["landing-methi-mix", slug],
-    staleTime: 5 * 60_000,
+    staleTime: 10_000,
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: () => getLandingPageForRoute({ data: { slug } }),
