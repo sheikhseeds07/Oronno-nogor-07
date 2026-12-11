@@ -50,7 +50,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
 
   const { data: page, isLoading } = useQuery({
     queryKey: ["landing", slug],
-    staleTime: 5 * 60_000,
+    staleTime: 10_000,
     gcTime: 10 * 60_000,
     refetchOnWindowFocus: false,
     queryFn: () => getLandingPageForRoute({ data: { slug } }),
