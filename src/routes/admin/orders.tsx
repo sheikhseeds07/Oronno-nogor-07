@@ -773,7 +773,8 @@ function OrdersTable({
     staleTime: 0,
     refetchOnMount: "always",
     refetchOnWindowFocus: true,
-    refetchInterval: 15_000,
+    // AI call badges remain live while cutting status-poll traffic by 50%.
+    refetchInterval: 30_000,
     retry: 3,
     queryFn: async () => {
       const batches: string[][] = [];
