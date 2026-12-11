@@ -505,8 +505,7 @@ export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
     if (role.error) throw new Error(role.error.message);
     if (!role.data?.length) throw new Error("Unauthorized");
 
-    // Build a stable YYYY-MM-DD date from Asia/Dhaka parts. Avoid locale
-    // formatting differences that can turn the date into MM/DD/YYYY.
+    // Daily reset follows Asia/Dhaka midnight; ledger rows are written on each successful import.
     const parts = new Intl.DateTimeFormat("en-US", {
       timeZone: "Asia/Dhaka",
       year: "numeric",
@@ -521,40 +520,43 @@ export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
     const to = new Date(`${tomorrow}T00:00:00+06:00`).toISOString();
 
     const db = supabaseAdmin as any;
-    const { data: events, error: eventsError } = await db
+    const { data: events, count, error: eventsError } = await db
       .from("order_import_events")
-      .select("order_id")
+      .select("order_id", { count: "exact" })
       .gte("imported_at", from)
       .lt("imported_at", to);
     if (eventsError) throw new Error(eventsError.message);
 
     const ids = Array.from(new Set((events ?? []).map((event: any) => String(event.order_id)).filter(Boolean)));
+    const total = Number(count ?? ids.length);
     if (!ids.length) return { total: 0, confirmed: 0, processing: 0, cancelled: 0 };
 
+    // The daily imported total must never disappear because a secondary status lookup times out.
     const [liveResult, archivedResult] = await Promise.all([
       db.from("orders").select("id,status").in("id", ids),
       db.from("deleted_orders").select("id,original_status").in("id", ids),
     ]);
-    if (liveResult.error) throw new Error(liveResult.error.message);
-    if (archivedResult.error) throw new Error(archivedResult.error.message);
 
     const statusById = new Map<string, string>();
-    for (const order of liveResult.data ?? []) statusById.set(String(order.id), String(order.status ?? ""));
-    for (const order of archivedResult.data ?? []) {
-      if (!statusById.has(String(order.id))) statusById.set(String(order.id), String(order.original_status ?? ""));
+    if (!liveResult.error) {
+      for (const order of liveResult.data ?? []) statusById.set(String(order.id), String(order.status ?? ""));
+    }
+    if (!archivedResult.error) {
+      for (const order of archivedResult.data ?? []) {
+        if (!statusById.has(String(order.id))) statusById.set(String(order.id), String(order.original_status ?? ""));
+      }
     }
 
     let processing = 0;
     let cancelled = 0;
     let confirmed = 0;
-    for (const id of ids) {
-      const status = statusById.get(id) ?? "";
+    for (const status of statusById.values()) {
       if (status === "web_pending") processing += 1;
       else if (status === "cancelled") cancelled += 1;
       else confirmed += 1;
     }
 
-    return { total: ids.length, confirmed, processing, cancelled };
+    return { total, confirmed, processing, cancelled };
   });
 
 export const getEmployeeMonthlyBonusProgress = createServerFn({ method: "POST" })
