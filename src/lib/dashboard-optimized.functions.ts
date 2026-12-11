@@ -493,6 +493,44 @@ export const getWebProcessingOrderCount = createServerFn({ method: "POST" })
     return Number(count ?? 0);
   });
 
+export const getTodayImportedOrderCount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .in("role", ["admin", "super_admin", "employee"])
+      .limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+
+    // Count imports by their original creation date in Bangladesh time.
+    // Archived orders remain included, and status changes do not affect the count.
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date());
+    const [year, month, day] = today.split("-").map(Number);
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+    const from = new Date(`${today}T00:00:00+06:00`).toISOString();
+    const to = new Date(`${tomorrow}T00:00:00+06:00`).toISOString();
+
+    const db = supabaseAdmin as any;
+    const [live, archived] = await Promise.all([
+      db.from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("originated_from_import", true)
+        .gte("created_at", from)
+        .lt("created_at", to),
+      db.from("deleted_orders")
+        .select("id", { count: "exact", head: true })
+        .eq("order_data->>originated_from_import", "true")
+        .gte("original_created_at", from)
+        .lt("original_created_at", to),
+    ]);
+    if (live.error) throw new Error(live.error.message);
+    if (archived.error) throw new Error(archived.error.message);
+    return Number(live.count ?? 0) + Number(archived.count ?? 0);
+  });
+
 export const getEmployeeMonthlyBonusProgress = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
