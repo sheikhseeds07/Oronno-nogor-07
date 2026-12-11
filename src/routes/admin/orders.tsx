@@ -764,11 +764,17 @@ function OrdersTable({
       /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
     ),
   ));
-  const { data: aiCallStatusData } = useQuery({
-    queryKey: ["crisal-order-call-status", visibleOrderIds.join(",")],
-    enabled: visibleOrderIds.length > 0,
-    staleTime: 30_000,
-    refetchInterval: false,
+  const { user: statusViewer } = useAuth();
+  const { data: aiCallStatusData, error: aiCallStatusError } = useQuery({
+    // Scope cached call statuses to the signed-in staff account. CEO/Admin and
+    // Employee sessions must never reuse another account's empty/stale result.
+    queryKey: ["crisal-order-call-status", statusViewer?.id ?? "signed-out", visibleOrderIds.join(",")],
+    enabled: visibleOrderIds.length > 0 && !!statusViewer?.id,
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+    refetchInterval: 15_000,
+    retry: 3,
     queryFn: async () => {
       const batches: string[][] = [];
       for (let i = 0; i < visibleOrderIds.length; i += 100) {
