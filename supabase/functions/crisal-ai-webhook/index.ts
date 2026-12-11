@@ -563,8 +563,14 @@ Deno.serve(async (req) => {
 
   if (action === "list_orders") {
     const search = String(body.search ?? "").trim().slice(0, 80);
+    // This tab is exclusively the active website order-confirmation queue.
+    // Once an employee confirms an order and moves it to Main Orders (pending),
+    // it must disappear from this list. Ignore imported/incomplete/manual orders.
     let orderQuery = admin.from("orders")
       .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,total,created_at")
+      .eq("source", "web")
+      .eq("status", "web_pending")
+      .eq("originated_from_import", false)
       .order("created_at", { ascending: false }).limit(200);
     if (search) orderQuery = orderQuery.ilike("invoice_no", "%" + search.replace(/[%_,]/g, "") + "%");
     const { data: orders, error: ordersError } = await orderQuery;
@@ -629,8 +635,14 @@ Deno.serve(async (req) => {
       .select("auto_call_enabled,api_token").eq("id", true).maybeSingle();
     if (configError || !config) return json({ error: "Auto Call configuration unavailable" }, 500);
     if (!config.api_token) return json({ error: "ম্যানুয়াল বা অটো কলের আগে API Token সংরক্ষণ করতে হবে" }, 409);
+    // Revalidate every selected ID at call time; stale/non-web or already
+    // confirmed orders must never be manually queued from this screen.
     const { data: eligible, error: eligibleError } = await admin.from("orders")
-      .select("id,invoice_no").in("id", ids);
+      .select("id,invoice_no")
+      .in("id", ids)
+      .eq("source", "web")
+      .eq("status", "web_pending")
+      .eq("originated_from_import", false);
     if (eligibleError) return json({ error: "Could not validate selected orders" }, 500);
     if (!eligible?.length) return json({ error: "সিলেক্ট করা অর্ডার পাওয়া যায়নি" }, 422);
     const rows = eligible.map((order: any) => ({
