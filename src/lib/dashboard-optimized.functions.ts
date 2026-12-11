@@ -496,21 +496,15 @@ export const getWebProcessingOrderCount = createServerFn({ method: "POST" })
 export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const role = await supabaseAdmin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", context.userId)
-      .in("role", ["admin", "super_admin", "employee"])
-      .limit(1);
+    const role = await supabaseAdmin.from("user_roles").select("role")
+      .eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
     if (role.error) throw new Error(role.error.message);
     if (!role.data?.length) throw new Error("Unauthorized");
 
-    // Daily reset follows Asia/Dhaka midnight; ledger rows are written on each successful import.
+    // Exact count-only query avoids PostgREST row limits and never relies on
+    // fetching order IDs just to calculate the daily import total.
     const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Dhaka",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
+      timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",
     }).formatToParts(new Date());
     const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
     const today = `${part("year")}-${part("month")}-${part("day")}`;
@@ -518,44 +512,34 @@ export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
     const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
     const from = new Date(`${today}T00:00:00+06:00`).toISOString();
     const to = new Date(`${tomorrow}T00:00:00+06:00`).toISOString();
-
     const db = supabaseAdmin as any;
-    const { data: events, count, error: eventsError } = await db
-      .from("order_import_events")
-      .select("order_id", { count: "exact" })
-      .gte("imported_at", from)
-      .lt("imported_at", to);
-    if (eventsError) throw new Error(eventsError.message);
+    const { count, error } = await db.from("order_import_events")
+      .select("order_id", { count: "exact", head: true })
+      .gte("imported_at", from).lt("imported_at", to);
+    if (error) throw new Error(error.message);
+    const total = Number(count ?? 0);
 
-    const ids = Array.from(new Set((events ?? []).map((event: any) => String(event.order_id)).filter(Boolean)));
-    const total = Number(count ?? ids.length);
-    if (!ids.length) return { total: 0, confirmed: 0, processing: 0, cancelled: 0 };
-
-    // The daily imported total must never disappear because a secondary status lookup times out.
-    const [liveResult, archivedResult] = await Promise.all([
-      db.from("orders").select("id,status").in("id", ids),
-      db.from("deleted_orders").select("id,original_status").in("id", ids),
-    ]);
-
-    const statusById = new Map<string, string>();
-    if (!liveResult.error) {
-      for (const order of liveResult.data ?? []) statusById.set(String(order.id), String(order.status ?? ""));
-    }
-    if (!archivedResult.error) {
-      for (const order of archivedResult.data ?? []) {
-        if (!statusById.has(String(order.id))) statusById.set(String(order.id), String(order.original_status ?? ""));
+    // Optional status breakdown must never suppress the authoritative total.
+    let confirmed = 0, processing = 0, cancelled = 0;
+    try {
+      const { data: events } = await db.from("order_import_events")
+        .select("order_id").gte("imported_at", from).lt("imported_at", to);
+      const ids = (events ?? []).map((event: any) => String(event.order_id)).filter(Boolean);
+      if (ids.length) {
+        const [live, archived] = await Promise.all([
+          db.from("orders").select("id,status").in("id", ids),
+          db.from("deleted_orders").select("id,original_status").in("id", ids),
+        ]);
+        const statuses = new Map<string, string>();
+        for (const row of live.data ?? []) statuses.set(String(row.id), String(row.status ?? ""));
+        for (const row of archived.data ?? []) if (!statuses.has(String(row.id))) statuses.set(String(row.id), String(row.original_status ?? ""));
+        for (const status of statuses.values()) {
+          if (status === "web_pending") processing++;
+          else if (status === "cancelled") cancelled++;
+          else confirmed++;
+        }
       }
-    }
-
-    let processing = 0;
-    let cancelled = 0;
-    let confirmed = 0;
-    for (const status of statusById.values()) {
-      if (status === "web_pending") processing += 1;
-      else if (status === "cancelled") cancelled += 1;
-      else confirmed += 1;
-    }
-
+    } catch { /* Keep total even if status breakdown is temporarily unavailable. */ }
     return { total, confirmed, processing, cancelled };
   });
 
