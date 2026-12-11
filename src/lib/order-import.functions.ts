@@ -261,6 +261,15 @@ export const importOrdersFromFile = createServerFn({ method: "POST" })
         errors.push(`${chunk[0]?.name ?? "অর্ডার"}: ${itemErr.message}`);
         continue;
       }
+      const { error: ledgerError } = await supabaseAdmin
+        .from("order_import_events")
+        .insert(created.map((order) => ({ order_id: order.id })));
+      if (ledgerError) {
+        await supabaseAdmin.from("order_items").delete().in("order_id", created.map((c) => c.id));
+        await supabaseAdmin.from("orders").delete().in("id", created.map((c) => c.id));
+        errors.push(`${chunk[0]?.name ?? "অর্ডার"}: Import count সংরক্ষণ হয়নি — ${ledgerError.message}`);
+        continue;
+      }
       imported += chunk.length;
       createdIds.push(...created.map((c) => c.id));
     }
