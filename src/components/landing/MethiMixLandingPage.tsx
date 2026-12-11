@@ -38,11 +38,10 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
   const [isCheckoutVisible, setIsCheckoutVisible] = useState(false);
   const { data: page, isLoading } = useQuery({
     queryKey: ["landing-methi-mix", slug],
-    staleTime: 0,
-    gcTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-    queryFn: async () => (await supabase.from("landing_pages").select("*, products(" + LANDING_PRODUCT_COLUMNS + ")").eq("slug", slug).eq("is_published", true).maybeSingle()).data,
+    staleTime: 5 * 60_000,
+    gcTime: 10 * 60_000,
+    refetchOnWindowFocus: false,
+    queryFn: async () => (await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(${LANDING_PRODUCT_COLUMNS})`).eq("slug", slug).eq("is_published", true).maybeSingle()).data,
   });
   useEffect(() => {
     if (isLoading || !page) return;
