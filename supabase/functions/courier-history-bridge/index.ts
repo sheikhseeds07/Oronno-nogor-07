@@ -262,7 +262,15 @@ async function fetchHoorin(admin: ReturnType<typeof createClient>, phone: string
       let payload: unknown = null;
       try { payload = JSON.parse(text); } catch { payload = null; }
       if (res.ok) {
-        // All courier records, including Steadfast, come from Hoorin.
+        // A 200 response with invalid/empty transport data is not a successful
+        // lookup and must never be cached as a permanent zero-record result.
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          lastError = "Hoorin returned invalid JSON data";
+          if (attempt < 2) { await sleep(250 * (attempt + 1)); continue; }
+          return { configured: true, stats: [], error: lastError };
+        }
+        // A valid response with no matching records is still a successful
+        // lookup and is cached permanently for this phone.
         const stats = parseStats(payload);
         const overall = aggregateOverall(stats);
         return { configured: true, stats, overall, error: null, source: "hoorin" };
