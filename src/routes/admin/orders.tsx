@@ -804,23 +804,19 @@ function OrdersTable({
       + (mode === "web" ? (incompleteCount ?? 0) : 0)
     : filter === "incomplete" ? (incompleteCount ?? 0) : (counts?.[filter] ?? 0);
 
-  // Warm the next page in the background so paging feels instant.
+  // Prefetch only when an operator indicates intent to move to the next page.
+  // This avoids downloading an unused page after every Orders tab/filter change.
   const total = debouncedSearch.trim()
     ? (orderResult?.total ?? 0)
     : (counts ? unsearchedStatusTotal : (orderResult?.total ?? 0));
-  useEffect(() => {
-    // Prefetch only normal-sized pages. Prefetching 200/500-row pages doubles
-    // large payload/egress for a page the admin may never open.
+  const prefetchNextPage = () => {
     if (isIncomplete || pageSize > 100 || page * pageSize >= total) return;
-    const timer = setTimeout(() => {
-      void qc.prefetchQuery({
-        queryKey: ["admin-orders", mode, filter, page + 1, pageSize, debouncedSearch],
-        staleTime: 5 * 60_000,
-        queryFn: () => fetchOrdersPage(page + 1),
-      });
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [qc, isIncomplete, page, pageSize, total, mode, filter, debouncedSearch, fetchOrdersPage]);
+    void qc.prefetchQuery({
+      queryKey: ["admin-orders", mode, filter, page + 1, pageSize, debouncedSearch],
+      staleTime: 5 * 60_000,
+      queryFn: () => fetchOrdersPage(page + 1),
+    });
+  };
 
   const creatorIds = Array.from(new Set((orders ?? []).flatMap((o) => [o.created_by, o.assigned_to]).filter((x): x is string => !!x)));
   const { data: creatorProfiles } = useQuery({
@@ -1432,7 +1428,7 @@ function OrdersTable({
             }).filter((p) => p <= totalPages).map((p) => (
               <button key={p} onClick={() => setPage(p)} className={`min-w-8 rounded-lg px-2 py-1.5 text-xs font-bold ${page===p ? 'bg-gradient-to-br from-brand to-brand-dark text-white shadow-sm' : 'border border-slate-200 text-slate-700 hover:bg-slate-50'}`}>{p}</button>
             ))}
-            <button disabled={page === totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold disabled:opacity-40">Next</button>
+            <button disabled={page === totalPages} onMouseEnter={prefetchNextPage} onFocus={prefetchNextPage} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-bold disabled:opacity-40">Next</button>
           </div>
         </div>
       )}
