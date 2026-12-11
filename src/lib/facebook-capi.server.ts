@@ -62,9 +62,20 @@ async function readMetaCapiStatus(): Promise<unknown> {
     }
   }
 
-  const { data, error } = await (supabaseAdmin as any).rpc("get_meta_capi_status");
-  if (error) {
-    logger.error("[FB CAPI status lookup failed]", error.message);
+  let data: unknown;
+  try {
+    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/meta-capi-dispatch?action=status`, {
+      method: "GET",
+      headers: { apikey: LIVE_DATABASE_KEY },
+      signal: AbortSignal.timeout(8_000),
+    });
+    if (!response.ok) {
+      logger.error("[FB CAPI status lookup failed]", `HTTP ${response.status}`);
+      return null;
+    }
+    data = await response.json();
+  } catch (error) {
+    logger.error("[FB CAPI status lookup failed]", error instanceof Error ? error.message : String(error));
     return null;
   }
 
