@@ -597,7 +597,7 @@ function OrdersTable({
   };
   const [search, setSearch] = useState("");
   const PAGE_SIZE_KEY = "admin-orders-page-size";
-  const PAGE_SIZES = [20, 50, 70, 100, 200, 500] as const;
+  const PAGE_SIZES = [20, 50, 70, 100, 200] as const;
   type PageSize = (typeof PAGE_SIZES)[number];
   const [pageSize, setPageSize] = useState<PageSize>(() => {
     if (typeof window === "undefined") return 50;
@@ -1417,7 +1417,7 @@ function OrdersTable({
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm">
           <div className="flex items-center gap-2 text-xs text-slate-600">
             <span className="font-semibold">প্রতি পেইজে</span>
-            <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value) as PageSize)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand/30"><option value={20}>20</option><option value={50}>50</option><option value={70}>70</option><option value={100}>100</option><option value={200}>200</option><option value={500}>500</option></select>
+            <select value={pageSize} onChange={(e) => setPageSize(Number(e.target.value) as PageSize)} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand/30"><option value={20}>20</option><option value={50}>50</option><option value={70}>70</option><option value={100}>100</option><option value={200}>200</option></select>
             <span>অর্ডার · মোট {totalRows}</span>
           </div>
           <div className="flex items-center gap-1">
