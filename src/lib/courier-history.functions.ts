@@ -214,7 +214,7 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          body: JSON.stringify({ phone, forceRefresh }),
+          body: JSON.stringify({ phone, forceRefresh, orderCreatedAt: data.orderCreatedAt }),
         });
         const bridgeText = await bridgeResponse.text();
         let bridgePayload: any = null;
