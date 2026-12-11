@@ -773,11 +773,11 @@ function OrdersTable({
     // Employee sessions must never reuse another account's empty/stale result.
     queryKey: ["crisal-order-call-status", statusViewer?.id ?? "signed-out", visibleOrderIds.join(",")],
     enabled: visibleOrderIds.length > 0 && !!statusViewer?.id,
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-    // AI call badges remain live while cutting status-poll traffic by 50%.
-    refetchInterval: 30_000,
+    // Reuse recent statuses on navigation and avoid an extra focus-triggered
+    // request; the live status refresh continues on a 60-second interval.
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: 60_000,
     retry: 3,
     queryFn: async () => {
       const batches: string[][] = [];
