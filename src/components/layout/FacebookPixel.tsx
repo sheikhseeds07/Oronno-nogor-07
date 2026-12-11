@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { getCachedPixelId, setCachedPixelId, flushFbqQueue, trackPageView } from "@/lib/fbq";
+import { setCachedPixelId, flushFbqQueue, trackPageView } from "@/lib/fbq";
 import { captureMarketingSource } from "@/lib/fb-context";
 
 type Props = { eager?: boolean };
@@ -64,12 +64,6 @@ export function FacebookPixel({ eager = true }: Props) {
 
       const onPixelReady = () => flushFbqQueue();
       window.addEventListener("oronno:fb-pixel-ready", onPixelReady);
-
-      const cached = getCachedPixelId();
-      if (cached) {
-        initPixel(cached);
-        pageView();
-      }
 
       const response = await fetch("/api/public/fb-pixel", { headers: { Accept: "application/json" } }).catch(() => null);
       const config = response?.ok ? await response.json().catch(() => null) : null;
