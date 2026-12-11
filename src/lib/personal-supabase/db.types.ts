@@ -2545,6 +2545,8 @@ export type Database = {
           p_phone: string
           p_subtotal: number
           p_total: number
+          p_marketing_source?: string | null
+          p_source_url?: string | null
         }
         Returns: string
       }
