@@ -109,7 +109,9 @@ async function loadFbConfig(): Promise<FbConfig | null> {
   databaseDispatcherReady = status.server_events_ready === true;
   const envPixelId = pickString(process.env["META_PIXEL_ID"], process.env["FACEBOOK_PIXEL_ID"], process.env["FB_PIXEL_ID"]);
   const value: FbConfig = {
-    pixel_id: pickString(envPixelId, status.pixel_id),
+    // The dispatcher sends CAPI events to the Supabase integration pixel.
+    // Keep the browser pixel on that same ID so Meta can deduplicate Purchase events.
+    pixel_id: pickString(status.pixel_id, envPixelId),
     access_token: databaseDispatcherReady ? "database-managed" : null,
     test_event_code_present: status.test_event_code_present === true,
     enabled: typeof status.enabled === "boolean" ? status.enabled : false,
