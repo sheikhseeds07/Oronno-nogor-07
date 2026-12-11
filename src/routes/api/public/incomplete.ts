@@ -15,6 +15,7 @@ export const Route = createFileRoute("/api/public/incomplete")({
           if (!/^01[3-9][0-9]{8}$/.test(phone) || !items.length) {
             return Response.json({ ok: false }, { status: 400 });
           }
+          const sourceUrl = typeof body?.source_url === "string" ? body.source_url.slice(0, 2000) : null;
           const { data, error } = await supabaseAdmin.rpc("upsert_incomplete_checkout", {
             p_phone: phone,
             p_ip: ip,
@@ -31,27 +32,10 @@ export const Route = createFileRoute("/api/public/incomplete")({
               price: Number(i?.price ?? 0),
               quantity: Math.max(1, Math.min(1000, Number(i?.quantity ?? 1))),
             })),
+            p_marketing_source: String(body?.marketing_source ?? ""),
+            p_source_url: sourceUrl,
           });
           if (error) throw error;
-          if (data) {
-            const update: Record<string, string> = {};
-            const sourceUrl = typeof body?.source_url === "string" ? body.source_url.slice(0, 2000) : "";
-            const inputSource = String(body?.marketing_source ?? "");
-            const { data: urlSource } = sourceUrl
-              ? await supabaseAdmin.rpc("classify_marketing_source", { p_url: sourceUrl })
-              : { data: "unknown" };
-            const classified = ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(inputSource)
-              ? inputSource
-              : ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(String(urlSource))
-                ? String(urlSource)
-                : "";
-            if (classified) update.marketing_source = classified;
-            if (sourceUrl) update.source_url = sourceUrl;
-            if (Object.keys(update).length) {
-              const { error: attributionError } = await supabaseAdmin.from("incomplete_orders").update(update).eq("id", data);
-              if (attributionError) logger.error("[incomplete] attribution save failed", attributionError.message);
-            }
-          }
           return Response.json({ ok: true, id: data });
         } catch (error) {
           logger.error("[incomplete] save failed", error);
