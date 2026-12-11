@@ -50,7 +50,7 @@ async function getCachedTikTokPublicConfig(): Promise<Response> {
       const config = await getTikTokPublicConfig();
       // Enabled config uses the same five-minute freshness already advertised
       // to browsers. Disabled/error responses are cached only briefly.
-      const ttlSeconds = config.enabled && config.pixel_id ? 300 : 30;
+      const ttlSeconds = 300;
       const headers = {
         "Cache-Control": `public, max-age=${ttlSeconds}, s-maxage=${ttlSeconds}`,
       };
@@ -83,6 +83,28 @@ export const Route = createFileRoute("/api/public/tiktok-events")({
       return getCachedTikTokPublicConfig();
     },
     POST: async ({ request }) => {
+      // Reuse the edge-cached public setting before forwarding any event to
+      // the Supabase Edge Function. When TikTok is disabled, this stops
+      // unnecessary function invocations from both browser and order flows.
+      // The cache is refreshed within five minutes, so dashboard re-enabling
+      // resumes event delivery automatically without a redeploy.
+      try {
+        const configResponse = await getCachedTikTokPublicConfig();
+        const config = await configResponse.clone().json() as { enabled?: boolean; pixel_id?: string | null };
+        if (config.enabled !== true || !config.pixel_id) {
+          return Response.json({ ok: false, disabled: true }, {
+            status: 200,
+            headers: { "Cache-Control": "no-store" },
+          });
+        }
+      } catch {
+        // Fail closed: do not invoke the downstream function if the setting
+        // cannot be verified. A later request retries after the cache expires.
+        return Response.json({ ok: false, disabled: true }, {
+          status: 200,
+          headers: { "Cache-Control": "no-store" },
+        });
+      }
       try {
         const event = EventSchema.parse(await request.json());
         const result = await sendTikTokEvent({ ...event, clientIp: event.clientIp ?? getRequestIP({ xForwardedFor: true }) ?? null, userAgent: event.userAgent ?? getRequestHeader("user-agent") ?? null });
