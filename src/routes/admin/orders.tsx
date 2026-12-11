@@ -799,6 +799,11 @@ function OrdersTable({
     [aiCallStatusData],
   );
 
+  const unsearchedStatusTotal = filter === "all"
+    ? statuses.filter((status) => status !== "incomplete").reduce((sum, status) => sum + (counts?.[status] ?? 0), 0)
+      + (mode === "web" ? (incompleteCount ?? 0) : 0)
+    : filter === "incomplete" ? (incompleteCount ?? 0) : (counts?.[filter] ?? 0);
+
   // Warm the next page in the background so paging feels instant.
   const total = debouncedSearch.trim()
     ? (orderResult?.total ?? 0)
@@ -940,10 +945,6 @@ function OrdersTable({
         return inv.includes(searchTerm) || phone.includes(searchTerm) || name.includes(searchTerm) || cn.includes(searchTerm);
       })
     : baseRows;
-  const unsearchedStatusTotal = filter === "all"
-    ? statuses.filter((status) => status !== "incomplete").reduce((sum, status) => sum + (counts?.[status] ?? 0), 0)
-      + (mode === "web" ? (incompleteCount ?? 0) : 0)
-    : filter === "incomplete" ? (incompleteCount ?? 0) : (counts?.[filter] ?? 0);
   const totalRows = isIncomplete
     ? rows.length
     : debouncedSearch.trim()
