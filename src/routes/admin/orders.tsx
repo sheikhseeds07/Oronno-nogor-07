@@ -785,7 +785,7 @@ function OrdersTable({
           body: { action: "order_call_statuses", order_ids },
         });
         if (error || !data?.ok) throw error || new Error(data?.error || "কলের স্ট্যাটাস লোড করা যায়নি");
-        return data.statuses as Array<{ order_id: string; queue_status: string | null; attempts: number; call_label: string | null; call_disposition: string | null; error_reason: string | null }>;
+        return data.statuses as Array<{ order_id: string; queue_status: string | null; attempts: number; call_label: string | null; call_disposition: string | null; call_outcome: string | null; error_reason: string | null }>;
       }));
       return results.flat();
     },
@@ -2280,6 +2280,7 @@ function OrdersTableRows({
                     if (!call) return null;
                     const label = (call.call_label ?? "").toLowerCase().replace(/[\s-]+/g, "_");
                     const disposition = (call.call_disposition ?? "").toLowerCase().replace(/[\s-]+/g, "_");
+                    const outcome = (call.call_outcome ?? "").toLowerCase();
                     const signal = label + " " + disposition;
                     const queue = (call.queue_status ?? "").toLowerCase();
                     let text = "";
