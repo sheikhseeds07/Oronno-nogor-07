@@ -2022,8 +2022,7 @@ function escapeHtml(s: string) {
 
 // v12 invalidates older browser entries that could contain partial courier data
 // (e.g. Pathao/Carrybee only) while the server cache already has all couriers.
-const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v12";
-const COURIER_CLIENT_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v13-once";
 
 function readCourierClientCache(phone: string): any | null {
   if (!phone || typeof window === "undefined") return null;
@@ -2032,9 +2031,7 @@ function readCourierClientCache(phone: string): any | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     const fetchedAt = Number(parsed?._fetchedAt ?? 0);
-    const total = Number(parsed?.overall?.total ?? 0);
-    if (!parsed?.configured || parsed?.error || !parsed?.overall || total <= 0) return null;
-    if (!fetchedAt || Date.now() - fetchedAt > COURIER_CLIENT_CACHE_TTL_MS) return null;
+    if (!parsed?.configured || parsed?.error || !parsed?.overall || !fetchedAt) return null;
     return parsed;
   } catch { return null; }
 }
@@ -2047,16 +2044,16 @@ function useSharedCourierHistory(phone: string, enabled: boolean) {
     enabled: enabled && phone.length >= 10,
     queryFn: async () => readCourierClientCache(phone) ?? fn({ data: { phone } }),
     initialData: cached ?? undefined,
-    staleTime: (q) => Number(q.state.data?.overall?.total ?? 0) > 0 ? COURIER_CLIENT_CACHE_TTL_MS : 15_000,
-    gcTime: COURIER_CLIENT_CACHE_TTL_MS,
-    refetchOnMount: true,
+    staleTime: (q) => q.state.data?.configured && !q.state.data?.error && q.state.data?.overall ? Infinity : 15_000,
+    gcTime: 24 * 60 * 60 * 1000,
+    refetchOnMount: false,
     refetchOnWindowFocus: false,
     retry: 1,
     retryDelay: (attempt) => 600 * (attempt + 1),
   });
   useEffect(() => {
     const result = query.data;
-    if (!result?.configured || result.error || !result.overall || Number(result.overall.total ?? 0) <= 0 || typeof window === "undefined") return;
+    if (!result?.configured || result.error || !result.overall || typeof window === "undefined") return;
     try { window.localStorage.setItem(`${COURIER_CLIENT_CACHE_VERSION}:${phone}`, JSON.stringify({ ...result, _fetchedAt: Date.now() })); } catch { /* server cache fallback */ }
   }, [phone, query.data]);
   return query;
