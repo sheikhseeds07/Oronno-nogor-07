@@ -6,7 +6,7 @@ type JsonRecord = Record<string, unknown>;
 type HistoryResult = { configured: boolean; stats: CourierStat[]; overall?: CourierStat; error: string | null; stale?: boolean; source?: string };
 type PersistentHit = { result: HistoryResult; fresh: boolean };
 
-const SUCCESS_CACHE_TTL_MS = Number.POSITIVE_INFINITY;
+const SUCCESS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const FAILURE_CACHE_TTL_MS = 20 * 1000;
 const STALE_CACHE_TTL_MS = 30 * 60 * 1000;
 const AUTHZ_CACHE_TTL_MS = 5 * 60 * 1000;
@@ -188,7 +188,7 @@ async function readPersistent(admin: ReturnType<typeof createClient>, phone: str
   if (existing) return existing;
 
   const request = (async (): Promise<PersistentHit | null> => {
-    const { data, error } = await admin.from("courier_history_cache").select("configured,stats,error,expires_at,steadfast_source").eq("phone", phone).maybeSingle();
+    const { data, error } = await admin.from("courier_history_cache").select("configured,stats,error,expires_at,fetched_at,steadfast_source").eq("phone", phone).maybeSingle();
     if (error || !data) return null;
     const rawStats = Array.isArray(data.stats) ? data.stats as CourierStat[] : [];
     const courierStats = rawStats.filter((row) => String(row.name).toLowerCase() !== "overall");
@@ -202,7 +202,8 @@ async function readPersistent(admin: ReturnType<typeof createClient>, phone: str
       error: typeof data.error === "string" ? data.error : null,
       source: "cache",
     };
-    return { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4" };
+    const fetchedAtMs = new Date(String(data.fetched_at ?? "")).getTime();
+    return { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4" && Number.isFinite(fetchedAtMs) && Date.now() - fetchedAtMs < SUCCESS_CACHE_TTL_MS };
   })();
 
   persistentReadInFlight.set(phone, request);
@@ -221,9 +222,8 @@ async function writePersistent(admin: ReturnType<typeof createClient>, phone: st
   const courierStats = result.stats.filter((row) => String(row.name).toLowerCase() !== "overall");
   const overall = result.overall ?? aggregateOverall(courierStats);
   const persistedStats = [...courierStats, overall];
-  // A successful lookup is a one-time result per normalized phone. Keep it
-  // indefinitely, including a valid zero-record response, so refreshes never
-  // call Hoorin again for the same number.
+  // Successful results remain reusable for 24 hours; a later order can
+  // explicitly bypass this shared phone snapshot once.
   const permanentExpiry = new Date("9999-12-31T23:59:59.999Z").toISOString();
   await admin.from("courier_history_cache").upsert({ phone, configured: true, stats: persistedStats, error: null, steadfast_source: "hoorin-all-couriers-v4", fetched_at: new Date(now).toISOString(), expires_at: permanentExpiry }, { onConflict: "phone" });
 }
