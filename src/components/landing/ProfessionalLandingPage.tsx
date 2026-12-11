@@ -6,6 +6,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { ShieldCheck, Truck, Star, Sparkles } from "lucide-react";
 import { supabase } from "@/lib/personal-supabase/client";
+import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { placeLandingOrder } from "@/lib/place-order.functions";
 import { useCheckoutAutofill } from "@/lib/useCheckoutAutofill";
 import { taka } from "@/lib/format";
@@ -45,7 +46,7 @@ export function ProfessionalLandingPage({ slug, variant }: Props) {
     refetchOnWindowFocus: false,
     queryFn: async () => (await supabase.from("landing_pages").select(`${LANDING_PAGES_COLUMNS}, products(${LANDING_PRODUCT_COLUMNS})`).eq("slug", slug).eq("is_published", true).maybeSingle()).data,
   });
-  const { data: settingsRow } = useQuery({ queryKey: ["site-settings-public"], staleTime: 300_000, queryFn: async () => (await supabase.from("site_settings").select("settings").maybeSingle()).data });
+  const { data: settingsRow } = useQuery(publicSiteSettingsQuery);
   const settings = (settingsRow?.settings as { site_name?: string; tagline?: string; logo_url?: string }) ?? {};
   const C = mergeContent(page?.planting_steps);
   const product = (page?.products ?? null) as Product | null;
