@@ -27,7 +27,6 @@ let configCache: { expiresAt: number; value: { configured: boolean; endpoint: st
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "private, no-store" } });
 const num = (value: unknown) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
-const hasRecords = (result: HistoryResult) => Number(result.overall?.total ?? 0) > 0 || result.stats.some((row) => row.total > 0 || row.success > 0 || row.cancelled > 0);
 const pretty = (s: string) => s.replace(/[_-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
 function readMemory(key: string): HistoryResult | null {
@@ -188,7 +187,7 @@ async function readPersistent(admin: ReturnType<typeof createClient>, phone: str
   if (existing) return existing;
 
   const request = (async (): Promise<PersistentHit | null> => {
-    const { data, error } = await admin.from("courier_history_cache").select("configured,stats,error,expires_at,steadfast_source").eq("phone", phone).maybeSingle();
+    const { data, error } = await admin.from("courier_history_cache").select("configured,stats,error,expires_at,fetched_at,steadfast_source").eq("phone", phone).maybeSingle();
     if (error || !data) return null;
     const rawStats = Array.isArray(data.stats) ? data.stats as CourierStat[] : [];
     const courierStats = rawStats.filter((row) => String(row.name).toLowerCase() !== "overall");
