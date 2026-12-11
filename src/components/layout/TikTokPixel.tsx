@@ -40,11 +40,30 @@ function readCookie(name: string): string | null {
 function writeAttributionCookie(name: string, value: string) {
   document.cookie = name + "=" + encodeURIComponent(value) + "; Max-Age=7776000; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
 }
+function isTikTokEntry(): boolean {
+  const params = new URLSearchParams(window.location.search);
+  const source = (params.get("utm_source") || "").trim().toLowerCase();
+  if (params.has("ttclid") || ["tiktok", "tiktok_ads", "tt"].includes(source)) return true;
+  try {
+    const referrerHost = document.referrer ? new URL(document.referrer).hostname.toLowerCase() : "";
+    return /(^|\\.)tiktok\\.com$/.test(referrerHost);
+  } catch {
+    return false;
+  }
+}
+
+function writeSessionCookie(name: string, value: string) {
+  document.cookie = name + "=" + encodeURIComponent(value) + "; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+}
+
 export function TikTokPixel() {
   useEffect(() => {
     if (window.location.pathname.startsWith("/admin") || window.__oronnoTikTokOwner) return;
-    window.__oronnoTikTokOwner = true;
     captureMarketingSource();
+    if (isTikTokEntry()) writeSessionCookie("_oronno_tiktok_session", "1");
+    if (readCookie("_oronno_tiktok_session") !== "1") return;
+
+    window.__oronnoTikTokOwner = true;
     const initialClickId = new URLSearchParams(window.location.search).get("ttclid");
     if (initialClickId) writeAttributionCookie("_ttclid", initialClickId);
     if (!readCookie("_tt_external_id")) writeAttributionCookie("_tt_external_id", crypto.randomUUID());
