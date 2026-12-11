@@ -83,7 +83,8 @@ async function loadStaff(s: Session | null, force = false) {
       if (cached?.user_id === s.user.id && validRole) {
         cachedRole = cached.role as StaffRole;
         cachedPermissions = cached.permissions ? readPerms(cached.permissions) : ALL_FALSE;
-        cacheIsFresh = Number.isFinite(cached.fetched_at) && Date.now() - cached.fetched_at < STAFF_ACCESS_CACHE_TTL_MS;
+        const cacheAge = Date.now() - cached.fetched_at;
+        cacheIsFresh = Number.isFinite(cacheAge) && cacheAge >= 0 && cacheAge < STAFF_ACCESS_CACHE_TTL_MS;
         setStaff({ session: s, user: s.user, role: cachedRole, permissions: cachedPermissions, loading: !cacheIsFresh, initialized: true });
       }
     } catch {}
