@@ -183,24 +183,24 @@ Deno.serve(async (req) => {
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts,manual_override")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
-      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(1);
+      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(10);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
 
     let sent = 0;
-    for (const item of dueRows ?? []) {
+    const processItem = async (item: any) => {
       const nextAttempt = Number(item.attempts || 0) + 1;
       const { data: claimed } = await admin.from("crisal_ai_call_queue")
         .update({ status: "sending", updated_at: new Date().toISOString() })
         .eq("id", item.id).in("status", ["pending", "retry"])
         .select("id").maybeSingle();
-      if (!claimed) continue;
+      if (!claimed) return;
 
       const { data: order } = await admin.from("orders")
         .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,source,status")
         .eq("id", item.order_id).maybeSingle();
       if (!order || (!item.manual_override && (order.source !== "web" || order.status !== "web_pending"))) {
         await admin.from("crisal_ai_call_queue").update({ status: "skipped", last_error: "Order no longer eligible (status/source changed)", updated_at: new Date().toISOString() }).eq("id", item.id);
-        continue;
+        return;
       }
 
       if (!item.manual_override) {
@@ -222,7 +222,7 @@ Deno.serve(async (req) => {
             last_error: "Courier history temporarily unavailable; eligibility check will retry before any AI call.",
             updated_at: new Date().toISOString(),
           }).eq("id", item.id);
-          continue;
+          return;
         }
       } catch {
         await admin.from("crisal_ai_call_queue").update({
@@ -231,7 +231,7 @@ Deno.serve(async (req) => {
           last_error: "Courier history lookup failed; retrying eligibility check before any AI call.",
           updated_at: new Date().toISOString(),
         }).eq("id", item.id);
-        continue;
+        return;
       }
       if (courierHistory.configured !== true) {
         await admin.from("crisal_ai_call_queue").update({
@@ -239,7 +239,7 @@ Deno.serve(async (req) => {
           last_error: "কুরিয়ার ইতিহাস পাওয়া যায়নি বা Hoorin API চালু নেই; ম্যানুয়াল যাচাই প্রয়োজন। AI কল দেওয়া হয়নি।",
           updated_at: new Date().toISOString(),
         }).eq("id", item.id);
-        continue;
+        return;
       }
       const overall = courierHistory.overall && typeof courierHistory.overall === "object"
         ? courierHistory.overall as Record<string, unknown> : {};
@@ -253,7 +253,7 @@ Deno.serve(async (req) => {
         await admin.from("crisal_ai_call_queue").update({
           status: "skipped", last_error: reason, updated_at: new Date().toISOString(),
         }).eq("id", item.id);
-        continue;
+        return;
       }
 
       }
@@ -262,7 +262,7 @@ Deno.serve(async (req) => {
         .select("product_name,quantity,price").eq("order_id", order.id);
       if (productsError) {
         await admin.from("crisal_ai_call_queue").update({ status: "retry", next_attempt_at: new Date(Date.now() + 5 * 60000).toISOString(), last_error: "Could not read order items", updated_at: new Date().toISOString() }).eq("id", item.id);
-        continue;
+        return;
       }
       const cartProducts: Array<{ product_name: string; product_price: string }> = [];
       for (const p of products ?? []) {
@@ -273,7 +273,7 @@ Deno.serve(async (req) => {
       }
       if (!cartProducts.length) {
         await admin.from("crisal_ai_call_queue").update({ status: "failed", last_error: "No valid paid products for Crisal API", updated_at: new Date().toISOString() }).eq("id", item.id);
-        continue;
+        return;
       }
 
       await admin.from("crisal_ai_call_queue").update({
@@ -308,7 +308,7 @@ Deno.serve(async (req) => {
           last_error: ("API response uncertain; verify Crisal session before any manual retry. " + String(error)).slice(0, 500),
           updated_at: new Date().toISOString(),
         }).eq("id", item.id);
-        continue;
+        return;
       }
 
       const sessionId = String(responseBody.session_id ?? "").trim();
@@ -375,8 +375,9 @@ Deno.serve(async (req) => {
           updated_at: new Date().toISOString(),
         }).eq("id", item.id);
       }
-    }
-    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent });
+    };
+    // Run up to ten separate customer calls concurrently; each queue row is conditionally claimed first.
+    await Promise.allSettled((dueRows ?? []).map((item: any) => processItem(item)));    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent });
   }
 
   // Admin-only dashboard requests.
