@@ -260,9 +260,9 @@ export function AdminLayout({ children, headerExtra }: { children: React.ReactNo
     },
     // Settings changes are pushed over the existing Realtime/broadcast channel.
     // Avoid periodic and tab-focus REST reads; the query is invalidated on UPDATE.
-    staleTime: 15 * 60_000,
-    // Realtime updates immediately; keep a slower fallback if the channel drops.
-    refetchInterval: 30 * 60_000,
+    staleTime: 6 * 60 * 60_000,
+    // Realtime updates immediately; keep a low-frequency fallback if the channel drops.
+    refetchInterval: 6 * 60 * 60_000,
     refetchOnMount: true,
     refetchOnWindowFocus: false,
   });
