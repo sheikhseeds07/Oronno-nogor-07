@@ -1810,7 +1810,7 @@ async function loadProductImageCache() {
         if (pageTitle) landingCandidates.push({ name: pageTitle, image: heroImage });
         // The dedicated 48-type (24 + 24 free) seed-combo landing page
         // uses its hero image as the authoritative order thumbnail.
-        if (pageSlug === "48 seed combo new" || pageSlug.includes("48 seed combo")) {
+        if (pageSlug === "seedcombo copy mwanao76" || pageSlug === "48 seed combo new" || pageSlug.includes("48 seed combo")) {
           comboImageMap["48 seed combo"] = heroImage;
           comboImageMap["৪৮ প্রকার কম্বো"] = heroImage;
           comboImageMap["২৪ প্রকার ২৪ প্রকার ফ্রি"] = heroImage;
