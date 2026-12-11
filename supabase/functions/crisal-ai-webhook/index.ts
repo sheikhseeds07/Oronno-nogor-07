@@ -91,13 +91,16 @@ Deno.serve(async (req) => {
     const diagnosticFields = ["event", "type", "session_id", "outcome", "post_call_status", "call_disposition", "duration_sec", "error_reason", "error_code", "provider_error", "hangup_reason", "end_reason", "termination_reason", "call_status", "status", "reason", "request_id", "call_id"];
     const diagnostic: Record<string, unknown> = {};
     for (const key of diagnosticFields) if (payload[key] != null) diagnostic[key] = String(payload[key]).slice(0, 300);
-    console.info("crisal_webhook_event", JSON.stringify(diagnostic));
     const eventName = String(raw.event ?? raw.type ?? payload.event ?? payload.type ?? "");
     if (eventName && eventName !== "order_confirmation.completed") return json({ ok: true, ignored: true });
     const sessionId = String(payload.session_id ?? "").trim();
     const outcome = String(payload.outcome ?? "").trim();
     if (!sessionId || sessionId.length > 200 || !["called", "failed", "to_retry"].includes(outcome)) {
       return json({ error: "Missing or invalid session_id/outcome" }, 422);
+    }
+    // Keep diagnostic detail for failed/retry events; successful webhooks are not logged.
+    if (outcome !== "called" || payload.error_reason != null || payload.error_code != null || payload.provider_error != null) {
+      console.warn("crisal_webhook_event", JSON.stringify(diagnostic));
     }
 
     const providerOrderId = String(payload.order_id ?? "").trim();
@@ -345,11 +348,13 @@ Deno.serve(async (req) => {
         });
         const parsed = await response.json().catch(() => ({}));
         responseBody = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
-        const responseDiagnostic: Record<string, unknown> = { http_status: response.status };
-        for (const key of ["ok", "message", "error", "code", "status", "request_id", "session_id"]) {
-          if (responseBody[key] != null) responseDiagnostic[key] = String(responseBody[key]).slice(0, 300);
+        if (!response.ok || responseBody.ok === false || responseBody.error != null) {
+          const responseDiagnostic: Record<string, unknown> = { http_status: response.status };
+          for (const key of ["ok", "message", "error", "code", "status", "request_id", "session_id"]) {
+            if (responseBody[key] != null) responseDiagnostic[key] = String(responseBody[key]).slice(0, 300);
+          }
+          console.warn("crisal_api_response", JSON.stringify(responseDiagnostic));
         }
-        console.info("crisal_api_response", JSON.stringify(responseDiagnostic));
       } catch (error) {
         // A timeout is ambiguous: Crisal may have accepted the call before the connection dropped.
         // Do not auto-resend an ambiguous request, because that could call the customer twice.
