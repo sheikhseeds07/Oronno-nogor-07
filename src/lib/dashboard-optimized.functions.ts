@@ -543,6 +543,74 @@ export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
     return { total, confirmed, processing, cancelled };
   });
 
+
+const TrendRangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime() });
+
+export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => TrendRangeSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const role = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+    const db = supabaseAdmin as any;
+    const pageSize = 1000;
+    const [liveRows, deletedRows] = await Promise.all([
+      (async () => {
+        const rows: any[] = [];
+        for (let offset = 0; ; offset += pageSize) {
+          const result = await db.from("orders").select("id,source,status,total,created_at").gte("created_at", data.from).lte("created_at", data.to).order("created_at", { ascending: true }).range(offset, offset + pageSize - 1);
+          if (result.error) throw new Error(result.error.message);
+          rows.push(...(result.data ?? []));
+          if ((result.data ?? []).length < pageSize) break;
+        }
+        return rows;
+      })(),
+      (async () => {
+        const rows: any[] = [];
+        for (let offset = 0; ; offset += pageSize) {
+          const result = await db.from("deleted_orders").select("id,order_data,original_status,total,original_created_at").gte("original_created_at", data.from).lte("original_created_at", data.to).order("original_created_at", { ascending: true }).range(offset, offset + pageSize - 1);
+          if (result.error) throw new Error(result.error.message);
+          rows.push(...(result.data ?? []));
+          if ((result.data ?? []).length < pageSize) break;
+        }
+        return rows;
+      })(),
+    ]);
+    const confirmedStatuses = new Set(["pending", "rts", "shipped", "delivered", "pending_return", "returned", "partial"]);
+    const byDay = new Map<string, { orders: number; sales: number }>();
+    const seen = new Set<string>();
+    const add = (id: string, source: unknown, status: unknown, total: unknown, createdAt: string) => {
+      if (!id || seen.has(id)) return;
+      seen.add(id);
+      if (String(source ?? "").toLowerCase() === "incomplete" || !confirmedStatuses.has(String(status ?? "").toLowerCase())) return;
+      const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(createdAt));
+      const current = byDay.get(day) ?? { orders: 0, sales: 0 };
+      current.orders += 1;
+      current.sales += Number(total ?? 0);
+      byDay.set(day, current);
+    };
+    for (const row of liveRows) add(String(row.id), row.source, row.status, row.total, row.created_at);
+    for (const row of deletedRows) {
+      const payload = row.order_data && typeof row.order_data === "object" ? row.order_data : {};
+      add(String(row.id), payload.source, row.original_status ?? payload.status, row.total ?? payload.total, row.original_created_at);
+    }
+    const startDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.from));
+    const endDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.to));
+    const [sy, sm, sd] = startDay.split("-").map(Number);
+    const [ey, em, ed] = endDay.split("-").map(Number);
+    const cursor = new Date(Date.UTC(sy, sm - 1, sd));
+    const end = Date.UTC(ey, em - 1, ed);
+    const output: Array<{ day: string; orders: number; sales: number }> = [];
+    while (cursor.getTime() <= end) {
+      const day = cursor.toISOString().slice(0, 10);
+      const value = byDay.get(day) ?? { orders: 0, sales: 0 };
+      output.push({ day, orders: value.orders, sales: Math.round(value.sales * 100) / 100 });
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return output;
+  });
+
 export const getEmployeeMonthlyBonusProgress = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
