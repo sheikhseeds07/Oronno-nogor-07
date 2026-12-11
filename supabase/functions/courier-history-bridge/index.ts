@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2.57.4";
 type CourierStat = { name: string; total: number; success: number; cancelled: number };
 type JsonRecord = Record<string, unknown>;
 type HistoryResult = { configured: boolean; stats: CourierStat[]; overall?: CourierStat; error: string | null; stale?: boolean; source?: string };
-type PersistentHit = { result: HistoryResult; fresh: boolean };
+type PersistentHit = { result: HistoryResult; fresh: boolean; fetchedAtMs: number };
 
 const SUCCESS_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const FAILURE_CACHE_TTL_MS = 20 * 1000;
@@ -203,7 +203,7 @@ async function readPersistent(admin: ReturnType<typeof createClient>, phone: str
       source: "cache",
     };
     const fetchedAtMs = new Date(String(data.fetched_at ?? "")).getTime();
-    return { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4" && Number.isFinite(fetchedAtMs) && Date.now() - fetchedAtMs < SUCCESS_CACHE_TTL_MS };
+    return { result, fresh: result.configured && !result.error && data.steadfast_source === "hoorin-all-couriers-v4" && Number.isFinite(fetchedAtMs) && Date.now() - fetchedAtMs < SUCCESS_CACHE_TTL_MS, fetchedAtMs };
   })();
 
   persistentReadInFlight.set(phone, request);
@@ -308,18 +308,22 @@ Deno.serve(async (req) => {
   try { body = await req.json(); } catch { return json({ error: "Invalid JSON" }, 400); }
   const phone = String(body.phone ?? "").replace(/\D/g, "");
   if (phone.length < 6 || phone.length > 20) return json({ error: "Invalid phone" }, 400);
+  const orderCreatedAtMs = body.orderCreatedAt ? new Date(String(body.orderCreatedAt)).getTime() : 0;
   const forceRefresh = body.forceRefresh === true;
   const memory = readMemory(phone);
-  if (!forceRefresh && memory && !memory.error && hasRecords(memory)) return json(memory);
+  if (!forceRefresh && !orderCreatedAtMs && memory && !memory.error && hasRecords(memory)) return json(memory);
   const persistent = await readPersistent(admin, phone);
-  if (!forceRefresh && persistent?.fresh && !persistent.result.error && persistent.result.overall) { writeMemory(phone, persistent.result); return json(persistent.result); }
+  const orderIsNewerThanCache = Boolean(orderCreatedAtMs > 0 && persistent?.fetchedAtMs && orderCreatedAtMs > persistent.fetchedAtMs);
+  const mustRefresh = forceRefresh || orderIsNewerThanCache;
+  if (!mustRefresh && persistent?.fresh && !persistent.result.error && persistent.result.overall) { writeMemory(phone, persistent.result); return json(persistent.result); }
   const existing = inFlight.get(phone);
   if (existing) return json(await existing);
   const request = (async (): Promise<HistoryResult> => {
     const waitMs = await reserveProviderSlot(admin);
     if (waitMs > 0) await sleep(waitMs);
     const afterWait = await readPersistent(admin, phone);
-    if (!forceRefresh && afterWait?.fresh && !afterWait.result.error && hasRecords(afterWait.result)) return afterWait.result;
+    const orderStillNewerThanCache = Boolean(orderCreatedAtMs > 0 && afterWait?.fetchedAtMs && orderCreatedAtMs > afterWait.fetchedAtMs);
+    if (!forceRefresh && !orderStillNewerThanCache && afterWait?.fresh && !afterWait.result.error && hasRecords(afterWait.result)) return afterWait.result;
     const result = await fetchHoorin(admin, phone);
     if (!result.error) {
       const live = {
