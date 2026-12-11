@@ -583,7 +583,8 @@ export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
     const add = (id: string, source: unknown, status: unknown, total: unknown, createdAt: string) => {
       if (!id || seen.has(id)) return;
       seen.add(id);
-      if (String(source ?? "").toLowerCase() === "incomplete" || !confirmedStatuses.has(String(status ?? "").toLowerCase())) return;
+      // Include incomplete-origin orders only after they reach a confirmed status.
+      if (!confirmedStatuses.has(String(status ?? "").toLowerCase())) return;
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(createdAt));
       const current = byDay.get(day) ?? { orders: 0, sales: 0 };
       current.orders += 1;
