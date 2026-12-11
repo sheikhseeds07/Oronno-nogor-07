@@ -619,22 +619,22 @@ function OrdersTable({
   const [dupModal, setDupModal] = useState<{ loading: boolean; rows: DupRow[] } | null>(null);
   const qc = useQueryClient();
   const sendBulk = useServerFn(sendOrdersToSteadfast);
-  const [courierDisplayNames, setCourierDisplayNames] = useState<Record<1 | 2, string>>({ 1: "কুরিয়ার ১", 2: "কুরিয়ার ২" });
-  useEffect(() => {
-    let alive = true;
-    (async () => {
-      const { data } = await supabase.from("integrations").select("name,config").in("name", ["all_api_steadfast", "all_api_steadfast_2"]);
-      if (!alive) return;
+  const { data: courierDisplayNames = { 1: "কুরিয়ার ১", 2: "কুরিয়ার ২" } } = useQuery({
+    queryKey: ["orders-courier-display-names"],
+    queryFn: async () => {
+      const { data, error } = await supabase.from("integrations").select("name,config").in("name", ["all_api_steadfast", "all_api_steadfast_2"]);
+      if (error) throw new Error(error.message);
       const next: Record<1 | 2, string> = { 1: "কুরিয়ার ১", 2: "কুরিয়ার ২" };
       for (const row of data ?? []) {
         const cfg = (row.config ?? {}) as { display_name?: string };
         if (row.name === "all_api_steadfast" && cfg.display_name?.trim()) next[1] = cfg.display_name.trim();
         if (row.name === "all_api_steadfast_2" && cfg.display_name?.trim()) next[2] = cfg.display_name.trim();
       }
-      if (alive) setCourierDisplayNames(next);
-    })();
-    return () => { alive = false; };
-  }, []);
+      return next;
+    },
+    staleTime: 5 * 60_000,
+    refetchOnWindowFocus: false,
+  });
   const courier1Name = courierDisplayNames[1];
   const courier2Name = courierDisplayNames[2];
   const ensureInvoices = useServerFn(ensureOrderInvoices);
@@ -773,11 +773,11 @@ function OrdersTable({
     // Employee sessions must never reuse another account's empty/stale result.
     queryKey: ["crisal-order-call-status", statusViewer?.id ?? "signed-out", visibleOrderIds.join(",")],
     enabled: visibleOrderIds.length > 0 && !!statusViewer?.id,
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
-    // AI call badges remain live while cutting status-poll traffic by 50%.
-    refetchInterval: 30_000,
+    // Reuse recent statuses on navigation and avoid an extra focus-triggered
+    // request; the live status refresh continues on a 60-second interval.
+    staleTime: 30_000,
+    refetchOnWindowFocus: false,
+    refetchInterval: 60_000,
     retry: 3,
     queryFn: async () => {
       const batches: string[][] = [];
