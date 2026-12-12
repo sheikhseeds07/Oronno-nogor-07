@@ -195,14 +195,19 @@ Deno.serve(async (req) => {
       const foundIds = new Set((retryOrders ?? []).map((o: R) => s(o.id)));
       resolvedRetryIds.push(...retryIds.filter((id) => !foundIds.has(id)));
 
-      for (const o of retryOrders ?? []) {
-        retryChecked++;
-        const r = await syncOne(a, o as R, byDisplay, cfgs);
-        if (r.updated) retryUpdated++;
-        if (!r.ok) retryFailed++;
-        // A skipped order is no longer eligible (e.g. already Delivered/Cancelled).
-        // Clear its stale retry record so it cannot be fetched on every cron tick.
-        if (r.ok) resolvedRetryIds.push(s((o as R).id));
+      // Keep retry requests bounded to the same 10-way concurrency as the main scan.
+      // Sequential retries could exceed the Edge Function runtime on a full 100-row batch.
+      for (let i = 0; i < (retryOrders ?? []).length; i += 10) {
+        const batch = retryOrders!.slice(i, i + 10);
+        const results = await Promise.all(batch.map((o) => syncOne(a, o as R, byDisplay, cfgs)));
+        retryChecked += results.length;
+        retryUpdated += results.filter((r) => r.updated).length;
+        retryFailed += results.filter((r) => !r.ok).length;
+        results.forEach((r, index) => {
+          // A skipped order is no longer eligible (e.g. already Delivered/Cancelled).
+          // Clear its stale retry record so it cannot be fetched on every cron tick.
+          if (r.ok) resolvedRetryIds.push(s((batch[index] as R).id));
+        });
       }
 
       // Resolve only retry records that were actually due, in batches. This
