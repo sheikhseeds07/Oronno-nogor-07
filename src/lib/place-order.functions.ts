@@ -85,22 +85,31 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
   return null;
 }
 
-function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string | null): "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown" {
-  // A classified client value is strongest; then inspect the original URL.
+function hasRecentMetaClickId(fbc?: string | null): boolean {
+  const match = /^fb\\.1\\.(\\d{13})\\..+/.exec(fbc ?? "");
+  if (!match) return false;
+  const clickAt = Number(match[1]);
+  const age = Date.now() - clickAt;
+  return Number.isFinite(clickAt) && age >= -300_000 && age <= 7 * 24 * 60 * 60 * 1000;
+}
+
+function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string | null, fbc?: string | null): "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown" {
+  // Explicitly classified sources take priority; never let an old Meta click
+  // override a newer Direct, Organic, Google, or TikTok visit.
   if (inputSource === "facebook_ads" || inputSource === "tiktok_ads" || inputSource === "organic" || inputSource === "direct") return inputSource;
   const fromUrl = classifyMarketingSourceFromUrl(sourceUrl);
   if (fromUrl) return fromUrl;
-  // Keep the durable first-visit attribution ahead of platform click-id cookies:
-  // both networks' cookies can coexist after a customer visits multiple ads.
   const saved = getCookie("_oronno_marketing_source_v2");
   if (saved === "facebook_ads" || saved === "tiktok_ads" || saved === "organic" || saved === "direct") return saved;
   const refererSource = classifyMarketingSourceFromUrl(getRequestHeader("referer"));
   if (refererSource) return refererSource;
+  // If source metadata is otherwise unknown, a fresh fbc proves a paid Meta click.
+  if (hasRecentMetaClickId(fbc ?? getCookie("_fbc") ?? null)) return "facebook_ads";
   return "unknown";
 }
 
-async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null): Promise<string> {
-  const marketingSource = resolveMarketingSource(inputSource, sourceUrl);
+async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null, fbc?: string | null): Promise<string> {
+  const marketingSource = resolveMarketingSource(inputSource, sourceUrl, fbc);
   const { error } = await supabaseAdmin.from("orders").update({ marketing_source: marketingSource }).eq("id", orderId);
   if (error) {
     logger.error("[order attribution] failed to save marketing source:", error.message);
@@ -302,17 +311,19 @@ export const finalizeLandingCheckoutIntent = createServerFn({ method: "POST" }).
   // The database reads the finalized intent/order and dispatches only when the
   // supplied order ID is exactly linked to this intent. No private table reads
   // or customer PII are exposed to the publishable-key server client.
+  let metaPurchaseEligible = false;
   if (data.emit_purchase !== false) {
     const { data: dispatched, error: dispatchError } = await supabaseAdmin.rpc("dispatch_landing_purchase", {
       p_intent_id: data.intent_id,
       p_order_id: orderId,
     } as never);
-    if (dispatchError || dispatched !== true) {
-      logger.error("[finalizeLandingCheckoutIntent] CAPI dispatch failed:", dispatchError?.message ?? "dispatch rejected");
+    metaPurchaseEligible = !dispatchError && dispatched === true;
+    if (dispatchError) {
+      logger.error("[finalizeLandingCheckoutIntent] CAPI dispatch failed:", dispatchError.message);
     }
   }
 
-  return { id: orderId };
+  return { id: orderId, metaPurchaseEligible };
 });
 
 
@@ -341,16 +352,18 @@ export const finalizeHomeCheckoutIntent = createServerFn({ method: "POST" })
     }
     if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
 
+    let metaPurchaseEligible = false;
     if (data.emit_purchase !== false) {
       const { data: dispatched, error: dispatchError } = await supabaseAdmin.rpc("dispatch_landing_purchase", {
         p_intent_id: data.intent_id,
         p_order_id: orderId,
       } as never);
-      if (dispatchError || dispatched !== true) {
-        logger.error("[finalizeHomeCheckoutIntent] CAPI dispatch failed:", dispatchError?.message ?? "dispatch rejected");
+      metaPurchaseEligible = !dispatchError && dispatched === true;
+      if (dispatchError) {
+        logger.error("[finalizeHomeCheckoutIntent] CAPI dispatch failed:", dispatchError.message);
       }
     }
-    return { id: orderId };
+    return { id: orderId, metaPurchaseEligible };
   });
 
 
@@ -549,7 +562,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
+  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url, data.fbc);
   const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
   try {
     const userAgent = getRequestHeader("user-agent") ?? null;
@@ -559,7 +572,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     }
   } catch (e) { logger.error("[placeOrder] CAPI dispatch failed:", e); }
 
-  return { id: orderId };
+  return { id: orderId, metaPurchaseEligible: marketingSource === "facebook_ads" };
 });
 
 export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidator((input) => LandingOrderInputSchema.parse(input)).handler(async ({ data }) => {
@@ -636,7 +649,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
+  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url, data.fbc);
   const subtotal = offer.price * requested.quantity;
   try {
     const userAgent = getRequestHeader("user-agent") ?? null;
@@ -654,5 +667,5 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     }
   } catch (e) { logger.error("[placeLandingOrder] CAPI dispatch failed:", e); }
 
-  return { id: orderId };
+  return { id: orderId, metaPurchaseEligible: marketingSource === "facebook_ads" };
 });
