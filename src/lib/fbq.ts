@@ -134,6 +134,8 @@ export function flushFbqQueue() {
   const sentIds = new Set(readSentIds());
 
   queue.forEach((item) => {
+    // Purge stale Purchase entries created before the Meta-attribution gate.
+    if (item.event === "Purchase" && getFbContext().marketing_source !== "facebook_ads") return;
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
