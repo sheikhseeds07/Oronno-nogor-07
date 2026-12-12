@@ -186,6 +186,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
         items.map((i) => ({ id: String(i.id), name: i.name, price: i.price, quantity: i.quantity })),
         total,
         order.id,
+        order.metaPurchaseEligible,
       );
       toast.success("অর্ডার সফল!");
       navigate({ to: "/order/$id", params: { id: order.id } });
