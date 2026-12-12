@@ -212,6 +212,7 @@ type SiteSettings={site_name?:string;tagline?:string;logo_url?:string};
 export function CleanLandingPage({slug}:{slug:string}){
  const navigate=useNavigate(); const runPlaceOrder=useServerFn(placeOrder); const runCreateLandingIntent=useServerFn(createLandingCheckoutIntent); const runFinalizeLandingIntent=useServerFn(finalizeLandingCheckoutIntent); const [submitting,setSubmitting]=useState(false); const [nutrimixOpen,setNutrimixOpen]=useState(false); const [nutrimix,setNutrimix]=useState<any>(null); const orderInFlightRef=useRef(false); const orderCreatedRef=useRef(false); const landingIntentIdRef=useRef<string|null>(null); const landingCheckoutSessionRef=useRef<string|null>(null); const landingInitiateCheckoutRef=useRef(false); const [selectedPkg,setSelectedPkg]=useState(0); const [seedPulse,setSeedPulse]=useState<number|null>(null); const [form,setForm]=useState({name:"",phone:"",address:"",note:"",altPhone:""}); const [formInView,setFormInView]=useState(false); const [phoneErr,setPhoneErr]=useState("");
  const orderSectionRef=useRef<HTMLElement|null>(null); const phoneRef=useRef<HTMLInputElement|null>(null);
+
  const {data:page,isLoading}=useQuery({queryKey:["landing-clean",slug],staleTime:5*60_000,gcTime:10*60_000,refetchOnWindowFocus:false,queryFn: () => getLandingPageForRoute({ data: { slug: landingDataSlug(slug) } })});
  const { data: settingsRow } = useQuery(publicSiteSettingsQuery); const settings=(settingsRow?.settings as SiteSettings)??{};
  const C=mergeContent((page as {planting_steps?:unknown}|null)?.planting_steps);

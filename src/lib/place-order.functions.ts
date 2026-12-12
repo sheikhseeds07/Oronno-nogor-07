@@ -40,6 +40,13 @@ async function assertCustomerNotBlocked(phone: string, deviceId: string | null) 
   }
 }
 
+async function assertPhoneRepeatWindow(phone: string) {
+  const { data: waitMinutes, error } = await supabaseAdmin.rpc("phone_repeat_wait_minutes" as never, { p_phone: phone } as never);
+  if (error) throw new Error("আগের অর্ডারের সময়সীমা যাচাই করা যায়নি");
+  const wait = Math.max(0, Math.floor(Number(waitMinutes) || 0));
+  if (wait > 0) throw new Error(`আপনি ইতিমধ্যে একটি অর্ডার করেছেন। দয়া করে অপেক্ষা করুন, আপনাকে কল করা হবে। পরবর্তী অর্ডার করতে আরও ${wait} মিনিট অপেক্ষা করুন।`);
+}
+
 async function assertMinimumHomeOrder(items: Array<{ price: number; quantity: number }>) {
   const { data, error } = await supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10);
   if (error) throw new Error("ন্যূনতম অর্ডার সেটিংস যাচাই করা যায়নি");
@@ -239,6 +246,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" }).in
   const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
   const deviceId = getOrderDeviceId();
   await assertCustomerNotBlocked(data.customer_phone, deviceId);
+  await assertPhoneRepeatWindow(data.customer_phone);
   const authoritativeSeedItems = await resolveSeedcombo48Items(data.seed_items, data.source_url);
   const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent", {
     p_checkout_session_id: data.checkout_session_id,
@@ -567,6 +575,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
   const deviceId = getOrderDeviceId();
   await assertCustomerNotBlocked(customerPhone, deviceId);
+  await assertPhoneRepeatWindow(customerPhone);
 
   const { data: page, error: pageError } = await supabaseAdmin
     .from("landing_pages")
