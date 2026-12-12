@@ -44,7 +44,7 @@ async function call(c: string, cfg: R) {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const endpoint = /^\\d+$/.test(c)
+      const endpoint = /^\d+$/.test(c)
         ? `status_by_cid/${encodeURIComponent(c)}`
         : `status_by_invoice/${encodeURIComponent(c)}`;
       const r = await fetch(
