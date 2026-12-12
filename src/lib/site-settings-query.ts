@@ -67,7 +67,8 @@ export const publicSiteSettingsQuery = {
     return value;
   },
   staleTime: SETTINGS_CACHE_TTL_MS,
-  refetchOnMount: true,
+  // Fresh cached settings are reused on route remounts; stale values still refetch after five minutes.
+  refetchOnMount: false,
   gcTime: 12 * 60 * 60_000,
   // Keep settings fresh on stale page mounts and admin Realtime updates,
   // but don't issue another read just because a visitor returns to the tab.
