@@ -69,7 +69,7 @@ BEGIN
   LIMIT 1;
 
   IF NOT FOUND
-     OR v_order.order_source <> 'web'
+     OR COALESCE(v_order.order_source, '') <> 'web'
      OR COALESCE(v_order.total, 0) <= 0
      OR v_order.intent_state <> 'finalized'
      OR v_order.finalized_at IS NULL
@@ -85,8 +85,8 @@ BEGIN
     RETURN false;
   END IF;
 
-  IF v_order.order_marketing_source <> 'facebook_ads'
-     AND v_order.intent_marketing_source <> 'facebook_ads' THEN
+  IF COALESCE(v_order.order_marketing_source, 'unknown') <> 'facebook_ads'
+     AND COALESCE(v_order.intent_marketing_source, 'unknown') <> 'facebook_ads' THEN
     v_url_source := public.classify_marketing_source(v_order.source_url);
 
     IF v_url_source = 'facebook_ads' THEN
