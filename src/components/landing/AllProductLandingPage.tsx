@@ -241,9 +241,8 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       });
       landingIntentIdRef.current = intent.id;
 
-      // Keep the durable checkout intent pending while the NUTRIMIX offer is shown.
-      // Final order creation happens after the customer's choice, so any repeat-order
-      // block is surfaced after the NUTRIMIX popup rather than before it.
+      // Keep the validated checkout intent pending while the NUTRIMIX offer is shown.
+      // If the customer makes no choice, finalize the main product without NUTRIMIX.
       setNutrimix(p);
       setNutrimixOpen(true);
       landingIntentIdRef.current = intent.id;
