@@ -72,12 +72,14 @@ function CustomerCarePage() {
   const complaintsQuery = useQuery({
     queryKey: ["customer-care-complaints-admin"],
     queryFn: async () => {
-      const { data, error } = await (supabase as any).from("customer_care_complaints").select("*").order("created_at", { ascending: false }).limit(100);
+      const { data, error } = await (supabase as any).from("customer_care_complaints").select("id,complaint_no,customer_name,phone,order_id,address,category,details,attachments,status,admin_notes,created_at").order("created_at", { ascending: false }).limit(100);
       if (error) throw error;
       return (data ?? []) as ComplaintRow[];
     },
-    staleTime: 15_000,
-    refetchInterval: 30_000,
+    staleTime: 45_000,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: false,
   });
   const complaints = complaintsQuery.data ?? [];
   const filteredComplaints = statusFilter === "All" ? complaints : complaints.filter((item) => item.status === statusFilter);
