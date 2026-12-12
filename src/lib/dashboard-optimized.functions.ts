@@ -659,8 +659,6 @@ export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
             output.push({ day, orders: value.orders, sales: Math.round(value.sales * 100) / 100 });
             cursor.setUTCDate(cursor.getUTCDate() + 1);
           }
-          return output;
-
       trendResultCache.set(cacheKey, { expiresAt: Date.now() + TREND_CACHE_TTL_MS, value: output });
       if (trendResultCache.size > 100) {
         for (const [key, entry] of trendResultCache) {
