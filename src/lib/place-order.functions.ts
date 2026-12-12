@@ -92,10 +92,8 @@ function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string 
   if (fromUrl) return fromUrl;
   // Keep the durable first-visit attribution ahead of platform click-id cookies:
   // both networks' cookies can coexist after a customer visits multiple ads.
-  const saved = getCookie("_oronno_marketing_source");
+  const saved = getCookie("_oronno_marketing_source_v2");
   if (saved === "facebook_ads" || saved === "tiktok_ads" || saved === "organic" || saved === "direct") return saved;
-  if (getCookie("_ttclid")) return "tiktok_ads";
-  if (getCookie("_fbc")) return "facebook_ads";
   const refererSource = classifyMarketingSourceFromUrl(getRequestHeader("referer"));
   if (refererSource) return refererSource;
   return "unknown";
