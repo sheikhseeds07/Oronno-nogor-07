@@ -83,7 +83,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
         source_url: typeof window !== "undefined" ? window.location.href : null,
         ...getFbContext(),
       } });
-      trackPurchase(items, total, order.id);
+      trackPurchase(items, total, order.id, order.metaPurchaseEligible);
       toast.success("আপনার অর্ডার সফলভাবে গ্রহণ করা হয়েছে!");
       navigate({ to: "/order/$id", params: { id: order.id } });
     } catch (error) {
