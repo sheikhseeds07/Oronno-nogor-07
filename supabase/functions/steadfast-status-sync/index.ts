@@ -18,16 +18,23 @@ const json = (b: unknown, s = 200) =>
 const s = (v: unknown) => String(v ?? "").trim();
 const norm = (v: string) => v.toLowerCase().trim().replace(/&/g, "and").replace(/[\s-]+/g, "_");
 
-function map(v: string): "delivered" | "partial" | "pending_return" | "returned" | "cancelled" | "shipped" | null {
+function map(v: string): "delivered" | "partial" | "pending_return" | "returned" | "cancelled" | "hold" | "shipped" | null {
   const x = norm(v);
   if (!x) return null;
-  if (x === "delivered" || x.includes("delivered_successfully") || x === "delivered_approval_pending") return "delivered";
+
+  // Keep the established Order List mapping: approval-pending and unknown
+  // courier states stay in Shipped until Steadfast confirms a terminal result.
+  if (x === "delivered" || x.includes("delivered_successfully")) return "delivered";
   if (x === "partial" || x.startsWith("partial_") || x.includes("partially_delivered") || x.includes("partially_cancelled")) return "partial";
-  if (x === "in_review" || x.includes("in_review") || x.includes("unreview") || x === "pending") return "shipped";
   if (x.includes("cancellation_request") || x.includes("cancel_request") || x.includes("cancellation_pending") || x.includes("cancel_pending") || x.includes("return_pending") || x.includes("return_process") || x === "pending_return") return "pending_return";
   if (x === "returned" || x === "return" || x === "rto" || x.startsWith("return_") || x.startsWith("rto_") || x.includes("reversed_back") || x.includes("return_to_sender") || x.includes("returned_to_sender") || x.includes("return_to_merchant")) return "returned";
-  if (x === "cancelled" || x === "canceled" || x.startsWith("cancelled_") || x.startsWith("canceled_") || x === "cancelled_approval_pending" || x === "canceled_approval_pending") return "cancelled";
-  return null;
+  if (x === "cancelled" || x === "canceled") return "cancelled";
+  if (x === "hold") return "hold";
+  if (x === "in_review" || x === "pending" || x === "delivery_pending" || x === "pending_delivery" || x.endsWith("_approval_pending") || x === "unknown") return "shipped";
+
+  // New/undocumented non-terminal statuses must not keep generating retries
+  // or prematurely change the business order status. Preserve the raw value.
+  return "shipped";
 }
 
 async function call(c: string, cfg: R) {
@@ -37,8 +44,11 @@ async function call(c: string, cfg: R) {
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
+      const endpoint = /^\\d+$/.test(c)
+        ? `status_by_cid/${encodeURIComponent(c)}`
+        : `status_by_invoice/${encodeURIComponent(c)}`;
       const r = await fetch(
-        `${base.replace(/\/$/, "")}/status_by_cid/${encodeURIComponent(c)}`,
+        `${base.replace(/\/$/, "")}/${endpoint}`,
         {
           headers: { "Api-Key": ak, "Secret-Key": sk, "Content-Type": "application/json" },
           signal: AbortSignal.timeout(8000),
