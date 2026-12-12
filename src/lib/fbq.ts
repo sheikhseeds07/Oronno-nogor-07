@@ -202,6 +202,9 @@ export function trackPurchase(items: PixelItem[], value: number, eventID?: strin
   const item = { event: "Purchase", params, eventID: id };
   const tt = (window as unknown as { __oronnoTikTokTrack?: TikTokBridge }).__oronnoTikTokTrack;
   if (tt) tt("Purchase", { ...params, currency: "BDT", value: Number(value.toFixed(2)) }, id);
+  // Meta Purchase is emitted only for Meta paid-ad attribution.
+  // TikTok tracking above remains independent.
+  if (getFbContext().marketing_source !== "facebook_ads") return id;
   const fbq = getFbq();
   if (fbq) {
     if (sendBrowser(item, fbq)) markSent(id);
