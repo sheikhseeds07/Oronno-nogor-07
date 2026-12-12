@@ -11,19 +11,19 @@ function createVisitorId(): string {
 
 const VISITOR_ID_KEY = "site-visitor-id";
 const VISITOR_BEAT_KEY_PREFIX = "site-visitor-beat:";
-// One presence write per visitor per path per window. Live-visitor accuracy
-// stays useful while request volume (and its egress) stops scaling with how
-// often a visitor navigates back and forth.
 const BEAT_WINDOW_MS = 3_600_000;
 
-function shouldRecordBeat(path: string): boolean {
+// Record one presence update per browser visitor per hour across all tracked
+// pages and tabs, rather than writing again for every distinct landing path.
+function shouldRecordBeat(visitorId: string): boolean {
   try {
-    const key = `${VISITOR_BEAT_KEY_PREFIX}${path}`;
-    const last = Number(sessionStorage.getItem(key) || 0);
+    const key = `${VISITOR_BEAT_KEY_PREFIX}${visitorId}`;
+    const last = Number(localStorage.getItem(key) || 0);
     if (Number.isFinite(last) && Date.now() - last < BEAT_WINDOW_MS) return false;
-    sessionStorage.setItem(key, String(Date.now()));
+    localStorage.setItem(key, String(Date.now()));
     return true;
   } catch {
+    // If browser storage is unavailable, preserve best-effort analytics.
     return true;
   }
 }
@@ -35,7 +35,8 @@ export function SiteVisitorTracker() {
     const path = location.pathname;
     const trackable = path === "/" || path.startsWith("/landing/");
     if (!trackable) return;
-    if (!shouldRecordBeat(path)) return;
+    // Hidden/prerendered tabs must not spend a request at all.
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
 
     const visitorId = (() => {
       const old = localStorage.getItem(VISITOR_ID_KEY);
@@ -44,15 +45,14 @@ export function SiteVisitorTracker() {
       localStorage.setItem(VISITOR_ID_KEY, id);
       return id;
     })();
+    if (!shouldRecordBeat(visitorId)) return;
 
     let active = true;
     const controller = new AbortController();
     const recordVisit = async () => {
-      // Hidden/prerendered tabs must not spend a request at all.
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       if (!active) return;
-      // The server resolves landing-page IDs through a short isolate cache,
-      // avoiding one public landing_pages read per visitor.
+      // The server resolves landing-page IDs through an isolate cache.
       await fetch("/api/visitor/heartbeat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -62,8 +62,7 @@ export function SiteVisitorTracker() {
       });
     };
 
-    // Speed: presence tracking is analytics-only, so it must never share
-    // bandwidth with the content queries that paint the page.
+    // Presence tracking is analytics-only and must not delay page rendering.
     let idleTimer = 0;
     const startTracking = () => { void recordVisit().catch(() => {}); };
     const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
