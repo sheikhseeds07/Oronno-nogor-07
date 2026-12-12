@@ -126,9 +126,6 @@ export function flushFbqQueue() {
   const sentIds = new Set(readSentIds());
 
   queue.forEach((item) => {
-    // Meta Purchase is server-only now. Purge every legacy browser Purchase
-    // queue item so old sessions cannot replay it after this deployment.
-    if (item.event === "Purchase") return;
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
@@ -150,22 +147,22 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   if (!eventID && recent && now - recent.at < DUPLICATE_WINDOW_MS) return recent.id;
 
   const id = eventID ?? uuid();
-  // Purchase is deliberately excluded from browser Pixel dispatch. All
-  // successful Meta-attributed orders are sent by the server CAPI path,
-  // whose database event_id claim guarantees one dispatch per order.
-  if (event === "Purchase") {
-    const tt = (window as unknown as { __oronnoTikTokTrack?: TikTokBridge }).__oronnoTikTokTrack;
-    if (tt) tt(event, params ?? {}, id);
-    return id;
-  }
-  if (inFlight.has(id)) return id;
+  // Purchase is emitted only by successful order-completion callers. Its
+  // eventID is the order UUID, shared with the server CAPI event for dedup.
+  if (inFlight.has(id) || readSentIds().includes(id)) return id;
   inFlight.add(id);
   recentEvents.set(signature, { id, at: now });
   window.setTimeout(() => inFlight.delete(id), DUPLICATE_WINDOW_MS);
   const item = { event, params, eventID: id };
   const fbq = getFbq();
-  if (fbq) sendBrowser(item, fbq);
-  else enqueue(item);
+  if (fbq) {
+    if (sendBrowser(item, fbq)) markSent(id);
+    else enqueue(item);
+  } else {
+    enqueue(item);
+  }
+  // Purchase is never mirrored from browser to CAPI; the order backend is
+  // the single server authority. Other events retain the existing mirror.
   mirrorToCapi(item);
   const tt = (window as unknown as { __oronnoTikTokTrack?: TikTokBridge }).__oronnoTikTokTrack;
   if (tt) tt(event, params ?? {}, id);
@@ -192,9 +189,8 @@ export function trackContact(params?: Record<string, unknown>) { return fbqTrack
 export function trackLead(params?: Record<string, unknown>) { return fbqTrack("Lead", params); }
 
 /**
- * Purchase is server-side only for Meta to avoid Browser Pixel + CAPI
- * counting separately when Meta fails to deduplicate a shared event_id.
- * TikTok browser tracking remains enabled and independent.
+ * Called only after a successful order response. The order UUID is passed
+ * unchanged as Meta eventID and matches the server CAPI event_id.
  */
 export function trackPurchase(items: PixelItem[], value: number, eventID?: string) {
   const id = eventID ?? uuid();
@@ -206,7 +202,5 @@ export function trackPurchase(items: PixelItem[], value: number, eventID?: strin
     value: Number(value.toFixed(2)),
     currency: "BDT",
   };
-  const tt = (window as unknown as { __oronnoTikTokTrack?: TikTokBridge }).__oronnoTikTokTrack;
-  if (tt) tt("Purchase", params, id);
-  return id;
+  return fbqTrack("Purchase", params, id);
 }
