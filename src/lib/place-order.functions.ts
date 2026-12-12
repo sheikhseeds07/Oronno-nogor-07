@@ -86,7 +86,7 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
 }
 
 function hasRecentMetaClickId(fbc?: string | null): boolean {
-  const match = /^fb\\.1\\.(\\d{13})\\..+/.exec(fbc ?? "");
+  const match = /^fb\.1\.(\d{13})\..+/.exec(fbc ?? "");
   if (!match) return false;
   const clickAt = Number(match[1]);
   const age = Date.now() - clickAt;
