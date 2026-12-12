@@ -91,7 +91,7 @@ BEGIN
             'content_type', 'product',
             'num_items', (
               SELECT COALESCE(SUM(GREATEST(1, COALESCE((item->>'quantity')::integer, 1))), 0)
-              FROM jsonb_array_elements(v_items) AS item
+              FROM jsonb_array_elements(v_items) AS items(item)
             )
           )
         )
