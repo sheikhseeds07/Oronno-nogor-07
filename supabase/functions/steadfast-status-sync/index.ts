@@ -176,18 +176,25 @@ Deno.serve(async (req) => {
     const inCooldown = Boolean(completedAt && now.getTime() - completedAt.getTime() < COOLDOWN_MS);
 
     // Failed orders are persisted and retried independently even during the 12-hour cooldown.
-    const { data: retryRows } = await a.from("steadfast_sync_failures")
+    const { data: retryRows, error: retryRowsError } = await a.from("steadfast_sync_failures")
       .select("order_id").is("resolved_at", null).lte("next_retry_at", nowIso)
       .order("next_retry_at", { ascending: true }).limit(RETRY_BATCH);
+    if (retryRowsError) return json({ error: retryRowsError.message }, 500);
 
     let retryChecked = 0, retryUpdated = 0, retryFailed = 0;
     const retryIds = (retryRows ?? []).map((x: R) => s(x.order_id)).filter(Boolean);
     const resolvedRetryIds: string[] = [];
 
     if (retryIds.length) {
-      const { data: retryOrders } = await a.from("orders")
+      const { data: retryOrders, error: retryOrdersError } = await a.from("orders")
         .select("id,status,courier_consignment,courier_display_name,courier_status,courier_synced_at")
         .in("id", retryIds);
+      if (retryOrdersError) return json({ error: retryOrdersError.message }, 500);
+
+      // Retry rows without a matching order are stale queue entries, not work.
+      const foundIds = new Set((retryOrders ?? []).map((o: R) => s(o.id)));
+      resolvedRetryIds.push(...retryIds.filter((id) => !foundIds.has(id)));
+
       for (const o of retryOrders ?? []) {
         retryChecked++;
         const r = await syncOne(a, o as R, byDisplay, cfgs);
@@ -201,9 +208,10 @@ Deno.serve(async (req) => {
       // Resolve only retry records that were actually due, in batches. This
       // replaces thousands of empty DELETE requests from normal status checks.
       for (let i = 0; i < resolvedRetryIds.length; i += 100) {
-        await a.from("steadfast_sync_failures")
+        const { error: deleteRetryError } = await a.from("steadfast_sync_failures")
           .delete()
           .in("order_id", resolvedRetryIds.slice(i, i + 100));
+        if (deleteRetryError) return json({ error: deleteRetryError.message }, 500);
       }
     }
 
