@@ -636,7 +636,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
+  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
   const subtotal = offer.price * requested.quantity;
   try {
     const userAgent = getRequestHeader("user-agent") ?? null;
