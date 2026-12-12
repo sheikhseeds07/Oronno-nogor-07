@@ -2446,11 +2446,6 @@ export type Database = {
         Args: { p_ip?: string; p_phone?: string }
         Returns: boolean
       }
-      is_customer_blocked: { Args: { p_customer_id: string }; Returns: boolean }
-      is_site_blocked: {
-        Args: { p_customer_id?: string; p_device_id?: string; p_ip?: string }
-        Returns: boolean
-      }
       is_staff: { Args: { _user_id: string }; Returns: boolean }
       list_customer_blocks: {
         Args: never
