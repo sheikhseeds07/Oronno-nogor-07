@@ -21,12 +21,12 @@ const norm = (v: string) => v.toLowerCase().trim().replace(/&/g, "and").replace(
 function map(v: string): "delivered" | "partial" | "pending_return" | "returned" | "cancelled" | "shipped" | null {
   const x = norm(v);
   if (!x) return null;
-  if (x === "delivered" || x.includes("delivered_successfully")) return "delivered";
+  if (x === "delivered" || x.includes("delivered_successfully") || x === "delivered_approval_pending") return "delivered";
   if (x === "partial" || x.startsWith("partial_") || x.includes("partially_delivered") || x.includes("partially_cancelled")) return "partial";
-  if (x === "in_review" || x.includes("in_review") || x.includes("unreview")) return "shipped";
+  if (x === "in_review" || x.includes("in_review") || x.includes("unreview") || x === "pending") return "shipped";
   if (x.includes("cancellation_request") || x.includes("cancel_request") || x.includes("cancellation_pending") || x.includes("cancel_pending") || x.includes("return_pending") || x.includes("return_process") || x === "pending_return") return "pending_return";
   if (x === "returned" || x === "return" || x === "rto" || x.startsWith("return_") || x.startsWith("rto_") || x.includes("reversed_back") || x.includes("return_to_sender") || x.includes("returned_to_sender") || x.includes("return_to_merchant")) return "returned";
-  if (x === "cancelled" || x === "canceled" || x.startsWith("cancelled_") || x.startsWith("canceled_")) return "cancelled";
+  if (x === "cancelled" || x === "canceled" || x.startsWith("cancelled_") || x.startsWith("canceled_") || x === "cancelled_approval_pending" || x === "canceled_approval_pending") return "cancelled";
   return null;
 }
 
@@ -193,7 +193,9 @@ Deno.serve(async (req) => {
         const r = await syncOne(a, o as R, byDisplay, cfgs);
         if (r.updated) retryUpdated++;
         if (!r.ok) retryFailed++;
-        if (r.ok && !r.skipped) resolvedRetryIds.push(s((o as R).id));
+        // A skipped order is no longer eligible (e.g. already Delivered/Cancelled).
+        // Clear its stale retry record so it cannot be fetched on every cron tick.
+        if (r.ok) resolvedRetryIds.push(s((o as R).id));
       }
 
       // Resolve only retry records that were actually due, in batches. This

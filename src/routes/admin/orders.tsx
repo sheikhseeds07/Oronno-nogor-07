@@ -18,7 +18,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useServerFn } from "@tanstack/react-start";
 import { fetchCourierHistory } from "@/lib/courier-history.functions";
 import { getCustomerHistory } from "@/lib/customer-history.functions";
-import { sendOrdersToSteadfast, syncSteadfastStatuses } from "@/lib/courier-test.functions";
+import { sendOrdersToSteadfast } from "@/lib/courier-test.functions";
 import { createManualOrder, updateAdminOrder, markOrdersPrinted, deleteOrders } from "@/lib/admin-order.functions";
 import { ensureOrderInvoices, reserveInvoiceNos } from "@/lib/order-invoice.functions";
 import { getOrderStatusCounts } from "@/lib/reports.functions";
@@ -640,14 +640,7 @@ function OrdersTable({
   const ensureInvoices = useServerFn(ensureOrderInvoices);
   const markPrinted = useServerFn(markOrdersPrinted);
   const deleteOrdersFn = useServerFn(deleteOrders);
-  const syncStatuses = useServerFn(syncSteadfastStatuses);
   const fetchCounts = useServerFn(getOrderStatusCounts);
-  const courierCacheRef = useRef({ mode, filter, page, pageSize, debouncedSearch });
-
-  useEffect(() => {
-    courierCacheRef.current = { mode, filter, page, pageSize, debouncedSearch };
-  }, [mode, filter, page, pageSize, debouncedSearch]);
-
   // Status counts (for badges on filter buttons). Realtime subscription below
   // keeps this fresh — no polling needed.
   const { data: counts, isError: countsError } = useQuery({
@@ -679,42 +672,8 @@ function OrdersTable({
   // only persist within a single status view.
   useEffect(() => { setSelectedIds(new Set()); }, [filter, mode]);
 
-  // Auto-sync courier statuses periodically
-  useEffect(() => {
-    if (!isShippedFilter) return;
-    let alive = true;
-    const run = async () => {
-      // Avoid syncing if tab is not active to prevent unexpected reloads when returning
-      if (document.hidden) return;
-      try {
-        const result = await syncStatuses({});
-        if (!alive || !result || result.error || !result.updatedIds?.length) return;
-        const { data: changedRows, error } = await supabase
-          .from("orders")
-          .select("id,invoice_no,status,source,marketing_source,customer_name,customer_phone,alternative_phone,customer_address,thana,district,total,courier_consignment,courier_display_name,printed_at,created_at,updated_at,shipped_at,created_by,assigned_to,originated_from_incomplete,originated_from_import,notes,order_items(id,product_name,quantity,price,product_id)")
-          .in("id", result.updatedIds);
-        if (error || !changedRows?.length) return;
-        const patched = await attachProductImages((changedRows ?? []) as unknown as OrderRow[]);
-        const activeKey = courierCacheRef.current;
-        qc.setQueryData(
-          ["admin-orders", activeKey.mode, activeKey.filter, activeKey.page, activeKey.pageSize, activeKey.debouncedSearch],
-          (current: { rows: OrderRow[]; total: number } | undefined) => {
-            if (!current) return current;
-            const byId = new Map(patched.map((row) => [row.id, row]));
-            const nextRows = current.rows
-              .map((row) => byId.get(row.id) ?? row)
-              .filter((row) => !(activeKey.filter === "shipped" && row.status !== "shipped"));
-            const removed = current.rows.length - nextRows.length;
-            return removed
-              ? { ...current, rows: nextRows, total: Math.max(0, current.total - removed) }
-              : { ...current, rows: nextRows };
-          },
-        );
-      } catch { /* skip */ }
-    };
-    run();
-    return () => { alive = false; };
-  }, [isShippedFilter, syncStatuses, qc]);
+  // Courier status updates are handled by the scheduled steadfast-status-sync job.
+  // Avoid triggering a second, legacy full sync whenever staff opens the Shipped filter.
 
   // Realtime is handled centrally by useLiveOrders() and AdminOrderStability().
   // Do not poll the Processing queue: a 5-second full-page refetch created
