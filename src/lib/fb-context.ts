@@ -64,7 +64,8 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
   return null;
 }
 
-const ATTRIBUTION_URL_COOKIE = "_oronno_attribution_url";
+const ATTRIBUTION_URL_COOKIE = "_oronno_attribution_url_v2";
+const MARKETING_SOURCE_COOKIE = "_oronno_marketing_source_v2";
 
 function readMarketingSourceFromUrl(): { source: MarketingSource; url: string } | null {
   if (typeof window === "undefined") return null;
@@ -92,18 +93,16 @@ export function captureMarketingSource(): MarketingSource {
   // Save the original ad/referral URL before the visitor navigates to /checkout.
   // The checkout URL itself is not the acquisition source.
   if (fromUrl) {
-    writeCookie("_oronno_marketing_source", fromUrl.source);
-    writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url);
+    writeCookie(MARKETING_SOURCE_COOKIE, fromUrl.source, 7);
+    writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url, 7);
     return fromUrl.source;
   }
   // Keep the latest known source across navigation; never let an older
   // platform click cookie override a more recent TikTok/Facebook visit.
-  const saved = readCookie("_oronno_marketing_source") as MarketingSource | null;
+  const saved = readCookie(MARKETING_SOURCE_COOKIE) as MarketingSource | null;
   if (saved && ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(saved)) return saved;
   // Click-id cookies are a fallback only. The saved source represents the
   // most recent classified visit and must win over stale cookies from another ad network.
-  if (readCookie("_ttclid")) return "tiktok_ads";
-  if (readCookie("_fbc")) return "facebook_ads";
   return "unknown";
 }
 
