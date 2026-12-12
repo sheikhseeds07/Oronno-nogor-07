@@ -775,10 +775,13 @@ function OrdersTable({
     enabled: visibleOrderIds.length > 0 && !!statusViewer?.id,
     // Reuse recent statuses on navigation and avoid an extra focus-triggered
     // request; the live status refresh continues on a 60-second interval.
-    staleTime: 30_000,
+    // Call outcome badges are informational; a two-minute refresh keeps them
+    // current while avoiding repeated authenticated Edge Function + DB reads.
+    staleTime: 90_000,
     refetchOnWindowFocus: false,
-    refetchInterval: 60_000,
-    retry: 3,
+    refetchInterval: 120_000,
+    refetchIntervalInBackground: false,
+    retry: 2,
     queryFn: async () => {
       const batches: string[][] = [];
       for (let i = 0; i < visibleOrderIds.length; i += 100) {
