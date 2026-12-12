@@ -193,7 +193,7 @@ export function trackLead(params?: Record<string, unknown>) { return fbqTrack("L
  * unchanged as Meta eventID and matches the server CAPI event_id.
  */
 function hasRecentMetaClick(fbc: string | null | undefined): boolean {
-  const match = /^fb\\.1\\.(\\d{13})\\..+/.exec(fbc ?? "");
+  const match = /^fb\.1\.(\d{13})\..+/.exec(fbc ?? "");
   if (!match) return false;
   const clickAt = Number(match[1]);
   const age = Date.now() - clickAt;
