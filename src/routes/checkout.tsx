@@ -53,7 +53,7 @@ function Checkout() {
     try {
       const result = await runFinalizeHomeIntent({ data: { intent_id: homeIntentIdRef.current, include_nutrimix: includeNutrimix, emit_purchase: true, ...getFbContext() } });
       placedSuccessfully.current = true;
-      if (typeof window !== "undefined") trackPurchase(orderItems, orderTotal, result.id);
+      if (typeof window !== "undefined") trackPurchase(orderItems, orderTotal, result.id, result.metaPurchaseEligible);
       clearCheckoutSessionId(checkoutSessionId);
       clear();
       toast.success("অর্ডার সফল হয়েছে!");
@@ -116,7 +116,7 @@ function Checkout() {
       const { data: { session } } = await supabase.auth.getSession();
       const result = await runPlaceOrder({ data: { customer_name: form.name.trim(), customer_phone: normalizeBdPhone(form.phone), alternative_phone: form.altPhone.trim() ? normalizeBdPhone(form.altPhone) : null, customer_address: form.address.trim(), district: null, thana: null, notes: form.note?.trim() || null, delivery_fee: delivery, created_by: session?.user?.id ?? null, checkout_session_id: checkoutSessionId || null, is_store_checkout: true, items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity, is_freebie: i.is_freebie })), ...getFbContext() } });
       placedSuccessfully.current = true;
-      trackPurchase(items, total, result.id);
+      trackPurchase(items, total, result.id, result.metaPurchaseEligible);
       clearCheckoutSessionId(checkoutSessionId);
       clear();
       toast.success("অর্ডার সফল হয়েছে!");
