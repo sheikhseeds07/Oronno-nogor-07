@@ -46,6 +46,8 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   const landingIntentIdRef = useRef<string | null>(null);
   const landingCheckoutSessionRef = useRef<string | null>(null);
   const landingInitiateCheckoutRef = useRef(false);
+  const nutrimixTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (nutrimixTimeoutRef.current) clearTimeout(nutrimixTimeoutRef.current); }, []);
   const [formInView, setFormInView] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });
   const [formErrors, setFormErrors] = useState<{name?:string;phone?:string;address?:string}>({});
@@ -241,12 +243,13 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       });
       landingIntentIdRef.current = intent.id;
 
-      // Keep the durable checkout intent pending while the NUTRIMIX offer is shown.
-      // Final order creation happens after the customer's choice, so any repeat-order
-      // block is surfaced after the NUTRIMIX popup rather than before it.
+      // Keep the validated checkout intent pending while the NUTRIMIX offer is shown.
+      // If the customer makes no choice, finalize the main product without NUTRIMIX.
       setNutrimix(p);
       setNutrimixOpen(true);
       landingIntentIdRef.current = intent.id;
+      if (nutrimixTimeoutRef.current) clearTimeout(nutrimixTimeoutRef.current);
+      nutrimixTimeoutRef.current = window.setTimeout(() => { void placeWithNutrimix(false); }, 120_000);
     } catch (error) {
       landingInitiateCheckoutRef.current = false;
       notifyOrderError(error);
@@ -254,6 +257,8 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   };
 
   const placeWithNutrimix = async (include: boolean) => {
+    if (nutrimixTimeoutRef.current) clearTimeout(nutrimixTimeoutRef.current);
+    nutrimixTimeoutRef.current = null;
     setNutrimixOpen(false);
     if (orderInFlightRef.current) return;
     if (!landingIntentIdRef.current) return;
