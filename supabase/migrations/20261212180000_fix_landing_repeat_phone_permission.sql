@@ -1,0 +1,3 @@
+-- Repeat-phone validation is performed inside the SECURITY DEFINER checkout-intent RPC.
+-- This avoids exposing the phone-repeat lookup function to the publishable API key.
+-- The finalizer keeps its own repeat-window guard as a second transactional check.
