@@ -130,11 +130,20 @@ async function syncOne(a: ReturnType<typeof createClient>, o: R, byDisplay: Map<
   const patch: R = { courier_status: cs, courier_synced_at: stamp, updated_at: stamp };
   if (businessStatusChanged) patch.status = m;
 
-  const { error: e } = await a.from("orders").update(patch).eq("id", id);
+  // Compare-and-set: never let a delayed courier response overwrite a
+  // staff status change or a replacement consignment made during the API call.
+  const { data: updatedOrder, error: e } = await a.from("orders")
+    .update(patch)
+    .eq("id", id)
+    .eq("status", "shipped")
+    .eq("courier_consignment", consignment)
+    .select("id")
+    .maybeSingle();
   if (e) {
     await recordFailure(a, id, consignment, "order_update_failed");
     return { ok: false, updated: false, skipped: false };
   }
+  if (!updatedOrder) return { ok: true, updated: false, skipped: true };
   return { ok: true, updated: true, skipped: false };
 }
 
