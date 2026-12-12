@@ -8,6 +8,10 @@ type MetaAdAccountCardProps = { settingsKey?: string; slotTitle?: string; defaul
 const DEFAULT_NAME = "meta_ad_account";
 type Config = { app_id: string; app_secret: string; access_token: string; ad_account_id: string; pixel_id: string; account_name: string; account_id: string; demo_name: string; dollar_rate: number; courier_cost_per_order: number; return_rate: number };
 const empty: Config = { app_id: "", app_secret: "", access_token: "", ad_account_id: "", pixel_id: "", account_name: "", account_id: "", demo_name: "", dollar_rate: 122, courier_cost_per_order: 50, return_rate: 25 };
+
+type CachedMetaAccount = { isActive: boolean; config: Partial<Config> };
+const metaAccountConfigCache = new Map<string, { expiresAt: number; value: CachedMetaAccount | null }>();
+const META_ACCOUNT_CONFIG_CACHE_MS = 60_000;
 const inputClass = "w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm outline-none transition focus:border-brand focus:ring-2 focus:ring-brand/10";
 const btn = "inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-50";
 const secondary = "inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md disabled:opacity-50";
@@ -21,9 +25,46 @@ export function MetaAdAccountCard({ settingsKey = DEFAULT_NAME, slotTitle = "Met
   const [showSecret, setShowSecret] = useState(false);
   const [showToken, setShowToken] = useState(false);
 
-  useEffect(() => { const controller = new AbortController(); (async () => { const { data } = await supabase.from("integrations").select(INTEGRATIONS_COLUMNS).eq("name", settingsKey).abortSignal(controller.signal).maybeSingle(); if (controller.signal.aborted) return; if (data) { setActive(!!data.is_active); setCfg({ ...empty, ...((data.config as Partial<Config>) || {}) }); } setLoading(false); })(); return () => controller.abort(); }, [settingsKey]);
+  useEffect(() => {
+    const controller = new AbortController();
+    (async () => {
+      const cached = metaAccountConfigCache.get(settingsKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        if (!controller.signal.aborted && cached.value) {
+          setActive(cached.value.isActive);
+          setCfg({ ...empty, ...cached.value.config });
+        }
+        if (!controller.signal.aborted) setLoading(false);
+        return;
+      }
 
-  const save = async () => { setSaving(true); const payload = { ...cfg, dollar_rate: Number(cfg.dollar_rate) || 0, courier_cost_per_order: Number(cfg.courier_cost_per_order) || 0, return_rate: Number(cfg.return_rate) || 0 }; const { error } = await supabase.from("integrations").upsert({ name: settingsKey, is_active: active, config: payload, updated_at: new Date().toISOString() }, { onConflict: "name" }); setSaving(false); if (error) toast.error(error.message); else toast.success(`${slotTitle} saved`); };
+      const { data, error } = await supabase.from("integrations")
+        .select(INTEGRATIONS_COLUMNS)
+        .eq("name", settingsKey)
+        .abortSignal(controller.signal)
+        .maybeSingle();
+      if (controller.signal.aborted) return;
+      if (error) {
+        toast.error(`${slotTitle} settings load failed: ${error.message}`);
+      }
+      const value = data ? {
+        isActive: !!data.is_active,
+        config: (data.config as Partial<Config>) || {},
+      } : null;
+      if (!error) metaAccountConfigCache.set(settingsKey, {
+        expiresAt: Date.now() + META_ACCOUNT_CONFIG_CACHE_MS,
+        value,
+      });
+      if (value) {
+        setActive(value.isActive);
+        setCfg({ ...empty, ...value.config });
+      }
+      setLoading(false);
+    })();
+    return () => controller.abort();
+  }, [settingsKey, slotTitle]);
+
+  const save = async () => { setSaving(true); const payload = { ...cfg, dollar_rate: Number(cfg.dollar_rate) || 0, courier_cost_per_order: Number(cfg.courier_cost_per_order) || 0, return_rate: Number(cfg.return_rate) || 0 }; const { error } = await supabase.from("integrations").upsert({ name: settingsKey, is_active: active, config: payload, updated_at: new Date().toISOString() }, { onConflict: "name" }); setSaving(false); if (error) toast.error(error.message); else { metaAccountConfigCache.set(settingsKey, { expiresAt: Date.now() + META_ACCOUNT_CONFIG_CACHE_MS, value: { isActive: active, config: payload } }); toast.success(`${slotTitle} saved`); } };
 
   const test = async () => {
     if (!cfg.access_token.trim() || !cfg.ad_account_id.trim()) { toast.error("Enter Access Token and Ad Account ID"); return; }
