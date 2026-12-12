@@ -2364,10 +2364,6 @@ export type Database = {
         Args: { p_from: string; p_to: string }
         Returns: Json
       }
-      dashboard_egress_summary_legacy: {
-        Args: { p_from: string; p_to: string }
-        Returns: Json
-      }
       dispatch_meta_capi_event: { Args: { p_body: Json }; Returns: boolean }
       dispatch_landing_purchase: { Args: { p_intent_id: string; p_order_id: string }; Returns: boolean }
       get_customer_order_history: { Args: { p_phone: string }; Returns: Json }
