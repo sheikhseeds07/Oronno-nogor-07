@@ -46,8 +46,6 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   const landingIntentIdRef = useRef<string | null>(null);
   const landingCheckoutSessionRef = useRef<string | null>(null);
   const landingInitiateCheckoutRef = useRef(false);
-  const nutrimixTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => () => { if (nutrimixTimeoutRef.current) clearTimeout(nutrimixTimeoutRef.current); }, []);
   const [formInView, setFormInView] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });
   const [formErrors, setFormErrors] = useState<{name?:string;phone?:string;address?:string}>({});
@@ -248,8 +246,6 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       setNutrimix(p);
       setNutrimixOpen(true);
       landingIntentIdRef.current = intent.id;
-      if (nutrimixTimeoutRef.current) clearTimeout(nutrimixTimeoutRef.current);
-      nutrimixTimeoutRef.current = window.setTimeout(() => { void placeWithNutrimix(false); }, 120_000);
     } catch (error) {
       landingInitiateCheckoutRef.current = false;
       notifyOrderError(error);
@@ -257,8 +253,6 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   };
 
   const placeWithNutrimix = async (include: boolean) => {
-    if (nutrimixTimeoutRef.current) clearTimeout(nutrimixTimeoutRef.current);
-    nutrimixTimeoutRef.current = null;
     setNutrimixOpen(false);
     if (orderInFlightRef.current) return;
     if (!landingIntentIdRef.current) return;
