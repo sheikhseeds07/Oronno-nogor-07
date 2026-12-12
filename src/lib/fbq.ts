@@ -130,9 +130,20 @@ export function flushFbqQueue() {
   if (!fbq) return;
   const queue = readQueue();
   const remaining: QueuedEvent[] = [];
+  const seenIds = new Set<string>();
+  const sentIds = new Set(readSentIds());
+
   queue.forEach((item) => {
-    if (sendBrowser(item, fbq)) markSent(item.eventID);
-    else remaining.push(item);
+    // Old browser sessions may have persisted duplicate queue entries.
+    // Never send the same event_id twice during a queue flush.
+    if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
+    seenIds.add(item.eventID);
+    if (sendBrowser(item, fbq)) {
+      markSent(item.eventID);
+      sentIds.add(item.eventID);
+    } else {
+      remaining.push(item);
+    }
   });
   writeQueue(remaining);
 }
