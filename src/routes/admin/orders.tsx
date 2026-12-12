@@ -2391,6 +2391,7 @@ function OrdersTableRows({
                     const creatorName = o.created_by ? creatorMap?.get(o.created_by) : undefined;
                     const assignedName = o.assigned_to ? creatorMap?.get(o.assigned_to) : undefined;
                     const sourceMeta = (() => {
+                      if (o.source === "incomplete" || o.originated_from_incomplete) return { label: "Incomplete", className: "text-slate-500", Icon: AlertCircle };
                       if (o.source === "manual") return { label: "Manual Order", className: "text-amber-700", Icon: ShoppingCart };
                       if (o.source === "messenger") return { label: "Messenger", className: "text-violet-700", Icon: MessageCircle };
                       if (o.marketing_source === "facebook_ads") return { label: "Facebook Ads", className: "text-blue-600", Icon: Facebook };
