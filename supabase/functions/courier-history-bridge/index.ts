@@ -22,6 +22,7 @@ const persistentReadCache = new Map<string, { expiresAt: number; hit: Persistent
 const persistentReadInFlight = new Map<string, Promise<PersistentHit | null>>();
 const PERSISTENT_READ_TTL_MS = 15 * 60_000;
 const authzCache = new Map<string, { expiresAt: number; authorized: boolean }>();
+const authzInFlight = new Map<string, Promise<boolean>>();
 let configCache: { expiresAt: number; value: { configured: boolean; endpoint: string; apiKey: string; error: string | null } } | null = null;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
@@ -50,19 +51,35 @@ function writeMemory(key: string, result: HistoryResult) {
 }
 
 async function authorize(admin: ReturnType<typeof createClient>, token: string): Promise<boolean> {
+  const now = Date.now();
   const cached = authzCache.get(token);
-  if (cached && cached.expiresAt > Date.now()) return cached.authorized;
-  const { data: userData, error: userError } = await admin.auth.getUser(token);
-  const user = userData?.user;
-  if (userError || !user) return false;
-  const [{ data: roles }, { data: perms }] = await Promise.all([
-    admin.from("user_roles").select("role").eq("user_id", user.id),
-    admin.from("employee_permissions").select("orders").eq("user_id", user.id).maybeSingle(),
-  ]);
-  const names = new Set((roles ?? []).map((r) => String(r.role)));
-  const authorized = names.has("admin") || names.has("super_admin") || Boolean(perms?.orders);
-  if (authorized) authzCache.set(token, { expiresAt: Date.now() + AUTHZ_CACHE_TTL_MS, authorized: true });
-  return authorized;
+  if (cached && cached.expiresAt > now) return cached.authorized;
+
+  // Share concurrent verification for the same token; keep the existing
+  // five-minute authorization cache and permission checks unchanged.
+  const pending = authzInFlight.get(token);
+  if (pending) return pending;
+
+  const request = (async (): Promise<boolean> => {
+    const { data: userData, error: userError } = await admin.auth.getUser(token);
+    const user = userData?.user;
+    if (userError || !user) return false;
+    const [{ data: roles }, { data: perms }] = await Promise.all([
+      admin.from("user_roles").select("role").eq("user_id", user.id),
+      admin.from("employee_permissions").select("orders").eq("user_id", user.id).maybeSingle(),
+    ]);
+    const names = new Set((roles ?? []).map((r) => String(r.role)));
+    const authorized = names.has("admin") || names.has("super_admin") || Boolean(perms?.orders);
+    if (authorized) authzCache.set(token, { expiresAt: Date.now() + AUTHZ_CACHE_TTL_MS, authorized: true });
+    return authorized;
+  })();
+
+  authzInFlight.set(token, request);
+  try {
+    return await request;
+  } finally {
+    if (authzInFlight.get(token) === request) authzInFlight.delete(token);
+  }
 }
 
 async function getHoorinConfig(admin: ReturnType<typeof createClient>) {

@@ -22,6 +22,7 @@ const API_ENDPOINT = "https://console.crisalai.com/client/api/order-confirmation
 
 type CachedAdminAuth = { expiresAt: number; userId: string; roles: Array<{ role: string }> };
 const adminAuthCache = new Map<string, CachedAdminAuth>();
+const adminAuthInFlight = new Map<string, Promise<CachedAdminAuth | null>>();
 const ADMIN_AUTH_CACHE_TTL_MS = 60_000;
 const ADMIN_AUTH_CACHE_MAX = 1000;
 
@@ -37,28 +38,42 @@ async function loadAdminAuth(admin: ReturnType<typeof createClient>, token: stri
   if (cached && cached.expiresAt > now) return cached;
   if (cached) adminAuthCache.delete(key);
 
-  const { data: authData, error: authError } = await admin.auth.getUser(token);
-  if (authError || !authData.user) return null;
-  const authUserId = authData.user.id;
-  const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", authUserId);
-  if (roleError) throw roleError;
+  // Coalesce simultaneous requests for the same bearer token without extending
+  // the verification cache lifetime or changing authorization decisions.
+  const pending = adminAuthInFlight.get(key);
+  if (pending) return pending;
 
-  for (const [cacheKey, entry] of adminAuthCache) {
-    if (entry.expiresAt <= now) adminAuthCache.delete(cacheKey);
-  }
-  while (adminAuthCache.size >= ADMIN_AUTH_CACHE_MAX) {
-    const oldest = adminAuthCache.keys().next().value;
-    if (!oldest) break;
-    adminAuthCache.delete(oldest);
-  }
+  const request = (async (): Promise<CachedAdminAuth | null> => {
+    const { data: authData, error: authError } = await admin.auth.getUser(token);
+    if (authError || !authData.user) return null;
+    const authUserId = authData.user.id;
+    const { data: roles, error: roleError } = await admin.from("user_roles").select("role").eq("user_id", authUserId);
+    if (roleError) throw roleError;
 
-  const value = {
-    userId: authUserId,
-    roles: (roles ?? []).map((row: { role: string }) => ({ role: String(row.role) })),
-    expiresAt: now + ADMIN_AUTH_CACHE_TTL_MS,
-  };
-  adminAuthCache.set(key, value);
-  return value;
+    for (const [cacheKey, entry] of adminAuthCache) {
+      if (entry.expiresAt <= now) adminAuthCache.delete(cacheKey);
+    }
+    while (adminAuthCache.size >= ADMIN_AUTH_CACHE_MAX) {
+      const oldest = adminAuthCache.keys().next().value;
+      if (!oldest) break;
+      adminAuthCache.delete(oldest);
+    }
+
+    const value: CachedAdminAuth = {
+      userId: authUserId,
+      roles: (roles ?? []).map((row: { role: string }) => ({ role: String(row.role) })),
+      expiresAt: now + ADMIN_AUTH_CACHE_TTL_MS,
+    };
+    adminAuthCache.set(key, value);
+    return value;
+  })();
+
+  adminAuthInFlight.set(key, request);
+  try {
+    return await request;
+  } finally {
+    if (adminAuthInFlight.get(key) === request) adminAuthInFlight.delete(key);
+  }
 }
 
 Deno.serve(async (req) => {
