@@ -99,10 +99,14 @@ function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string 
   return "unknown";
 }
 
-async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null) {
+async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null): Promise<string> {
   const marketingSource = resolveMarketingSource(inputSource, sourceUrl);
   const { error } = await supabaseAdmin.from("orders").update({ marketing_source: marketingSource }).eq("id", orderId);
-  if (error) logger.error("[order attribution] failed to save marketing source:", error.message);
+  if (error) {
+    logger.error("[order attribution] failed to save marketing source:", error.message);
+    return "unknown";
+  }
+  return marketingSource;
 }
 
 type LandingAddon = { product_id?: string | null; name?: string; price?: number; delivery_fee?: number | null };
@@ -545,11 +549,11 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
+  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
   const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
   try {
     const userAgent = getRequestHeader("user-agent") ?? null;
-    await sendPurchaseEvent({ orderId, value: total, currency: "BDT", phone: customerPhone, name: data.customer_name, city: data.district ?? data.thana ?? null, country: "bd", contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
+    if (marketingSource === "facebook_ads") await sendPurchaseEvent({ orderId, value: total, currency: "BDT", phone: customerPhone, name: data.customer_name, city: data.district ?? data.thana ?? null, country: "bd", contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
     if (getCookie("_oronno_tiktok_session") === "1") {
       await sendTikTokPurchase({ orderId, value: total, phone: customerPhone, contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
     }
@@ -637,11 +641,13 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   try {
     const userAgent = getRequestHeader("user-agent") ?? null;
     const purchasePayload = { orderId, value: subtotal + offer.deliveryFee, currency: "BDT", phone: customerPhone, name: data.customer_name, city: (data as any).district ?? (data as any).thana ?? null, country: "bd", contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never;
-    if (data.landing_slug === "methi-mix") {
-      const metaResult = await sendMethiMixPurchaseEvent(purchasePayload);
-      if (!metaResult.ok) logger.error("[placeLandingOrder] Methi Mix Meta Purchase was not accepted or queued", { orderId });
-    } else {
-      await sendPurchaseEvent(purchasePayload);
+    if (marketingSource === "facebook_ads") {
+      if (data.landing_slug === "methi-mix") {
+        const metaResult = await sendMethiMixPurchaseEvent(purchasePayload);
+        if (!metaResult.ok) logger.error("[placeLandingOrder] Methi Mix Meta Purchase was not accepted or queued", { orderId });
+      } else {
+        await sendPurchaseEvent(purchasePayload);
+      }
     }
     if (getCookie("_oronno_tiktok_session") === "1") {
       await sendTikTokPurchase({ orderId, value: subtotal + offer.deliveryFee, phone: customerPhone, contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
