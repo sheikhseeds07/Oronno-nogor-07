@@ -9,6 +9,49 @@ import { isMassageOrder } from "@/lib/order-origin";
 const RangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime(), accountKey: z.enum(["meta_ad_account", "meta_ad_account_2", "all"]).default("meta_ad_account") });
 const empty = { total: 0, confirmed: 0, processing: 0, cancelled: 0 };
 
+// Short-lived isolate cache for the expensive, range-based dashboard summary.
+// Authorization still runs on every request before this cache is consulted.
+// Keep the TTL short so operational order metrics remain fresh.
+const DASHBOARD_SUMMARY_CACHE_TTL_MS = 20_000;
+const dashboardSummaryCache = new Map<string, { expiresAt: number; value: any }>();
+const dashboardSummaryInFlight = new Map<string, Promise<any>>();
+
+async function getCachedDashboardSummary(db: any, from: string, to: string) {
+  const key = `${from}|${to}`;
+  const now = Date.now();
+  const cached = dashboardSummaryCache.get(key);
+  if (cached && cached.expiresAt > now) return cached.value;
+  if (cached) dashboardSummaryCache.delete(key);
+
+  const pending = dashboardSummaryInFlight.get(key);
+  if (pending) return pending;
+
+  const load = (async () => {
+    const result = await db.rpc("dashboard_egress_summary", { p_from: from, p_to: to });
+    if (!result?.error && result?.data != null) {
+      dashboardSummaryCache.set(key, { expiresAt: Date.now() + DASHBOARD_SUMMARY_CACHE_TTL_MS, value: result });
+      if (dashboardSummaryCache.size > 50) {
+        for (const [cacheKey, entry] of dashboardSummaryCache) {
+          if (entry.expiresAt <= Date.now()) dashboardSummaryCache.delete(cacheKey);
+        }
+        while (dashboardSummaryCache.size > 50) {
+          const oldest = dashboardSummaryCache.keys().next().value as string | undefined;
+          if (!oldest) break;
+          dashboardSummaryCache.delete(oldest);
+        }
+      }
+    }
+    return result;
+  })();
+
+  dashboardSummaryInFlight.set(key, load);
+  try {
+    return await load;
+  } finally {
+    if (dashboardSummaryInFlight.get(key) === load) dashboardSummaryInFlight.delete(key);
+  }
+}
+
 type MetaProfitConfig = {
   access_token?: string;
   ad_account_id?: string;
@@ -723,7 +766,7 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     // unavailable. The summary RPC is the primary data source; confirmed
     // count and Meta spend are allowed to fail independently.
     const [summaryR, confirmedCountR, metaProfitR] = await Promise.allSettled([
-      db.rpc("dashboard_egress_summary", { p_from: data.from, p_to: data.to }),
+      getCachedDashboardSummary(db, data.from, data.to),
       db.rpc("dashboard_confirmed_order_count", { p_from: data.from, p_to: data.to }),
       getMetaProfitData(data.from, data.to),
     ]);
