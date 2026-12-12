@@ -48,7 +48,7 @@ export function SiteBlockGate() {
     enabled: ready && !isAdminArea,
     // Do not persist block status in localStorage: a newly blocked device must
     // be checked again on the next site visit instead of reusing a 5-minute cache.
-    staleTime: 30_000,
+    staleTime: 120_000,
     refetchOnWindowFocus: false,
     queryFn: async () => check({ data: { deviceId, customerId } }),
   });
