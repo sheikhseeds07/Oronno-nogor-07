@@ -192,7 +192,21 @@ export function trackLead(params?: Record<string, unknown>) { return fbqTrack("L
  * Called only after a successful order response. The order UUID is passed
  * unchanged as Meta eventID and matches the server CAPI event_id.
  */
-export function trackPurchase(items: PixelItem[], value: number, eventID?: string) {
+function hasRecentMetaClick(fbc: string | null | undefined): boolean {
+  const match = /^fb\\.1\\.(\\d{13})\\..+/.exec(fbc ?? "");
+  if (!match) return false;
+  const clickAt = Number(match[1]);
+  const age = Date.now() - clickAt;
+  return Number.isFinite(clickAt) && age >= -300_000 && age <= 7 * 24 * 60 * 60 * 1000;
+}
+
+export function trackPurchase(items: PixelItem[], value: number, eventID?: string, eligible?: boolean): string | null {
+  const context = getFbContext();
+  const isEligible = eligible ?? (
+    context.marketing_source === "facebook_ads"
+    || (context.marketing_source === "unknown" && hasRecentMetaClick(context.fbc))
+  );
+  if (!isEligible) return null;
   const id = eventID ?? uuid();
   const params = {
     content_ids: items.map((i) => i.id),
