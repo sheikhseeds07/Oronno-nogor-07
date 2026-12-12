@@ -245,6 +245,7 @@ export function CleanLandingPage({slug}:{slug:string}){
   }catch(error){landingInitiateCheckoutRef.current=false;notifyOrderError(error)}
  };
  const placeWithNutrimix=async(include:boolean)=>{
+  if(nutrimixTimeoutRef.current)clearTimeout(nutrimixTimeoutRef.current); nutrimixTimeoutRef.current=null;
   setNutrimixOpen(false);
   if(orderInFlightRef.current)return;
   if(!landingIntentIdRef.current)return;
