@@ -51,14 +51,15 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
     const url = new URL(rawUrl);
     const params = url.searchParams;
     const utm = (params.get("utm_source") || "").trim().toLowerCase();
-    // Click IDs and explicit platform UTMs identify paid social traffic.
-    if (params.has("fbclid") || ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm)) return "facebook_ads";
-    if (params.has("ttclid") || ["tiktok", "tiktok_ads", "tt"].includes(utm)) return "tiktok_ads";
+    const medium = (params.get("utm_medium") || "").trim().toLowerCase();
+    const paidMedium = /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium);
+    if (params.has("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
+    if (params.has("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
     if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
     const host = url.hostname.toLowerCase();
-    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me)$/.test(host)) return "facebook_ads";
-    if (/(^|\.)tiktok\.com$/.test(host)) return "tiktok_ads";
-    if (/(^|\.)(google|bing|yahoo|duckduckgo)\./.test(host)) return "organic";
+    // Platform referrals without an ad click ID are organic, not paid ads.
+    if (/(^|\\.)((facebook|fb|instagram)\\.com|fb\\.me|tiktok\\.com)$/.test(host)) return "organic";
+    if (/(^|\\.)(google|bing|yahoo|duckduckgo)\\./.test(host)) return "organic";
   } catch { /* Ignore malformed URLs. */ }
   return null;
 }
