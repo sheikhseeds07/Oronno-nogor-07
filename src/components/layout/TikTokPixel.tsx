@@ -56,6 +56,37 @@ function writeSessionCookie(name: string, value: string) {
   document.cookie = name + "=" + encodeURIComponent(value) + "; Path=/; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
 }
 
+type TikTokPublicConfig = { pixel_id: string | null; enabled: boolean };
+const TIKTOK_CONFIG_CACHE_KEY = "oronno_tiktok_public_config_v1";
+const TIKTOK_CONFIG_CACHE_TTL_MS = 5 * 60_000;
+
+function readCachedTikTokConfig(): TikTokPublicConfig | null {
+  try {
+    const raw = localStorage.getItem(TIKTOK_CONFIG_CACHE_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as { savedAt?: number; config?: TikTokPublicConfig };
+    if (!cached || typeof cached.savedAt !== "number" || Date.now() - cached.savedAt >= TIKTOK_CONFIG_CACHE_TTL_MS) {
+      localStorage.removeItem(TIKTOK_CONFIG_CACHE_KEY);
+      return null;
+    }
+    if (typeof cached.config?.enabled !== "boolean") return null;
+    return {
+      enabled: cached.config.enabled,
+      pixel_id: typeof cached.config.pixel_id === "string" ? cached.config.pixel_id : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedTikTokConfig(config: TikTokPublicConfig) {
+  try {
+    localStorage.setItem(TIKTOK_CONFIG_CACHE_KEY, JSON.stringify({ savedAt: Date.now(), config }));
+  } catch {
+    // Browser storage is an optimization only.
+  }
+}
+
 export function TikTokPixel() {
   useEffect(() => {
     if (window.location.pathname.startsWith("/admin") || window.__oronnoTikTokOwner) return;
@@ -111,19 +142,32 @@ export function TikTokPixel() {
       send("PageView");
     };
     let active = true;
+    const applyConfig = (config: TikTokPublicConfig) => {
+      configResolved = true;
+      if (!config.enabled || !config.pixel_id) { pendingEvents.length = 0; return; }
+      init(config.pixel_id);
+      enabled = true;
+      const queued = pendingEvents.splice(0);
+      queued.forEach(deliver);
+      pageView();
+    };
     const loadConfig = (attempt = 0) => {
+      const cached = readCachedTikTokConfig();
+      if (cached) {
+        applyConfig(cached);
+        return;
+      }
       void fetch("/api/public/tiktok-events").then(response => {
         if (!response.ok) throw new Error("TikTok pixel config unavailable");
         return response.json();
       }).then(config => {
         if (!active) return;
-        configResolved = true;
-        if (!config?.enabled || !config?.pixel_id) { pendingEvents.length = 0; return; }
-        init(config.pixel_id);
-        enabled = true;
-        const queued = pendingEvents.splice(0);
-        queued.forEach(deliver);
-        pageView();
+        const normalized: TikTokPublicConfig = {
+          enabled: config?.enabled === true,
+          pixel_id: typeof config?.pixel_id === "string" ? config.pixel_id : null,
+        };
+        writeCachedTikTokConfig(normalized);
+        applyConfig(normalized);
       }).catch(() => {
         if (!active) return;
         if (attempt < 3) window.setTimeout(() => loadConfig(attempt + 1), [700, 1800, 4000][attempt]);
