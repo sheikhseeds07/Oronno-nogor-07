@@ -25,7 +25,7 @@ export const Route = createFileRoute("/api/admin/cache/site-settings")({
     if (!allowRequest(`site-settings-cache-publish:${userId}`, 20, 60_000)) return json({ error: "Too many requests" }, 429);
     const [{ data: roles, error: roleError }, { data: permissions, error: permissionError }] = await Promise.all([
       db.from("user_roles").select("role").eq("user_id", userId),
-      db.from("employee_permissions").select("settings").eq("user_id", userId).maybeSingle(),
+      db.from("employee_permissions").select("settings,all_api").eq("user_id", userId).maybeSingle(),
     ]);
     if (roleError || permissionError) return json({ error: "Authorization check failed" }, 403);
     const roleNames = (roles ?? []).map((row) => String(row.role));
