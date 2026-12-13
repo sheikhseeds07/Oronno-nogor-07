@@ -58,6 +58,7 @@ check('legacy URL and signed token become only an R2 asset key', () => {
   assert.equal(toImg(old), canonical);
   assert.equal(toImg(`/media?src=${encodeURIComponent(old)}`), canonical);
   assert.equal(toImg(canonical), canonical);
+  assert.equal(toImg('/landing-images/strawberry-combo.jpg'), '/media?asset=landing-images%2Fstrawberry-combo.jpg');
   assert.equal(toImg('https://other.supabase.co/storage/v1/object/public/x/y'), IMAGE_PLACEHOLDER);
   assert.equal(toImg('javascript:alert(1)'), IMAGE_PLACEHOLDER);
 });

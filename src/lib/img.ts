@@ -11,6 +11,10 @@ function resolveImage(value: string, depth = 0): string {
     const url = new URL(value, "https://sheikhseeds.com");
     if (url.protocol !== "https:" && url.protocol !== "http:") return IMAGE_PLACEHOLDER;
     if (url.username || url.password) return IMAGE_PLACEHOLDER;
+    // Keep the legacy built-in gift artwork on the same versioned R2 media path.
+    if (url.origin === "https://sheikhseeds.com" && url.pathname === "/landing-images/strawberry-combo.jpg") {
+      return r2MediaUrl("landing-images/strawberry-combo.jpg", "/media") ?? IMAGE_PLACEHOLDER;
+    }
     if (url.origin === "https://sheikhseeds.com" && url.pathname === "/media") {
       const asset = url.searchParams.get("asset");
       if (asset) return r2MediaUrl(asset, MEDIA_ENDPOINT) ?? IMAGE_PLACEHOLDER;
