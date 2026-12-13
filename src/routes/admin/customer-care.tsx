@@ -149,9 +149,9 @@ function CustomerCarePage() {
       activeMediaObjectUrls.current = media.map((entry) => entry.url);
       setActiveMedia(media);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "অভিযোগের মিডিয়া লোড করা যায়নি");
+      if (requestId === activeMediaRequest.current) toast.error(error instanceof Error ? error.message : "অভিযোগের মিডিয়া লোড করা যায়নি");
     } finally {
-      setLoadingMedia(false);
+      if (requestId === activeMediaRequest.current) setLoadingMedia(false);
     }
   };
   const confirmQuickStatusChange = async () => {
