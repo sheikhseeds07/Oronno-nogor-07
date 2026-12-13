@@ -117,7 +117,7 @@ async function getLandingIds(request: Request, slug: string): Promise<LandingIds
   if (pending) return pending;
 
   const load = (async () => {
-    const edgeValue = await readEdgeLandingIds(request, slug);
+    const edgeValue = await readEdgeLandingIds(request, slug, "fallback-v1");
     if (edgeValue) {
       landingLookupCache.set(slug, { expiresAt: Date.now() + LANDING_LOOKUP_TTL_MS, value: edgeValue });
       return edgeValue;
@@ -145,7 +145,7 @@ async function getLandingIds(request: Request, slug: string): Promise<LandingIds
       }
     }
     landingLookupCache.set(slug, { expiresAt: Date.now() + ttlMs, value });
-    if (!error) await writeEdgeLandingIds(request, slug, value, ttlMs);
+    if (!error) await writeEdgeLandingIds(request, slug, "fallback-v1", value, ttlMs);
     return value;
   })();
 
