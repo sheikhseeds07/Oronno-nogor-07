@@ -11,6 +11,91 @@ export type TypedSupabaseClient = SupabaseClient<Database>;
 export const LIVE_DATABASE_URL = "https://frtzlibogmethppqmhtr.supabase.co";
 export const LIVE_DATABASE_KEY = "sb_publishable_IwyqncvDdP4OF2UDNMlK9g_bn6Hu6n1";
 
+type PublicReadCache = {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+};
+
+function getPublicReadCache(): PublicReadCache | undefined {
+  return (globalThis as { caches?: { default?: PublicReadCache } }).caches?.default;
+}
+
+function publicReadCacheTtl(pathname: string): number {
+  if (pathname === "/rest/v1/landing_pages") return 300;
+  if (pathname === "/rest/v1/products") return 30;
+  if (pathname === "/rest/v1/site_settings") return 300;
+  return 3600;
+}
+
+function publicReadCacheKey(rawUrl: string, accept: string): Request {
+  const target = new URL(rawUrl);
+  // Cache API keys are scoped to this Worker; the synthetic hostname is only
+  // a stable key namespace and keeps the actual Supabase URL out of the key.
+  const key = new URL("https://oronno-pg-cache.internal/rest/v1/read");
+  key.searchParams.set("url", target.pathname + target.search);
+  key.searchParams.set("accept", accept);
+  key.searchParams.set("v", "server-read-v1");
+  return new Request(key.toString(), { method: "GET" });
+}
+
+async function fetchCachedPublicRead(
+  input: RequestInfo | URL,
+  init: RequestInit | undefined,
+  headers: Headers,
+  rawUrl: string,
+): Promise<Response> {
+  const target = new URL(rawUrl);
+  const range = headers.get("Range");
+  const accept = headers.get("Accept") || "application/json";
+  const ttl = publicReadCacheTtl(target.pathname);
+  const cache = !range ? getPublicReadCache() : undefined;
+  const key = cache ? publicReadCacheKey(rawUrl, accept) : undefined;
+
+  if (cache && key) {
+    try {
+      const hit = await cache.match(key);
+      if (hit) {
+        const responseHeaders = new Headers(hit.headers);
+        responseHeaders.set("X-Oronno-Pg-Cache", "HIT");
+        return new Response(hit.body, { status: hit.status, statusText: hit.statusText, headers: responseHeaders });
+      }
+    } catch {
+      // A cache read failure must never block a public read.
+    }
+  }
+
+  const origin = await fetch(input, {
+    ...init,
+    headers,
+    cf: { cacheEverything: true, cacheTtl: ttl },
+  } as RequestInit);
+
+  if (!cache || !key || !origin.ok || origin.status !== 200 || origin.headers.has("Set-Cookie")) {
+    return origin;
+  }
+
+  try {
+    const cacheHeaders = new Headers(origin.headers);
+    cacheHeaders.set("Cache-Control", `public, max-age=${ttl}`);
+    cacheHeaders.set("X-Oronno-Pg-Cache", "HIT");
+    await cache.put(key, new Response(origin.clone().body, {
+      status: origin.status,
+      statusText: origin.statusText,
+      headers: cacheHeaders,
+    }));
+  } catch {
+    // Cache write failures must never affect the storefront.
+  }
+
+  const responseHeaders = new Headers(origin.headers);
+  responseHeaders.set("X-Oronno-Pg-Cache", "MISS");
+  return new Response(origin.body, {
+    status: origin.status,
+    statusText: origin.statusText,
+    headers: responseHeaders,
+  });
+}
+
 async function liveFetch(input: RequestInfo | URL, init?: RequestInit) {
   const retired = retiredStorageResponse(input);
   if (retired) return retired;
@@ -36,17 +121,7 @@ async function liveFetch(input: RequestInfo | URL, init?: RequestInit) {
   }
 
   if (typeof window === "undefined" && isPublicAnonRead(rawUrl, LIVE_DATABASE_URL, method, hasUserToken)) {
-    const readPath = new URL(rawUrl).pathname;
-    const isLandingRead = readPath === "/rest/v1/landing_pages";
-    const isProductRead = readPath === "/rest/v1/products";
-    // Product images are edited frequently; do not let old image arrays persist for an hour.
-    const cacheTtl = isLandingRead ? 300 : isProductRead ? 30 : 3600;
-    const cacheKey = isLandingRead
-      ? `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}__cache_v=landing-v3`
-      : isProductRead
-        ? `${rawUrl}${rawUrl.includes("?") ? "&" : "?"}__cache_v=products-v2`
-        : undefined;
-    return fetch(input, { ...init, headers, cf: { cacheEverything: true, cacheTtl, ...(cacheKey ? { cacheKey } : {}) } } as RequestInit);
+    return fetchCachedPublicRead(input, init, headers, rawUrl);
   }
 
   return fetch(input, { ...init, headers });
