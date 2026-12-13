@@ -1,4 +1,4 @@
-import { getFbContext } from "@/lib/fb-context";
+import { getFbContext, type MarketingSource } from "@/lib/fb-context";
 import { safeUUID } from "@/lib/uuid";
 
 type FbqArgs = unknown[];
@@ -9,6 +9,7 @@ type QueuedEvent = {
   event: string;
   params?: Record<string, unknown>;
   eventID: string;
+  marketingSource?: MarketingSource;
 };
 
 const QUEUE_KEY = "oronno_fb_event_queue_v1";
@@ -129,7 +130,7 @@ export function flushFbqQueue() {
   queue.forEach((item) => {
     // A queued Purchase is valid only for a currently retained Facebook Ads attribution.
     // Drop stale/foreign-network Purchase entries instead of replaying them.
-    if (item.event === "Purchase" && marketingSource !== "facebook_ads") return;
+    if (item.event === "Purchase" && item.marketingSource !== "facebook_ads") return;
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
@@ -159,7 +160,7 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   inFlight.add(id);
   recentEvents.set(signature, { id, at: now });
   window.setTimeout(() => inFlight.delete(id), DUPLICATE_WINDOW_MS);
-  const item = { event, params, eventID: id };
+  const item: QueuedEvent = { event, params, eventID: id, ...(event === "Purchase" ? { marketingSource: purchaseSource ?? undefined } : {}) };
   const sendToMeta = event !== "Purchase" || purchaseSource === "facebook_ads";
   const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
   if (sendToMeta) {
