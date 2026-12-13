@@ -38,7 +38,8 @@ function settingsEdgeCacheKey(): Request | null {
   try {
     const request = getRequest();
     if (!request?.url) return null;
-    return new Request(new URL("/__oronno_edge_cache/public-site-settings?v=1", request.url).toString(), { method: "GET" });
+    // Share the same Cache API key across sheikhseeds.com and oronnonogor.com.
+    return new Request("https://oronno-shared-edge-cache.internal/__oronno_edge_cache/public-site-settings?v=2", { method: "GET" });
   } catch {
     return null;
   }
