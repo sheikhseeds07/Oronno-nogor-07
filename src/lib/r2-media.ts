@@ -18,7 +18,7 @@ export function safeMediaKey(key: string): string | null {
 }
 
 export function safePublicMediaKey(key: string): string | null {
-  const safe = safePublicMediaKey(key);
+  const safe = safeMediaKey(key);
   return safe && PUBLIC_MEDIA_BUCKETS.has(safe.slice(0, safe.indexOf("/"))) ? safe : null;
 }
 
@@ -44,7 +44,7 @@ export function legacyMediaBucket(value: string): string | null {
 }
 
 export function r2MediaUrl(key: string, endpoint: string): string | null {
-  const safe = safeMediaKey(key);
+  const safe = safePublicMediaKey(key);
   if (!safe) return null;
   return endpoint === "/media"
     ? `/media?asset=${encodeURIComponent(safe)}`
