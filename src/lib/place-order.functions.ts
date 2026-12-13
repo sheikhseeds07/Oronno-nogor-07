@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
+import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
 import { sendMethiMixPurchaseEvent, sendPurchaseEvent } from "@/lib/facebook-capi.server";
 import { sendTikTokPurchase } from "@/lib/tiktok-events.server";
 import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE } from "@/lib/order-block";
@@ -17,6 +18,41 @@ const normalizeBdPhoneServer = (value: string) => {
   return local;
 };
 const ORDER_DEVICE_COOKIE = "hng-device-id";
+
+async function dispatchLandingPurchase(intentId: string, orderId: string): Promise<boolean> {
+  const secret = process.env["LANDING_PURCHASE_DISPATCH_SECRET"]?.trim() ?? "";
+  if (!secret) {
+    logger.error("[landing purchase dispatch] private dispatch secret is not configured");
+    return false;
+  }
+
+  try {
+    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/landing-purchase-dispatch`, {
+      method: "POST",
+      headers: {
+        apikey: LIVE_DATABASE_KEY,
+        "Content-Type": "application/json",
+        "x-landing-dispatch-secret": secret,
+      },
+      body: JSON.stringify({ intent_id: intentId, order_id: orderId }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    const result = await response.json().catch(() => null) as {
+      ok?: boolean;
+      dispatched?: boolean;
+      error?: string;
+    } | null;
+    if (!response.ok || result?.ok !== true || result.dispatched !== true) {
+      logger.error("[landing purchase dispatch] private dispatch rejected", result?.error ?? `HTTP ${response.status}`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    logger.error("[landing purchase dispatch] private dispatch request failed", error);
+    return false;
+  }
+}
+
 
 function getOrderDeviceId(): string | null {
   const value = getCookie(ORDER_DEVICE_COOKIE)?.trim() ?? "";
@@ -303,12 +339,9 @@ export const finalizeLandingCheckoutIntent = createServerFn({ method: "POST" }).
   // supplied order ID is exactly linked to this intent. No private table reads
   // or customer PII are exposed to the publishable-key server client.
   if (data.emit_purchase !== false) {
-    const { data: dispatched, error: dispatchError } = await supabaseAdmin.rpc("dispatch_landing_purchase", {
-      p_intent_id: data.intent_id,
-      p_order_id: orderId,
-    } as never);
-    if (dispatchError || dispatched !== true) {
-      logger.error("[finalizeLandingCheckoutIntent] CAPI dispatch failed:", dispatchError?.message ?? "dispatch rejected");
+    const dispatched = await dispatchLandingPurchase(data.intent_id, orderId);
+    if (!dispatched) {
+      logger.error("[finalizeLandingCheckoutIntent] CAPI dispatch failed: private dispatch rejected");
     }
   }
 
@@ -342,12 +375,9 @@ export const finalizeHomeCheckoutIntent = createServerFn({ method: "POST" })
     if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
 
     if (data.emit_purchase !== false) {
-      const { data: dispatched, error: dispatchError } = await supabaseAdmin.rpc("dispatch_landing_purchase", {
-        p_intent_id: data.intent_id,
-        p_order_id: orderId,
-      } as never);
-      if (dispatchError || dispatched !== true) {
-        logger.error("[finalizeHomeCheckoutIntent] CAPI dispatch failed:", dispatchError?.message ?? "dispatch rejected");
+      const dispatched = await dispatchLandingPurchase(data.intent_id, orderId);
+      if (!dispatched) {
+        logger.error("[finalizeHomeCheckoutIntent] CAPI dispatch failed: private dispatch rejected");
       }
     }
     return { id: orderId };

@@ -1,0 +1,73 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const SECRET_NAME = "landing_purchase_dispatch";
+const SECRET_HEADER = "x-landing-dispatch-secret";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+  });
+}
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function equalHex(a: string, b: string): boolean {
+  if (!/^[0-9a-f]{64}$/i.test(a) || !/^[0-9a-f]{64}$/i.test(b)) return false;
+  let difference = 0;
+  for (let index = 0; index < 64; index += 1) difference |= a.charCodeAt(index) ^ b.charCodeAt(index);
+  return difference === 0;
+}
+
+Deno.serve(async (request: Request) => {
+  if (request.method === "OPTIONS") return new Response(null, { status: 204 });
+  if (request.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
+
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceKey) return json({ ok: false, error: "server_not_configured" }, 503);
+
+  const supplied = request.headers.get(SECRET_HEADER) ?? "";
+  if (supplied.length !== 64 || !/^[0-9a-f]{64}$/i.test(supplied)) {
+    return json({ ok: false, error: "unauthorized" }, 401);
+  }
+
+  const db = createClient(url, serviceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: secretRow, error: secretError } = await db
+    .from("system_job_secrets")
+    .select("secret")
+    .eq("name", SECRET_NAME)
+    .maybeSingle();
+
+  if (secretError || typeof secretRow?.secret !== "string" || !secretRow.secret.startsWith("sha256:")) {
+    return json({ ok: false, error: "server_not_configured" }, 503);
+  }
+
+  const providedHash = await sha256Hex(supplied);
+  const expectedHash = secretRow.secret.slice(7);
+  if (!equalHex(providedHash, expectedHash)) return json({ ok: false, error: "unauthorized" }, 401);
+
+  let body: unknown;
+  try { body = await request.json(); } catch { return json({ ok: false, error: "invalid_json" }, 400); }
+  const payload = body && typeof body === "object" ? body as Record<string, unknown> : {};
+  const intentId = typeof payload.intent_id === "string" ? payload.intent_id : "";
+  const orderId = typeof payload.order_id === "string" ? payload.order_id : "";
+  if (!UUID_RE.test(intentId) || !UUID_RE.test(orderId)) {
+    return json({ ok: false, error: "invalid_ids" }, 400);
+  }
+
+  const { data, error } = await db.rpc("dispatch_landing_purchase", {
+    p_intent_id: intentId,
+    p_order_id: orderId,
+  });
+  if (error) return json({ ok: false, error: "dispatch_failed" }, 503);
+  if (data !== true) return json({ ok: false, error: "dispatch_not_eligible" }, 409);
+  return json({ ok: true, dispatched: true });
+});
