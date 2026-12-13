@@ -167,6 +167,18 @@ function LandingPagesAdmin() {
       ((await supabase.from("categories").select("id,name").order("display_order").limit(100)).data ?? []) as { id: string; name: string }[],
   });
 
+  const publishLandingPageCache = async (slug: string) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error("লগইন সেশন পাওয়া যায়নি");
+    const response = await fetch("/api/admin/cache/landing-page", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ slug }),
+    });
+    const result = await response.json().catch(() => null) as { error?: string } | null;
+    if (!response.ok) throw new Error(result?.error || "ক্যাশ আপডেট হয়নি");
+  };
+
   const set = (patch: Partial<LP>) => editing && setEditing({ ...editing, ...patch });
   const C: LandingContent = mergeContent(editing?.planting_steps);
   const setC = (patch: Partial<LandingContent>) =>
@@ -290,10 +302,13 @@ function LandingPagesAdmin() {
       : await supabase.from("landing_pages").insert(payload).select(LANDING_PAGES_COLUMNS).single();
     if (error) return toast.error(error.message);
     if (!savedPage) return toast.error("সংরক্ষণের পর আপডেট তথ্য পাওয়া যায়নি");
-    toast.success("সংরক্ষণ হয়েছে");
+    const savedSlug = editing.slug;
+    let cachePublished = true;
+    try { await publishLandingPageCache(savedSlug); } catch { cachePublished = false; }
+    if (cachePublished) toast.success("সংরক্ষণ হয়েছে এবং পাবলিক ক্যাশ আপডেট হয়েছে");
+    else toast.error("পেজ সংরক্ষণ হয়েছে, কিন্তু পাবলিক ক্যাশ আপডেট হয়নি — আবার Save করুন");
     // Keep any already-open landing page in the same app in sync immediately.
     // Seed Combo uses the clean landing query; All Product pages use their own key.
-    const savedSlug = editing.slug;
     if (savedSlug === "methi-mix") {
       qc.setQueryData(["landing-methi-mix", savedSlug], (current: Record<string, unknown> | undefined) => ({
         ...(current ?? {}),
@@ -324,7 +339,13 @@ function LandingPagesAdmin() {
 
   const remove = async (id: string) => {
     if (!confirm("ডিলিট?")) return;
-    await supabase.from("landing_pages").delete().eq("id", id);
+    const target = (data ?? []).find((row) => (row as LP).id === id) as LP | undefined;
+    const { error } = await supabase.from("landing_pages").delete().eq("id", id);
+    if (error) return toast.error(error.message);
+    if (target?.slug) {
+      try { await publishLandingPageCache(target.slug); }
+      catch { toast.error("পেজ ডিলিট হয়েছে, কিন্তু পাবলিক ক্যাশ আপডেট হয়নি"); }
+    }
     qc.invalidateQueries({ queryKey: ["admin-landing"] });
   };
 
