@@ -125,7 +125,11 @@ export function flushFbqQueue() {
   const seenIds = new Set<string>();
   const sentIds = new Set(readSentIds());
 
+  const marketingSource = getFbContext().marketing_source;
   queue.forEach((item) => {
+    // A queued Purchase is valid only for a currently retained Facebook Ads attribution.
+    // Drop stale/foreign-network Purchase entries instead of replaying them.
+    if (item.event === "Purchase" && marketingSource !== "facebook_ads") return;
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
@@ -147,25 +151,31 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   if (!eventID && recent && now - recent.at < DUPLICATE_WINDOW_MS) return recent.id;
 
   const id = eventID ?? uuid();
-  // Purchase is emitted only by successful order-completion callers. Its
-  // eventID is the order UUID, shared with the server CAPI event for dedup.
+  // A Purchase belongs to exactly one paid network. Never let a normal web
+  // order reach Meta, and never let a TikTok-attributed order reach Meta Pixel.
+  const purchaseSource = event === "Purchase" ? getFbContext().marketing_source : null;
+  if (event === "Purchase" && purchaseSource !== "facebook_ads" && purchaseSource !== "tiktok_ads") return id;
   if (inFlight.has(id) || readSentIds().includes(id)) return id;
   inFlight.add(id);
   recentEvents.set(signature, { id, at: now });
   window.setTimeout(() => inFlight.delete(id), DUPLICATE_WINDOW_MS);
   const item = { event, params, eventID: id };
-  const fbq = getFbq();
-  if (fbq) {
-    if (sendBrowser(item, fbq)) markSent(id);
-    else enqueue(item);
-  } else {
-    enqueue(item);
+  const sendToMeta = event !== "Purchase" || purchaseSource === "facebook_ads";
+  const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
+  if (sendToMeta) {
+    const fbq = getFbq();
+    if (fbq) {
+      if (sendBrowser(item, fbq)) markSent(id);
+      else enqueue(item);
+    } else {
+      enqueue(item);
+    }
   }
   // Purchase is never mirrored from browser to CAPI; the order backend is
   // the single server authority. Other events retain the existing mirror.
   mirrorToCapi(item);
   const tt = (window as unknown as { __oronnoTikTokTrack?: TikTokBridge }).__oronnoTikTokTrack;
-  if (tt) tt(event, params ?? {}, id);
+  if (tt && sendToTikTok) tt(event, params ?? {}, id);
   return id;
 }
 
