@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClipboardList, Headset, PanelsTopLeft, Save, ExternalLink, Eye, X, Clock3, CheckCircle2, PauseCircle } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { SafeImage } from "@/components/SafeImage";
-import { r2MediaUrl } from "@/lib/r2-media";
 import { supabase } from "@/lib/personal-supabase/client";
 import { publishPublicSettingsCache } from "@/lib/admin-public-cache";
 import { toast } from "sonner";
@@ -67,6 +66,8 @@ function CustomerCarePage() {
   const [activeStatus, setActiveStatus] = useState<ComplaintRow["status"]>("Processing");
   const [adminNote, setAdminNote] = useState("");
   const [activeMedia, setActiveMedia] = useState<{ url: string; mime_type: string; name: string }[]>([]);
+  const [loadingMedia, setLoadingMedia] = useState(false);
+  const activeMediaObjectUrls = useRef<string[]>([]);
   const [updatingComplaint, setUpdatingComplaint] = useState(false);
   const [pendingStatusChange, setPendingStatusChange] = useState<{ complaint: ComplaintRow; status: ComplaintRow["status"] } | null>(null);
   const [confirmingStatusChange, setConfirmingStatusChange] = useState(false);
@@ -106,15 +107,43 @@ function CustomerCarePage() {
     setDraft({ ...defaults, ...((merged.customer_care as Partial<CustomerCareSettings> | undefined) ?? {}) });
   }, [isSuperAdmin, rows]);
   const set = (key: keyof CustomerCareSettings, value: string) => setDraft((current) => ({ ...current, [key]: value }));
-  const openComplaint = (item: ComplaintRow) => {
+  useEffect(() => () => {
+    activeMediaObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    activeMediaObjectUrls.current = [];
+  }, [activeComplaint?.id]);
+
+  const openComplaint = async (item: ComplaintRow) => {
     setActiveComplaint(item);
     setActiveStatus(item.status);
     setAdminNote(item.admin_notes ?? "");
-    setActiveMedia((item.attachments ?? []).map((attachment) => ({
-      url: r2MediaUrl(attachment.path, "/media") ?? "",
-      mime_type: attachment.mime_type,
-      name: attachment.name,
-    })).filter((media) => Boolean(media.url)));
+    setActiveMedia([]);
+    const attachments = item.attachments ?? [];
+    if (!attachments.length) { setLoadingMedia(false); return; }
+    setLoadingMedia(true);
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      const token = data.session?.access_token;
+      if (!token) throw new Error("লগইন সেশন পাওয়া যায়নি");
+      const blobs = await Promise.all(attachments.map(async (attachment) => {
+        const response = await fetch(`/api/admin/customer-care/media?asset=${encodeURIComponent(attachment.path)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error("অভিযোগের মিডিয়া লোড করা যায়নি");
+        return { blob: await response.blob(), attachment };
+      }));
+      const media = blobs.map(({ blob, attachment }) => ({
+        url: URL.createObjectURL(blob),
+        mime_type: attachment.mime_type,
+        name: attachment.name,
+      }));
+      activeMediaObjectUrls.current = media.map((entry) => entry.url);
+      setActiveMedia(media);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "অভিযোগের মিডিয়া লোড করা যায়নি");
+    } finally {
+      setLoadingMedia(false);
+    }
   };
   const confirmQuickStatusChange = async () => {
     if (!pendingStatusChange) return;
@@ -253,7 +282,7 @@ function CustomerCarePage() {
                 </div>
                 <div><p className="text-xs font-bold text-slate-600">সমস্যার বিস্তারিত</p><p className="mt-1 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-800">{activeComplaint.details}</p></div>
                 <div><p className="text-xs font-bold text-slate-600">ছবি / ভিডিও ({(activeComplaint.attachments ?? []).length})</p>
-                  {activeMedia.length ? <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">{activeMedia.map((media) => <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{media.mime_type.startsWith("video/") ? <video src={media.url} controls playsInline className="h-32 w-full bg-black object-contain"/> : <SafeImage src={media.url} alt={media.name} className="h-32 w-full object-cover"/>}<p className="truncate px-2 py-1.5 text-[10px] text-slate-600">{media.name}</p></a>)}</div> : <p className="mt-2 text-xs text-slate-400">কোনো মিডিয়া যুক্ত নেই</p>}
+                  {loadingMedia ? <p className="mt-2 text-xs text-slate-400">মিডিয়া লোড হচ্ছে…</p> : activeMedia.length ? <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">{activeMedia.map((media) => <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{media.mime_type.startsWith("video/") ? <video src={media.url} controls playsInline className="h-32 w-full bg-black object-contain"/> : <SafeImage src={media.url} alt={media.name} className="h-32 w-full object-cover"/>}<p className="truncate px-2 py-1.5 text-[10px] text-slate-600">{media.name}</p></a>)}</div> : <p className="mt-2 text-xs text-slate-400">{(activeComplaint.attachments ?? []).length ? "মিডিয়া লোড করা যায়নি" : "কোনো মিডিয়া যুক্ত নেই"}</p>}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অভিযোগের স্ট্যাটাস</span><select value={activeStatus} onChange={(e) => setActiveStatus(e.target.value as ComplaintRow["status"])} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select></label><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অ্যাডমিন নোট / সমাধানের তথ্য</span><textarea rows={2} value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="সমাধানের তথ্য লিখুন…" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"/></label></div>
               </div>
