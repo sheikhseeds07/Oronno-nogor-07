@@ -13,3 +13,14 @@ export function getCloudflareR2Bucket<T>(): T | undefined {
     __ORONNO_CF_ENV?: { MEDIA_BUCKET?: T };
   }).__ORONNO_CF_ENV?.MEDIA_BUCKET;
 }
+
+
+/** Private complaint media must never share the public images bucket/domain. */
+export function getCloudflarePrivateR2Bucket<T>(): T | undefined {
+  const direct = (env as unknown as { CUSTOMER_CARE_BUCKET?: T }).CUSTOMER_CARE_BUCKET;
+  if (direct) return direct;
+
+  return (globalThis as typeof globalThis & {
+    __ORONNO_CF_ENV?: { CUSTOMER_CARE_BUCKET?: T };
+  }).__ORONNO_CF_ENV?.CUSTOMER_CARE_BUCKET;
+}
