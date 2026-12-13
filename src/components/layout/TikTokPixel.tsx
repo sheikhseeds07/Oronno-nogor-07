@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { safeUUID } from "@/lib/uuid";
-import { captureMarketingSource } from "@/lib/fb-context";
+import { captureMarketingSource, type MarketingSource } from "@/lib/fb-context";
 
 type TikTokBridge = (event: string, properties?: Record<string, unknown>, eventId?: string) => string;
 declare global { interface Window { ttq?: any; __oronnoTikTokOwner?: boolean; __oronnoTikTokTrack?: TikTokBridge; } }
@@ -101,7 +101,7 @@ export function TikTokPixel() {
     let lastPath = "";
     let configResolved = false;
     let enabled = false;
-    type QueuedTikTokEvent = { event: string; properties: Record<string, unknown>; eventId: string; sourceUrl: string };
+    type QueuedTikTokEvent = { event: string; properties: Record<string, unknown>; eventId: string; sourceUrl: string; marketingSource?: MarketingSource };
     const pendingEvents: QueuedTikTokEvent[] = [];
     const sendServer = (item: QueuedTikTokEvent, attempt = 0) => {
       const payload = {
@@ -124,13 +124,13 @@ export function TikTokPixel() {
       if (!enabled || !window.ttq) return;
       // TikTok CompletePayment is reserved for orders attributed to TikTok Ads.
       // Organic/referral/direct and Facebook-attributed orders are never sent.
-      if (item.event === "Purchase" && captureMarketingSource() !== "tiktok_ads") return;
+      if (item.event === "Purchase" && item.marketingSource !== "tiktok_ads") return;
       const pixelEvent = item.event === "PageView" ? "Pageview" : item.event === "Purchase" ? "CompletePayment" : item.event === "Lead" ? "SubmitForm" : item.event;
       try { window.ttq.track(pixelEvent, item.properties, { event_id: item.eventId }); } catch { /* server copy remains independent */ }
       sendServer(item);
     };
     const send: TikTokBridge = (event, properties = {}, eventId = safeUUID() ?? (Date.now() + "-" + Math.random().toString(36).slice(2))) => {
-      const item: QueuedTikTokEvent = { event, properties, eventId, sourceUrl: window.location.href };
+      const item: QueuedTikTokEvent = { event, properties, eventId, sourceUrl: window.location.href, ...(event === "Purchase" ? { marketingSource: captureMarketingSource() } : {}) };
       if (!configResolved) {
         if (pendingEvents.length < 200) pendingEvents.push(item);
         return eventId;
