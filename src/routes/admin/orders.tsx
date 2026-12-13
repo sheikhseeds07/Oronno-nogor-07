@@ -965,8 +965,18 @@ function OrdersTable({
       save();
     };
   }, [scrollReady, scrollStateKey]);
-  useEffect(() => { setPage(1); setSelectedIds(new Set()); }, [filter, mode, search, pageSize]);
-  useEffect(() => { if (page > totalPages) setPage(totalPages); }, [page, totalPages]);
+  const pageResetKeyRef = useRef(JSON.stringify([filter, mode, search, pageSize]));
+  useEffect(() => {
+    const nextKey = JSON.stringify([filter, mode, search, pageSize]);
+    if (pageResetKeyRef.current === nextKey) return;
+    pageResetKeyRef.current = nextKey;
+    setPage(1);
+    setSelectedIds(new Set());
+  }, [filter, mode, search, pageSize]);
+  // Do not clamp the URL page while the initial total is still loading.
+  useEffect(() => {
+    if (scrollReady && page > totalPages) setPage(totalPages);
+  }, [page, totalPages, scrollReady]);
   const allChecked = displayRows.length > 0 && displayRows.every((o) => selectedIds.has(o.id));
   const toggleAll = () => {
     setSelectedIds(() => allChecked ? new Set() : new Set(displayRows.map((o) => o.id)));
