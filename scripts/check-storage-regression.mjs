@@ -147,11 +147,9 @@ function privateMediaHarness({ role = "admin", permission = false, object = { bo
   const db = {
     auth: { getClaims: async () => ({ data: { claims: { sub: "staff-user" } }, error: null }) },
     from: table => ({
-      select: () => ({
-        eq: async () => table === "user_roles"
-          ? { data: [{ role }], error: null }
-          : { maybeSingle: async () => ({ data: { customer_care: permission }, error: null }) },
-      }),
+      select: () => table === "user_roles"
+        ? { eq: async () => ({ data: [{ role }], error: null }) }
+        : { eq: () => ({ maybeSingle: async () => ({ data: { customer_care: permission }, error: null }) }) },
     }),
   };
   const bucket = { get: async key => { reads++; assert.equal(key, "customer-care-media/123e4567-e89b-12d3-a456-426614174000/1-private.jpg"); return object; } };
