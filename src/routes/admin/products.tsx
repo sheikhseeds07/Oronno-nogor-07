@@ -237,6 +237,7 @@ function ProductModal({ product, categories, onClose, onSaved, onAdded }: { prod
       : await supabase.from("products").insert(payload as never);
     setSaving(false);
     if (error) return toast.error(error.message);
+    try { await refreshPublicLandingCache(); } catch (e) { toast.error(e instanceof Error ? e.message : "পাবলিক পেজের ক্যাশ আপডেট হয়নি"); }
     toast.success("সংরক্ষণ হয়েছে");
     if (addAnother) {
       setP({ name: "", slug: "", price: 0, cost: 0, stock: 0, images: [], is_active: true, is_popular: false, category_id: p.category_id ?? null, display_section: "home" });
