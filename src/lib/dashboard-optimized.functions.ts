@@ -590,7 +590,7 @@ export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
 
 
 const TrendRangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime() });
-const TREND_CACHE_TTL_MS = 60_000;
+const TREND_CACHE_TTL_MS = 300_000;
 type TrendEdgeCache = {
   match(request: Request): Promise<Response | undefined>;
   put(request: Request, response: Response): Promise<void>;
@@ -662,7 +662,7 @@ export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
             (async () => {
               const rows: any[] = [];
               for (let offset = 0; ; offset += pageSize) {
-                const result = await db.from("deleted_orders").select("id,order_data,original_status,total,original_created_at").gte("original_created_at", data.from).lte("original_created_at", data.to).order("original_created_at", { ascending: true }).range(offset, offset + pageSize - 1);
+                const result = await db.from("deleted_orders").select("id,original_status,total,original_created_at").gte("original_created_at", data.from).lte("original_created_at", data.to).order("original_created_at", { ascending: true }).range(offset, offset + pageSize - 1);
                 if (result.error) throw new Error(result.error.message);
                 rows.push(...(result.data ?? []));
                 if ((result.data ?? []).length < pageSize) break;
@@ -673,7 +673,7 @@ export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
           const confirmedStatuses = new Set(["pending", "rts", "shipped", "delivered", "pending_return", "returned", "partial"]);
           const byDay = new Map<string, { orders: number; sales: number }>();
           const seen = new Set<string>();
-          const add = (id: string, source: unknown, status: unknown, total: unknown, createdAt: string) => {
+          const add = (id: string, status: unknown, total: unknown, createdAt: string) => {
             if (!id || seen.has(id)) return;
             seen.add(id);
             // Include incomplete-origin orders only after they reach a confirmed status.
@@ -684,10 +684,12 @@ export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
             current.sales += Number(total ?? 0);
             byDay.set(day, current);
           };
-          for (const row of liveRows) add(String(row.id), row.source, row.status, row.total, row.created_at);
+          for (const row of liveRows) add(String(row.id), row.status, row.total, row.created_at);
           for (const row of deletedRows) {
-            const payload = row.order_data && typeof row.order_data === "object" ? row.order_data : {};
-            add(String(row.id), payload.source, row.original_status ?? payload.status, row.total ?? payload.total, row.original_created_at);
+            // Archive columns are authoritative and NOT NULL. Avoid transferring
+            // the full order_data JSON for a chart that only needs status, total
+            // and original creation date.
+            add(String(row.id), row.original_status, row.total, row.original_created_at);
           }
           const startDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.from));
           const endDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.to));
@@ -716,7 +718,7 @@ export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
       if (edgeCache && edgeKey) {
         try {
           await edgeCache.put(edgeKey, new Response(JSON.stringify(output), {
-            headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=60" },
+            headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
           }));
         } catch {
           // Edge cache failures must never affect dashboard reporting.
