@@ -126,7 +126,6 @@ export function flushFbqQueue() {
   const seenIds = new Set<string>();
   const sentIds = new Set(readSentIds());
 
-  const marketingSource = getFbContext().marketing_source;
   queue.forEach((item) => {
     // A queued Purchase is valid only for a currently retained Facebook Ads attribution.
     // Drop stale/foreign-network Purchase entries instead of replaying them.
