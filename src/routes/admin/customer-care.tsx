@@ -1,10 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ClipboardList, Headset, PanelsTopLeft, Save, ExternalLink, Eye, X, Clock3, CheckCircle2, PauseCircle } from "lucide-react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { SafeImage } from "@/components/SafeImage";
-import { r2MediaUrl } from "@/lib/r2-media";
 import { supabase } from "@/lib/personal-supabase/client";
 import { publishPublicSettingsCache } from "@/lib/admin-public-cache";
 import { toast } from "sonner";
@@ -67,6 +66,9 @@ function CustomerCarePage() {
   const [activeStatus, setActiveStatus] = useState<ComplaintRow["status"]>("Processing");
   const [adminNote, setAdminNote] = useState("");
   const [activeMedia, setActiveMedia] = useState<{ url: string; mime_type: string; name: string }[]>([]);
+  const [loadingMedia, setLoadingMedia] = useState(false);
+  const activeMediaObjectUrls = useRef<string[]>([]);
+  const activeMediaRequest = useRef(0);
   const [updatingComplaint, setUpdatingComplaint] = useState(false);
   const [pendingStatusChange, setPendingStatusChange] = useState<{ complaint: ComplaintRow; status: ComplaintRow["status"] } | null>(null);
   const [confirmingStatusChange, setConfirmingStatusChange] = useState(false);
@@ -106,15 +108,51 @@ function CustomerCarePage() {
     setDraft({ ...defaults, ...((merged.customer_care as Partial<CustomerCareSettings> | undefined) ?? {}) });
   }, [isSuperAdmin, rows]);
   const set = (key: keyof CustomerCareSettings, value: string) => setDraft((current) => ({ ...current, [key]: value }));
-  const openComplaint = (item: ComplaintRow) => {
+  useEffect(() => () => {
+    activeMediaObjectUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    activeMediaObjectUrls.current = [];
+  }, [activeComplaint?.id]);
+
+  const closeComplaintModal = () => {
+    activeMediaRequest.current += 1;
+    setActiveComplaint(null);
+    setActiveMedia([]);
+  };
+
+  const openComplaint = async (item: ComplaintRow) => {
+    const requestId = ++activeMediaRequest.current;
     setActiveComplaint(item);
     setActiveStatus(item.status);
     setAdminNote(item.admin_notes ?? "");
-    setActiveMedia((item.attachments ?? []).map((attachment) => ({
-      url: r2MediaUrl(attachment.path, "/media") ?? "",
-      mime_type: attachment.mime_type,
-      name: attachment.name,
-    })).filter((media) => Boolean(media.url)));
+    setActiveMedia([]);
+    const attachments = item.attachments ?? [];
+    if (!attachments.length) { setLoadingMedia(false); return; }
+    setLoadingMedia(true);
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      const token = data.session?.access_token;
+      if (!token) throw new Error("লগইন সেশন পাওয়া যায়নি");
+      const blobs = await Promise.all(attachments.map(async (attachment) => {
+        const response = await fetch(`/api/admin/customer-care/media?asset=${encodeURIComponent(attachment.path)}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error("অভিযোগের মিডিয়া লোড করা যায়নি");
+        return { blob: await response.blob(), attachment };
+      }));
+      if (requestId !== activeMediaRequest.current) return;
+      const media = blobs.map(({ blob, attachment }) => ({
+        url: URL.createObjectURL(blob),
+        mime_type: attachment.mime_type,
+        name: attachment.name,
+      }));
+      activeMediaObjectUrls.current = media.map((entry) => entry.url);
+      setActiveMedia(media);
+    } catch (error) {
+      if (requestId === activeMediaRequest.current) toast.error(error instanceof Error ? error.message : "অভিযোগের মিডিয়া লোড করা যায়নি");
+    } finally {
+      if (requestId === activeMediaRequest.current) setLoadingMedia(false);
+    }
   };
   const confirmQuickStatusChange = async () => {
     if (!pendingStatusChange) return;
@@ -142,7 +180,7 @@ function CustomerCarePage() {
         .eq("id", activeComplaint.id);
       if (error) throw error;
       toast.success("অভিযোগের তথ্য আপডেট হয়েছে");
-      setActiveComplaint(null);
+      closeComplaintModal();
       await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "অভিযোগ আপডেট করা যায়নি");
@@ -244,16 +282,16 @@ function CustomerCarePage() {
           </div>
         ) : null}
         {activeComplaint ? (
-          <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setActiveComplaint(null); }}>
+          <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) closeComplaintModal(); }}>
             <section role="dialog" aria-modal="true" className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6"><div><p className="text-[10px] font-bold tracking-wider text-emerald-700">CUSTOMER CARE COMPLAINT</p><h2 className="mt-1 text-lg font-black text-slate-900">CC-{String(activeComplaint.created_at).slice(2,10).replaceAll("-","")}-{String(activeComplaint.complaint_no).padStart(6,"0")}</h2></div><button type="button" onClick={() => setActiveComplaint(null)} aria-label="বন্ধ করুন" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700"><X className="h-5 w-5"/></button></header>
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6"><div><p className="text-[10px] font-bold tracking-wider text-emerald-700">CUSTOMER CARE COMPLAINT</p><h2 className="mt-1 text-lg font-black text-slate-900">CC-{String(activeComplaint.created_at).slice(2,10).replaceAll("-","")}-{String(activeComplaint.complaint_no).padStart(6,"0")}</h2></div><button type="button" onClick={closeComplaintModal} aria-label="বন্ধ করুন" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700"><X className="h-5 w-5"/></button></header>
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[["নাম",activeComplaint.customer_name],["মোবাইল",activeComplaint.phone],["অর্ডার আইডি",activeComplaint.order_id || "—"],["অভিযোগের ধরন",activeComplaint.category],["ঠিকানা",activeComplaint.address],["জমার সময়",new Date(activeComplaint.created_at).toLocaleString("bn-BD")]].map(([label,value]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-semibold text-slate-500">{label}</p><p className="mt-1 break-words text-sm font-semibold text-slate-800">{value}</p></div>)}
                 </div>
                 <div><p className="text-xs font-bold text-slate-600">সমস্যার বিস্তারিত</p><p className="mt-1 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm leading-6 text-slate-800">{activeComplaint.details}</p></div>
                 <div><p className="text-xs font-bold text-slate-600">ছবি / ভিডিও ({(activeComplaint.attachments ?? []).length})</p>
-                  {activeMedia.length ? <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">{activeMedia.map((media) => <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{media.mime_type.startsWith("video/") ? <video src={media.url} controls playsInline className="h-32 w-full bg-black object-contain"/> : <SafeImage src={media.url} alt={media.name} className="h-32 w-full object-cover"/>}<p className="truncate px-2 py-1.5 text-[10px] text-slate-600">{media.name}</p></a>)}</div> : <p className="mt-2 text-xs text-slate-400">কোনো মিডিয়া যুক্ত নেই</p>}
+                  {loadingMedia ? <p className="mt-2 text-xs text-slate-400">মিডিয়া লোড হচ্ছে…</p> : activeMedia.length ? <div className="mt-2 grid grid-cols-2 gap-3 sm:grid-cols-3">{activeMedia.map((media) => <a key={media.url} href={media.url} target="_blank" rel="noreferrer" className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50">{media.mime_type.startsWith("video/") ? <video src={media.url} controls playsInline className="h-32 w-full bg-black object-contain"/> : <SafeImage src={media.url} alt={media.name} className="h-32 w-full object-cover"/>}<p className="truncate px-2 py-1.5 text-[10px] text-slate-600">{media.name}</p></a>)}</div> : <p className="mt-2 text-xs text-slate-400">{(activeComplaint.attachments ?? []).length ? "মিডিয়া লোড করা যায়নি" : "কোনো মিডিয়া যুক্ত নেই"}</p>}
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অভিযোগের স্ট্যাটাস</span><select value={activeStatus} onChange={(e) => setActiveStatus(e.target.value as ComplaintRow["status"])} className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"><option value="Processing">Processing</option><option value="Hold">Hold</option><option value="Complete">Complete</option></select></label><label className="block space-y-1.5"><span className="text-xs font-bold text-slate-600">অ্যাডমিন নোট / সমাধানের তথ্য</span><textarea rows={2} value={adminNote} onChange={(e) => setAdminNote(e.target.value)} placeholder="সমাধানের তথ্য লিখুন…" className="w-full rounded-xl border border-slate-200 px-3 py-2.5 text-sm"/></label></div>
               </div>

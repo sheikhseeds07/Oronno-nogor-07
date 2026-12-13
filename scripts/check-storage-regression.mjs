@@ -42,7 +42,7 @@ function loader(overrides = {}) {
 
 const { load } = loader();
 const { validateR2PublicUrl } = load('src/lib/r2-config.ts');
-const { safeMediaKey, legacyMediaKey } = load('src/lib/r2-media.ts');
+const { safeMediaKey, safePublicMediaKey, legacyMediaKey, r2MediaUrl } = load('src/lib/r2-media.ts');
 const { toImg, imgFallback, IMAGE_PLACEHOLDER, safeImageSrcSet } = load('src/lib/img.ts');
 const { retiredStorageResponse } = load('src/lib/retired-storage.ts');
 const old = 'https://frtzlibogmethppqmhtr.supabase.co/storage/v1/object/sign/product-images/a%20b.webp?token=old-token';
@@ -64,6 +64,10 @@ check('legacy URL and signed token become only an R2 asset key', () => {
 check('traversal, malformed keys and private buckets never reach storage', () => {
   for (const key of ['private/file', 'product-images/../file', 'product-images//file', 'product-images/%2e%2e/file', 'product-images/a\\b', 'product-images/']) assert.equal(safeMediaKey(key), null);
   assert.equal(safeMediaKey('product-images/বাংলা ছবি.webp'), 'product-images/বাংলা ছবি.webp');
+  const privateKey = 'customer-care-media/123e4567-e89b-12d3-a456-426614174000/1-private.jpg';
+  assert.equal(safeMediaKey(privateKey), privateKey);
+  assert.equal(safePublicMediaKey(privateKey), null);
+  assert.equal(r2MediaUrl(privateKey, '/media'), null);
 });
 check('srcset cannot reintroduce a Storage request', () => {
   assert.equal(safeImageSrcSet(`${old} 400w, ${old} 800w`), `${canonical} 400w, ${canonical} 800w`);
@@ -135,7 +139,54 @@ await checkAsync('concurrent requests share one R2 read', async () => {
 await checkAsync('invalid and legacy requests validate before one R2 read', async () => {
   const h = mediaHarness({ get: () => null });
   assert.equal((await h.serve(req('product-images/../secret'))).status, 400); assert.equal(h.pulls(), 0);
+  assert.equal((await h.serve(req('customer-care-media/123e4567-e89b-12d3-a456-426614174000/1-private.jpg'))).status, 403); assert.equal(h.pulls(), 0);
   assert.equal((await h.serve(new Request(`https://sheikhseeds.com/media?src=${encodeURIComponent(old)}`))).status, 302); assert.equal(h.pulls(), 1);
+});
+function privateMediaHarness({ role = "admin", permission = false, object = { body: new Response("private-image").body, writeHttpMetadata: headers => headers.set("Content-Type", "image/jpeg") } } = {}) {
+  let reads = 0;
+  const db = {
+    auth: { getClaims: async () => ({ data: { claims: { sub: "staff-user" } }, error: null }) },
+    from: table => ({
+      select: () => table === "user_roles"
+        ? { eq: async () => ({ data: [{ role }], error: null }) }
+        : { eq: () => ({ maybeSingle: async () => ({ data: { customer_care: permission }, error: null }) }) },
+    }),
+  };
+  const bucket = { get: async key => { reads++; assert.equal(key, "customer-care-media/123e4567-e89b-12d3-a456-426614174000/1-private.jpg"); return object; } };
+  const l = loader({ imports: {
+    "@/lib/cloudflare-r2.server": { getCloudflareR2Bucket: () => bucket },
+    "@/lib/personal-supabase/client": { LIVE_DATABASE_URL: "https://frtzlibogmethppqmhtr.supabase.co", LIVE_DATABASE_KEY: "demo-publishable" },
+    "@/lib/rate-limit": { allowRequest: () => true },
+    "@supabase/supabase-js": { createClient: () => db },
+  } });
+  return { get: request => l.load("src/routes/api/admin/customer-care/media.ts").Route.server.handlers.GET({ request }), reads: () => reads };
+}
+function privateMediaRequest(authenticated = true) {
+  return new Request("https://sheikhseeds.com/api/admin/customer-care/media?asset=customer-care-media%2F123e4567-e89b-12d3-a456-426614174000%2F1-private.jpg", {
+    headers: authenticated ? { Authorization: "Bearer staff-token" } : {},
+  });
+}
+await checkAsync("customer-care media is private, role-checked and never publicly cacheable", async () => {
+  const h = privateMediaHarness({ role: "employee", permission: true });
+  assert.equal((await h.get(privateMediaRequest(false))).status, 401);
+  const denied = privateMediaHarness({ role: "employee", permission: false });
+  assert.equal((await denied.get(privateMediaRequest())).status, 403);
+  assert.equal(denied.reads(), 0);
+  const allowed = await h.get(privateMediaRequest());
+  assert.equal(allowed.status, 200);
+  assert.equal(await allowed.text(), "private-image");
+  assert.equal(allowed.headers.get("Cache-Control"), "private, no-store");
+  assert.equal(allowed.headers.get("Cloudflare-CDN-Cache-Control"), "no-store");
+  assert.equal(allowed.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.equal(h.reads(), 1);
+});
+await checkAsync("private customer-care route rejects public assets and unsafe MIME", async () => {
+  const h = privateMediaHarness({ object: { body: new Response("bad").body, writeHttpMetadata: headers => headers.set("Content-Type", "text/html") } });
+  const badPath = await h.get(new Request("https://sheikhseeds.com/api/admin/customer-care/media?asset=product-images%2Fphoto.webp", { headers: { Authorization: "Bearer staff-token" } }));
+  assert.equal(badPath.status, 400);
+  const badMime = await h.get(privateMediaRequest());
+  assert.equal(badMime.status, 415);
+  assert.equal(h.reads(), 1);
 });
 await checkAsync('retired backfill does no SDK or network work', async () => {
   const retired = load('src/routes/api/internal/r2-backfill.ts').Route.server.handlers;
