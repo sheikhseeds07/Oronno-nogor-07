@@ -112,8 +112,13 @@ Deno.serve(async (req: Request) => {
   const properties=(input.properties&&typeof input.properties==="object"&&!Array.isArray(input.properties)?input.properties:{}) as Record<string,unknown>;
   if(event==="Purchase") {
     const orderId=typeof properties.order_id==="string"?properties.order_id:eventId;
-    const {data:order,error}=await db.from("orders").select("id,total").eq("id",orderId).maybeSingle();
+    const {data:order,error}=await db.from("orders")
+      .select("id,total,source,marketing_source,originated_from_import,originated_from_incomplete")
+      .eq("id",orderId).maybeSingle();
     if(error||!order) return reply(req,{ok:false,error:"purchase_order_not_found"},404);
+    if(order.source!=="web"||order.marketing_source!=="tiktok_ads"||order.originated_from_import===true||order.originated_from_incomplete===true) {
+      return reply(req,{ok:false,error:"purchase_order_not_attributed_to_tiktok_ads"},403);
+    }
     const value=Number(properties.value);
     if(!Number.isFinite(value)||Math.abs(value-Number(order.total))>0.01) return reply(req,{ok:false,error:"purchase_value_mismatch"},400);
   }
