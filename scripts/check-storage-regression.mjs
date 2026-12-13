@@ -139,7 +139,7 @@ await checkAsync('concurrent requests share one R2 read', async () => {
 await checkAsync('invalid and legacy requests validate before one R2 read', async () => {
   const h = mediaHarness({ get: () => null });
   assert.equal((await h.serve(req('product-images/../secret'))).status, 400); assert.equal(h.pulls(), 0);
-  assert.equal((await h.serve(req('customer-care-media/123e4567-e89b-12d3-a456-426614174000/1-private.jpg'))).status, 400); assert.equal(h.pulls(), 0);
+  assert.equal((await h.serve(req('customer-care-media/123e4567-e89b-12d3-a456-426614174000/1-private.jpg'))).status, 403); assert.equal(h.pulls(), 0);
   assert.equal((await h.serve(new Request(`https://sheikhseeds.com/media?src=${encodeURIComponent(old)}`))).status, 302); assert.equal(h.pulls(), 1);
 });
 function privateMediaHarness({ role = "admin", permission = false, object = { body: new Response("private-image").body, writeHttpMetadata: headers => headers.set("Content-Type", "image/jpeg") } } = {}) {
