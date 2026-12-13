@@ -34,6 +34,8 @@ const ordersSearchSchema = z.object({
   tab: z.enum(["search", "new", "web", "list"]).optional(),
   selected: z.string().optional(),
   status: z.string().optional(),
+  webPage: z.coerce.number().int().min(1).optional(),
+  listPage: z.coerce.number().int().min(1).optional(),
 });
 
 export const Route = createFileRoute("/admin/orders")({
@@ -611,7 +613,20 @@ function OrdersTable({
       window.localStorage.setItem(PAGE_SIZE_KEY, String(pageSize));
     }
   }, [PAGE_SIZE_KEY, pageSize]);
-  const [page, setPage] = useState(1);
+  // Keep each order tab's pagination in the URL so refresh/back navigation
+  // restores the same page without mixing Web Order and Order List positions.
+  const pageKey = mode === "list" ? "listPage" : "webPage";
+  const page = Math.max(1, urlSearch[pageKey] ?? 1);
+  const setPage = (next: number | ((current: number) => number)) => {
+    navigate({
+      search: (p: typeof urlSearch) => {
+        const current = Math.max(1, p[pageKey] ?? 1);
+        const value = Math.max(1, Math.floor(typeof next === "function" ? next(current) : next));
+        return { ...p, [pageKey]: value === 1 ? undefined : value };
+      },
+      replace: true,
+    });
+  };
   const debouncedSearch = useDebouncedValue(search, 300);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [sendModal, setSendModal] = useState<SendProgress[] | null>(null);
