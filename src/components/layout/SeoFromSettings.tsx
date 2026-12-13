@@ -54,7 +54,7 @@ export function SeoFromSettings() {
       ? new URL(toImg(s.seo_og_image), window.location.origin).toString()
       : undefined;
 
-    const favicon = s.logo_url ? toImg(s.logo_url) : "/icon-512-v2.png";
+    const favicon = s.logo_url ? toImg(s.logo_url) : "/media?asset=public-assets%2Ficon-512-v2.png";
     setLink("icon", new URL(favicon, window.location.origin).toString());
     setLink("shortcut icon", new URL(favicon, window.location.origin).toString());
     setLink("apple-touch-icon", new URL(favicon, window.location.origin).toString());
