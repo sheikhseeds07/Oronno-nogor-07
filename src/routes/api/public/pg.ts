@@ -83,14 +83,16 @@ export const Route = createFileRoute("/api/public/pg")({
         const accept = request.headers.get("Accept") || "application/json";
         const range = request.headers.get("Range") || "";
 
-        const cacheKeyUrl = new URL(url.origin + "/api/public/pg");
+        // Both domains serve the same anonymous catalog, so use one domain-independent key.
+        // Cloudflare Cache API is still local to each PoP, not globally single-copy.
+        const cacheKeyUrl = new URL("https://oronno-shared-edge-cache.internal/api/public/pg");
         cacheKeyUrl.searchParams.set("path", path);
         cacheKeyUrl.searchParams.set("m", method);
         if (body) cacheKeyUrl.searchParams.set("b", body);
         cacheKeyUrl.searchParams.set("a", accept);
         const isLandingRead = path.split("?")[0] === "/rest/v1/landing_pages";
         const isProductRead = path.split("?")[0] === "/rest/v1/products";
-        if (isLandingRead) cacheKeyUrl.searchParams.set("v", "landing-v3");
+        if (isLandingRead) cacheKeyUrl.searchParams.set("v", "landing-v4");
         if (isProductRead) cacheKeyUrl.searchParams.set("v", "products-v2");
         if (range) cacheKeyUrl.searchParams.set("r", range);
         const cacheKey = new Request(cacheKeyUrl.toString(), { method: "GET" });
