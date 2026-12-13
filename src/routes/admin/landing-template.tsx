@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { supabase } from "@/lib/personal-supabase/client";
+import { refreshPublicLandingCache } from "@/lib/admin-public-cache";
 import { toast } from "sonner";
 import { Check, LayoutTemplate, ExternalLink } from "lucide-react";
 
@@ -29,7 +30,15 @@ function LandingTemplateAdmin() {
     const current = row.planting_steps && typeof row.planting_steps === "object" ? row.planting_steps as Record<string, unknown> : {};
     const { error } = await supabase.from("landing_pages").update({ planting_steps: { ...current, template } }).eq("id", row.id);
     if (error) toast.error(error.message);
-    else { toast.success("Landing template পরিবর্তন হয়েছে"); qc.invalidateQueries({ queryKey: ["admin-landing-template-selector"] }); }
+    else {
+      try {
+        await refreshPublicLandingCache();
+        toast.success("Landing template পরিবর্তন হয়েছে");
+        qc.invalidateQueries({ queryKey: ["admin-landing-template-selector"] });
+      } catch {
+        toast.error("Template সংরক্ষণ হয়েছে, তবে পাবলিক ক্যাশ আপডেট হয়নি");
+      }
+    }
     setBusy(null);
   };
 

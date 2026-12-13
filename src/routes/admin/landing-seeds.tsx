@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { supabase } from "@/lib/personal-supabase/client";
+import { refreshPublicLandingCache } from "@/lib/admin-public-cache";
 import { uploadToBucket, safeFileName } from "@/lib/storage-upload";
 import { mergeContent, type SeedRow } from "@/lib/landing-content";
 import { toast } from "sonner";
@@ -58,7 +59,12 @@ function LandingSeedsAdmin() {
       if (error) throw error;
       setSeeds(rows);
       qc.invalidateQueries({ queryKey: ["admin-seed-images"] });
-      toast.success("২৪টি বীজের তথ্য ও ইমেজ সংরক্ষণ হয়েছে");
+      try {
+        await refreshPublicLandingCache();
+        toast.success("২৪টি বীজের তথ্য ও ইমেজ সংরক্ষণ হয়েছে");
+      } catch {
+        toast.error("তথ্য সংরক্ষণ হয়েছে, তবে পাবলিক ক্যাশ আপডেট হয়নি");
+      }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "সংরক্ষণ হয়নি");
     } finally {
