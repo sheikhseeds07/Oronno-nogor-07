@@ -26,6 +26,10 @@
     {
       "binding": "MEDIA_BUCKET",
       "bucket_name": "sheikhseeds"
+    },
+    {
+      "binding": "CUSTOMER_CARE_BUCKET",
+      "bucket_name": "sheikhseeds-private"
     }
   ],
   "observability": {
@@ -39,6 +43,10 @@
       {
         "binding": "MEDIA_BUCKET",
         "bucket_name": "sheikhseeds-preview-20261212"
+      },
+      {
+        "binding": "CUSTOMER_CARE_BUCKET",
+        "bucket_name": "sheikhseeds-private-preview-20261214"
       }
     ]
   }
