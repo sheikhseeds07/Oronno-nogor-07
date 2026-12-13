@@ -35,7 +35,7 @@ const LANDING_CACHE_KEYS = ["landing", "landing-clean", "landing-all-product", "
 
 // Short server-side cache for anonymous landing-page SSR. Keep it aligned with
 // the edge cache so repeated ad hits in one Worker isolate reuse the same row.
-const LANDING_SERVER_CACHE_TTL_MS = 5 * 60_000;
+const LANDING_SERVER_CACHE_TTL_MS = 10_000;
 type LandingServerCacheEntry = { expiresAt: number; page: unknown };
 const landingServerCache = new Map<string, LandingServerCacheEntry>();
 function getCachedLandingPage(slug: string): unknown | undefined {
