@@ -1,3 +1,4 @@
+import { refreshPublicLandingCache } from "@/lib/admin-public-cache";
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FolderOpen, GripVertical, Edit } from "lucide-react";
@@ -39,6 +40,7 @@ export function HomeProductOrganizer({ products, categories, onEdit }: { product
     const results = await Promise.all(items.map((item, index) => supabase.from("products").update({ sort_order: index + 1 } as never).eq("id", item.id)));
     const error = results.find((r) => r.error)?.error;
     if (error) return toast.error("পণ্যের ক্রম সংরক্ষণ হয়নি: " + error.message);
+    try { await refreshPublicLandingCache(); } catch (e) { toast.error(e instanceof Error ? e.message : "পাবলিক পেজের ক্যাশ আপডেট হয়নি"); }
     toast.success("পণ্যের ক্রম সংরক্ষণ হয়েছে");
     qc.invalidateQueries({ queryKey: ["admin-products"] });
     qc.invalidateQueries({ queryKey: ["shop-products"] });

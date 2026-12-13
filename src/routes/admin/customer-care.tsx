@@ -6,6 +6,7 @@ import { AdminLayout } from "@/components/admin/AdminLayout";
 import { SafeImage } from "@/components/SafeImage";
 import { r2MediaUrl } from "@/lib/r2-media";
 import { supabase } from "@/lib/personal-supabase/client";
+import { publishPublicSettingsCache } from "@/lib/admin-public-cache";
 import { toast } from "sonner";
 import { useAuth } from "@/lib/auth";
 
@@ -160,6 +161,7 @@ function CustomerCarePage() {
         ? await supabase.from("site_settings").update({ settings, updated_at: new Date().toISOString() }).eq("id", target.id)
         : await supabase.from("site_settings").insert({ settings });
       if (result.error) throw result.error;
+      try { await publishPublicSettingsCache(); } catch (cacheError) { toast.error(cacheError instanceof Error ? cacheError.message : "সাইট সেটিংসের ক্যাশ আপডেট হয়নি"); }
       toast.success("Customer Care ল্যান্ডিং পেজের তথ্য সংরক্ষণ হয়েছে");
       setContentEditorOpen(false);
       await Promise.all([

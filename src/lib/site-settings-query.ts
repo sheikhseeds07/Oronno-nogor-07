@@ -2,6 +2,7 @@ import { supabase } from "@/lib/personal-supabase/client";
 import { readPublicSettingsCacheEntry, writePublicSettingsCache } from "@/lib/public-settings-cache";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
+import { getCloudflareR2Bucket } from "@/lib/cloudflare-r2.server";
 
 export type PublicSiteSettings = Record<string, unknown> & {
   site_name?: string;
@@ -33,6 +34,24 @@ type EdgeCache = {
 };
 const localSettingsCache = new Map<string, { expiresAt: number; value: PublicSiteSettingsRow }>();
 const settingsLoadsInFlight = new Map<string, Promise<PublicSiteSettingsRow>>();
+type SettingsR2 = { head(key: string): Promise<{ etag: string } | null>; get(key: string): Promise<{ text(): Promise<string> } | null>; put(key: string, value: string, options?: { httpMetadata?: { contentType?: string; cacheControl?: string } }): Promise<unknown> };
+const SETTINGS_R2_KEY = "__public_cache/site_settings.json";
+const SETTINGS_EDGE_TTL_SECONDS = 31_536_000;
+function settingsVersionedEdgeKey(etag: string): Request { const url = new URL("https://oronno-shared-edge-cache.internal/__oronno_edge_cache/public-site-settings"); url.searchParams.set("v", etag); return new Request(url.toString(), { method: "GET" }); }
+async function readVersionedSettingsSnapshot(): Promise<{ found: boolean; value?: PublicSiteSettingsRow }> {
+  const bucket = getCloudflareR2Bucket<SettingsR2>(); if (!bucket) return { found: false };
+  try { const meta = await bucket.head(SETTINGS_R2_KEY); if (!meta?.etag) return { found: false };
+    const localKey = "public-settings-r2:" + meta.etag; const local = localSettingsCache.get(localKey);
+    if (local && local.expiresAt > Date.now()) return { found: true, value: local.value };
+    const cache = (globalThis as typeof globalThis & { caches?: { default?: EdgeCache } }).caches?.default; const cacheKey = settingsVersionedEdgeKey(meta.etag);
+    if (cache) { const hit = await cache.match(cacheKey).catch(() => undefined); if (hit) { const value = await hit.json() as PublicSiteSettingsRow; localSettingsCache.set(localKey, { expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS, value }); return { found: true, value }; } }
+    const object = await bucket.get(SETTINGS_R2_KEY); if (!object) return { found: false };
+    const value = await object.text().then((raw) => JSON.parse(raw) as PublicSiteSettingsRow);
+    if (cache) await cache.put(cacheKey, new Response(JSON.stringify(value), { headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=" + SETTINGS_EDGE_TTL_SECONDS + ", immutable" } })).catch(() => undefined);
+    localSettingsCache.set(localKey, { expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS, value }); return { found: true, value };
+  } catch { return { found: false }; }
+}
+async function writeSettingsR2Snapshot(value: PublicSiteSettingsRow): Promise<void> { const bucket = getCloudflareR2Bucket<SettingsR2>(); if (!bucket) return; await bucket.put(SETTINGS_R2_KEY, JSON.stringify(value), { httpMetadata: { contentType: "application/json", cacheControl: "no-store" } }).catch(() => undefined); }
 
 function settingsEdgeCacheKey(): Request | null {
   try {
@@ -94,6 +113,8 @@ function mergePublicSettings(rows: Array<{ settings?: PublicSiteSettings | null 
  * the existing five-minute freshness window.
  */
 export const getPublicSiteSettings = createServerFn({ method: "GET" }).handler(async (): Promise<PublicSiteSettingsRow> => {
+  const versioned = await readVersionedSettingsSnapshot();
+  if (versioned.found) return versioned.value ?? null;
   const key = "public-settings-v1";
   const now = Date.now();
   const local = localSettingsCache.get(key);
@@ -115,7 +136,7 @@ export const getPublicSiteSettings = createServerFn({ method: "GET" }).handler(a
     if (error) throw error;
     const value = mergePublicSettings(data);
     localSettingsCache.set(key, { expiresAt: Date.now() + SETTINGS_CACHE_TTL_MS, value });
-    await writeSettingsEdgeCache(value);
+    await Promise.all([writeSettingsEdgeCache(value), writeSettingsR2Snapshot(value)]);
     return value;
   })();
 
