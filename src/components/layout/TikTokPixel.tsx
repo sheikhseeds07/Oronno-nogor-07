@@ -122,6 +122,9 @@ export function TikTokPixel() {
     };
     const deliver = (item: QueuedTikTokEvent) => {
       if (!enabled || !window.ttq) return;
+      // TikTok CompletePayment is reserved for orders attributed to TikTok Ads.
+      // Organic/referral/direct and Facebook-attributed orders are never sent.
+      if (item.event === "Purchase" && captureMarketingSource() !== "tiktok_ads") return;
       const pixelEvent = item.event === "PageView" ? "Pageview" : item.event === "Purchase" ? "CompletePayment" : item.event === "Lead" ? "SubmitForm" : item.event;
       try { window.ttq.track(pixelEvent, item.properties, { event_id: item.eventId }); } catch { /* server copy remains independent */ }
       sendServer(item);
