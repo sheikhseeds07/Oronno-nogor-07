@@ -68,6 +68,7 @@ function CustomerCarePage() {
   const [activeMedia, setActiveMedia] = useState<{ url: string; mime_type: string; name: string }[]>([]);
   const [loadingMedia, setLoadingMedia] = useState(false);
   const activeMediaObjectUrls = useRef<string[]>([]);
+  const activeMediaRequest = useRef(0);
   const [updatingComplaint, setUpdatingComplaint] = useState(false);
   const [pendingStatusChange, setPendingStatusChange] = useState<{ complaint: ComplaintRow; status: ComplaintRow["status"] } | null>(null);
   const [confirmingStatusChange, setConfirmingStatusChange] = useState(false);
@@ -112,7 +113,14 @@ function CustomerCarePage() {
     activeMediaObjectUrls.current = [];
   }, [activeComplaint?.id]);
 
+  const closeComplaintModal = () => {
+    activeMediaRequest.current += 1;
+    setActiveComplaint(null);
+    setActiveMedia([]);
+  };
+
   const openComplaint = async (item: ComplaintRow) => {
+    const requestId = ++activeMediaRequest.current;
     setActiveComplaint(item);
     setActiveStatus(item.status);
     setAdminNote(item.admin_notes ?? "");
@@ -132,6 +140,7 @@ function CustomerCarePage() {
         if (!response.ok) throw new Error("অভিযোগের মিডিয়া লোড করা যায়নি");
         return { blob: await response.blob(), attachment };
       }));
+      if (requestId !== activeMediaRequest.current) return;
       const media = blobs.map(({ blob, attachment }) => ({
         url: URL.createObjectURL(blob),
         mime_type: attachment.mime_type,
