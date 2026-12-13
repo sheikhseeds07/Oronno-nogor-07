@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { getCloudflareR2Bucket } from "@/lib/cloudflare-r2.server";
+import { getCloudflarePrivateR2Bucket } from "@/lib/cloudflare-r2.server";
 import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
 import type { Database } from "@/lib/personal-supabase/db.types";
 import { safeMediaKey } from "@/lib/r2-media";
@@ -65,7 +65,7 @@ export const Route = createFileRoute("/api/admin/customer-care/media")({
           (roleNames.includes("employee") && permissions?.customer_care === true);
         if (!canRead) return json({ error: "Customer care permission required" }, 403);
 
-        const bucket = getCloudflareR2Bucket<R2BucketLike>();
+        const bucket = getCloudflarePrivateR2Bucket<R2BucketLike>();
         if (!bucket) return json({ error: "R2 binding unavailable" }, 503);
         let object: R2ObjectLike | null;
         try {
