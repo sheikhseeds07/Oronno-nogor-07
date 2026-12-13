@@ -647,49 +647,21 @@ export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
       }
 
           const db = supabaseAdmin as any;
-          const pageSize = 1000;
-          const [liveRows, deletedRows] = await Promise.all([
-            (async () => {
-              const rows: any[] = [];
-              for (let offset = 0; ; offset += pageSize) {
-                const result = await db.from("orders").select("id,source,status,total,created_at").gte("created_at", data.from).lte("created_at", data.to).order("created_at", { ascending: true }).range(offset, offset + pageSize - 1);
-                if (result.error) throw new Error(result.error.message);
-                rows.push(...(result.data ?? []));
-                if ((result.data ?? []).length < pageSize) break;
-              }
-              return rows;
-            })(),
-            (async () => {
-              const rows: any[] = [];
-              for (let offset = 0; ; offset += pageSize) {
-                const result = await db.from("deleted_orders").select("id,original_status,total,original_created_at").gte("original_created_at", data.from).lte("original_created_at", data.to).order("original_created_at", { ascending: true }).range(offset, offset + pageSize - 1);
-                if (result.error) throw new Error(result.error.message);
-                rows.push(...(result.data ?? []));
-                if ((result.data ?? []).length < pageSize) break;
-              }
-              return rows;
-            })(),
-          ]);
-          const confirmedStatuses = new Set(["pending", "rts", "shipped", "delivered", "pending_return", "returned", "partial"]);
+          // Aggregate confirmed live + archived orders inside Postgres. Returning
+          // one compact row per Dhaka day avoids paging thousands of full orders
+          // through PostgREST on every dashboard refresh.
+          const { data: trendRows, error: trendError } = await db.rpc("dashboard_business_performance_trend", {
+            p_from: data.from,
+            p_to: data.to,
+          });
+          if (trendError) throw new Error(trendError.message);
+
           const byDay = new Map<string, { orders: number; sales: number }>();
-          const seen = new Set<string>();
-          const add = (id: string, status: unknown, total: unknown, createdAt: string) => {
-            if (!id || seen.has(id)) return;
-            seen.add(id);
-            // Include incomplete-origin orders only after they reach a confirmed status.
-            if (!confirmedStatuses.has(String(status ?? "").toLowerCase())) return;
-            const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(createdAt));
-            const current = byDay.get(day) ?? { orders: 0, sales: 0 };
-            current.orders += 1;
-            current.sales += Number(total ?? 0);
-            byDay.set(day, current);
-          };
-          for (const row of liveRows) add(String(row.id), row.status, row.total, row.created_at);
-          for (const row of deletedRows) {
-            // Archive columns are authoritative and NOT NULL. Avoid transferring
-            // the full order_data JSON for a chart that only needs status, total
-            // and original creation date.
-            add(String(row.id), row.original_status, row.total, row.original_created_at);
+          for (const row of trendRows ?? []) {
+            byDay.set(String(row.day), {
+              orders: Number(row.orders ?? 0),
+              sales: Number(row.sales ?? 0),
+            });
           }
           const startDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.from));
           const endDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.to));
