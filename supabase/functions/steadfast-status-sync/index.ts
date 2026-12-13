@@ -82,7 +82,7 @@ async function recordFailures(a: ReturnType<typeof createClient>, orders: R[], r
   const ids = failures.map((row) => row.order_id);
   const { data: oldRows } = await a.from("steadfast_sync_failures")
     .select("order_id,attempts").in("order_id", ids);
-  const oldAttempts = new Map((oldRows ?? []).map((row: R) => [s(row.order_id), Number(row.attempts ?? 0)]));
+  const oldAttempts = new Map<string, number>((oldRows ?? []).map((row: R) => [s(row.order_id), Number(row.attempts ?? 0)] as const));
   const now = new Date();
   const rows = failures.map((failure) => {
     const attempts = Number(oldAttempts.get(failure.order_id) ?? 0) + 1;
