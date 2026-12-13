@@ -46,6 +46,19 @@ function edgeCache(): EdgeCache | undefined {
   return (globalThis as typeof globalThis & { caches?: { default?: EdgeCache } }).caches?.default;
 }
 
+function rememberVersionedLandingPage(key: string, page: unknown) {
+  const now = Date.now();
+  for (const [cachedKey, entry] of localLandingCache) {
+    if (entry.expiresAt <= now) localLandingCache.delete(cachedKey);
+  }
+  while (localLandingCache.size >= 200 && !localLandingCache.has(key)) {
+    const oldest = localLandingCache.keys().next().value as string | undefined;
+    if (!oldest) break;
+    localLandingCache.delete(oldest);
+  }
+  localLandingCache.set(key, { expiresAt: now + LANDING_CACHE_TTL_MS, page });
+}
+
 async function readVersionedR2Snapshot(slug: string): Promise<{ found: boolean; page?: unknown; version?: string }> {
   const bucket = getR2Bucket();
   if (!bucket) return { found: false };
@@ -68,7 +81,7 @@ async function readVersionedR2Snapshot(slug: string): Promise<{ found: boolean; 
       if (hit) {
         const payload = await hit.json() as { page?: unknown };
         const page = payload?.page ?? null;
-        localLandingCache.set(localKey, { expiresAt: Date.now() + LANDING_CACHE_TTL_MS, page });
+        rememberVersionedLandingPage(localKey, page);
         return { found: true, page, version };
       }
     }
