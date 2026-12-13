@@ -180,7 +180,7 @@ function CustomerCarePage() {
         .eq("id", activeComplaint.id);
       if (error) throw error;
       toast.success("অভিযোগের তথ্য আপডেট হয়েছে");
-      setActiveComplaint(null);
+      closeComplaintModal();
       await qc.invalidateQueries({ queryKey: ["customer-care-complaints-admin"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "অভিযোগ আপডেট করা যায়নি");
@@ -282,9 +282,9 @@ function CustomerCarePage() {
           </div>
         ) : null}
         {activeComplaint ? (
-          <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setActiveComplaint(null); }}>
+          <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) closeComplaintModal(); }}>
             <section role="dialog" aria-modal="true" className="relative flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
-              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6"><div><p className="text-[10px] font-bold tracking-wider text-emerald-700">CUSTOMER CARE COMPLAINT</p><h2 className="mt-1 text-lg font-black text-slate-900">CC-{String(activeComplaint.created_at).slice(2,10).replaceAll("-","")}-{String(activeComplaint.complaint_no).padStart(6,"0")}</h2></div><button type="button" onClick={() => setActiveComplaint(null)} aria-label="বন্ধ করুন" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700"><X className="h-5 w-5"/></button></header>
+              <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6"><div><p className="text-[10px] font-bold tracking-wider text-emerald-700">CUSTOMER CARE COMPLAINT</p><h2 className="mt-1 text-lg font-black text-slate-900">CC-{String(activeComplaint.created_at).slice(2,10).replaceAll("-","")}-{String(activeComplaint.complaint_no).padStart(6,"0")}</h2></div><button type="button" onClick={closeComplaintModal} aria-label="বন্ধ করুন" className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-700"><X className="h-5 w-5"/></button></header>
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-6">
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[["নাম",activeComplaint.customer_name],["মোবাইল",activeComplaint.phone],["অর্ডার আইডি",activeComplaint.order_id || "—"],["অভিযোগের ধরন",activeComplaint.category],["ঠিকানা",activeComplaint.address],["জমার সময়",new Date(activeComplaint.created_at).toLocaleString("bn-BD")]].map(([label,value]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><p className="text-[10px] font-semibold text-slate-500">{label}</p><p className="mt-1 break-words text-sm font-semibold text-slate-800">{value}</p></div>)}
