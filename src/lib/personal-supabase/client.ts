@@ -3,6 +3,7 @@ import { retiredStorageResponse } from "@/lib/retired-storage";
 // Keep this wrapper independent from workspace-injected VITE_* values so a stale
 // deployment variable cannot silently point the storefront at a different DB.
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { getRequest } from "@tanstack/react-start/server";
 import type { Database } from "./db.types";
 import { publicReadProxyUrl, isPublicAnonRead } from "@/integrations/supabase/public-read-proxy";
 
@@ -27,15 +28,19 @@ function publicReadCacheTtl(pathname: string): number {
   return 3600;
 }
 
-function publicReadCacheKey(rawUrl: string, accept: string): Request {
-  const target = new URL(rawUrl);
-  // Use a canonical internal host so the two storefront domains share the
-  // same per-colo cache entry without exposing or varying on request headers.
-  const key = new URL("https://oronno-pg-cache.internal/rest/v1/read");
-  key.searchParams.set("url", target.pathname + target.search);
-  key.searchParams.set("accept", accept);
-  key.searchParams.set("v", "server-read-v1");
-  return new Request(key.toString(), { method: "GET" });
+function publicReadCacheKey(rawUrl: string, accept: string): Request | null {
+  try {
+    const request = getRequest();
+    const key = new URL("/__oronno_edge_cache/postgrest-read", request.url);
+    const target = new URL(rawUrl);
+    key.searchParams.set("url", target.pathname + target.search);
+    key.searchParams.set("accept", accept);
+    key.searchParams.set("v", "server-read-v1");
+    return new Request(key.toString(), { method: "GET" });
+  } catch {
+    // Outside a request context, skip the Cache API and use the normal fetch path.
+    return null;
+  }
 }
 
 async function fetchCachedPublicRead(
@@ -49,7 +54,7 @@ async function fetchCachedPublicRead(
   const accept = headers.get("Accept") || "application/json";
   const ttl = publicReadCacheTtl(target.pathname);
   const cache = !range ? getPublicReadCache() : undefined;
-  const key = cache ? publicReadCacheKey(rawUrl, accept) : undefined;
+  const key = cache ? publicReadCacheKey(rawUrl, accept) : null;
 
   if (cache && key) {
     try {
