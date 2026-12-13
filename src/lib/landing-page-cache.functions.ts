@@ -13,6 +13,7 @@ type R2ObjectLike = { etag: string; text(): Promise<string> };
 type R2BucketLike = {
   head(key: string): Promise<{ etag: string } | null>;
   get(key: string): Promise<R2ObjectLike | null>;
+  put(key: string, value: string, options?: { httpMetadata?: { contentType?: string; cacheControl?: string } }): Promise<unknown>;
 };
 
 const LANDING_CACHE_TTL_MS = 5 * 60_000;
@@ -98,7 +99,7 @@ async function readVersionedR2Snapshot(slug: string): Promise<{ found: boolean; 
         },
       })).catch(() => undefined);
     }
-    localLandingCache.set(localKey, { expiresAt: Date.now() + LANDING_CACHE_TTL_MS, page });
+    rememberVersionedLandingPage(localKey, page);
     return { found: true, page, version };
   } catch {
     // R2/cache failure falls back to the existing bounded Supabase path.
@@ -177,6 +178,14 @@ export const getLandingPageForRoute = createServerFn({ method: "GET" })
       const value = page ?? null;
       rememberFallbackLandingPage(data.slug, value);
       await writeFallbackEdgeCache(data.slug, value);
+      if (page) {
+        const bucket = getR2Bucket();
+        if (bucket) {
+          await bucket.put(snapshotKey(data.slug), JSON.stringify({ page }), {
+            httpMetadata: { contentType: "application/json", cacheControl: "no-store" },
+          }).catch(() => undefined);
+        }
+      }
       return value;
     })();
 
