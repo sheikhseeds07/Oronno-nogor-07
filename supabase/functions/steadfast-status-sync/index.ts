@@ -65,24 +65,41 @@ async function call(c: string, cfg: R) {
   return null;
 }
 
-async function recordFailure(a: ReturnType<typeof createClient>, orderId: string, consignment: string, errorText: string) {
-  const { data: old } = await a.from("steadfast_sync_failures")
-    .select("attempts").eq("order_id", orderId).maybeSingle();
-  const attempts = Number(old?.attempts ?? 0) + 1;
-  const delay = Math.min(12 * 60 * 60 * 1000, Math.max(5 * 60 * 1000, 5 * 60 * 1000 * Math.pow(2, Math.min(attempts - 1, 7))));
-  const now = new Date();
-  await a.from("steadfast_sync_failures").upsert({
-    order_id: orderId,
-    courier_consignment: consignment,
-    error_text: errorText.slice(0, 500),
-    attempts,
-    last_failed_at: now.toISOString(),
-    next_retry_at: new Date(now.getTime() + delay).toISOString(),
-    resolved_at: null,
+type SyncResult = { ok: boolean; updated: boolean; skipped: boolean; failureReason?: string };
+
+async function recordFailures(a: ReturnType<typeof createClient>, orders: R[], results: SyncResult[]) {
+  const failures = results.flatMap((result, index) => {
+    const order = orders[index] as R | undefined;
+    const orderId = s(order?.id);
+    const consignment = s(order?.courier_consignment);
+    if (result.ok || !result.failureReason || !orderId || !consignment) return [];
+    return [{ order_id: orderId, courier_consignment: consignment, error_text: result.failureReason }];
   });
+  if (!failures.length) return;
+
+  // One bounded read + one bulk upsert per 10-order batch replaces a
+  // GET + POST for every failed parcel while preserving exponential backoff.
+  const ids = failures.map((row) => row.order_id);
+  const { data: oldRows } = await a.from("steadfast_sync_failures")
+    .select("order_id,attempts").in("order_id", ids);
+  const oldAttempts = new Map((oldRows ?? []).map((row: R) => [s(row.order_id), Number(row.attempts ?? 0)]));
+  const now = new Date();
+  const rows = failures.map((failure) => {
+    const attempts = Number(oldAttempts.get(failure.order_id) ?? 0) + 1;
+    const delay = Math.min(12 * 60 * 60 * 1000, Math.max(5 * 60 * 1000, 5 * 60 * 1000 * Math.pow(2, Math.min(attempts - 1, 7))));
+    return {
+      ...failure,
+      error_text: failure.error_text.slice(0, 500),
+      attempts,
+      last_failed_at: now.toISOString(),
+      next_retry_at: new Date(now.getTime() + delay).toISOString(),
+      resolved_at: null,
+    };
+  });
+  await a.from("steadfast_sync_failures").upsert(rows, { onConflict: "order_id" });
 }
 
-async function syncOne(a: ReturnType<typeof createClient>, o: R, byDisplay: Map<string, R>, cfgs: {cfg:R}[]) {
+async function syncOne(a: ReturnType<typeof createClient>, o: R, byDisplay: Map<string, R>, cfgs: {cfg:R}[]): Promise<SyncResult> {
   const id = s(o.id), consignment = s(o.courier_consignment);
   if (!id || !consignment) return { ok: true, updated: false, skipped: true };
 
@@ -108,14 +125,12 @@ async function syncOne(a: ReturnType<typeof createClient>, o: R, byDisplay: Map<
   }
 
   if (!cs) {
-    await recordFailure(a, id, consignment, "courier_status_unavailable");
-    return { ok: false, updated: false, skipped: false };
+    return { ok: false, updated: false, skipped: false, failureReason: "courier_status_unavailable" };
   }
 
   const m = map(cs);
   if (!m) {
-    await recordFailure(a, id, consignment, "unrecognized_courier_status");
-    return { ok: false, updated: false, skipped: false };
+    return { ok: false, updated: false, skipped: false, failureReason: "unrecognized_courier_status" };
   }
 
   const courierChanged = s(o.courier_status) !== cs;
@@ -140,8 +155,7 @@ async function syncOne(a: ReturnType<typeof createClient>, o: R, byDisplay: Map<
     .select("id")
     .maybeSingle();
   if (e) {
-    await recordFailure(a, id, consignment, "order_update_failed");
-    return { ok: false, updated: false, skipped: false };
+    return { ok: false, updated: false, skipped: false, failureReason: "order_update_failed" };
   }
   if (!updatedOrder) return { ok: true, updated: false, skipped: true };
   return { ok: true, updated: true, skipped: false };
@@ -219,6 +233,7 @@ Deno.serve(async (req) => {
       for (let i = 0; i < (retryOrders ?? []).length; i += 10) {
         const batch = retryOrders!.slice(i, i + 10);
         const results = await Promise.all(batch.map((o) => syncOne(a, o as R, byDisplay, cfgs)));
+        await recordFailures(a, batch as R[], results);
         retryChecked += results.length;
         retryUpdated += results.filter((r) => r.updated).length;
         retryFailed += results.filter((r) => !r.ok).length;
@@ -273,7 +288,9 @@ Deno.serve(async (req) => {
       if (error) return json({ error: error.message }, 500);
 
       for (let i = 0; i < orders.length; i += 10) {
-        const rs = await Promise.all(orders.slice(i, i + 10).map((o) => syncOne(a, o as R, byDisplay, cfgs)));
+        const batch = orders.slice(i, i + 10) as R[];
+        const rs = await Promise.all(batch.map((o) => syncOne(a, o, byDisplay, cfgs)));
+        await recordFailures(a, batch, rs);
         checked += rs.length;
         updated += rs.filter((x) => x.updated).length;
         failed += rs.filter((x) => !x.ok).length;
