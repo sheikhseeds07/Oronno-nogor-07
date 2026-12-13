@@ -222,9 +222,9 @@ await checkAsync("new complaint uploads write only to the isolated private R2 bu
   const payload = await response.json();
   assert.equal(payload.success, true);
   assert.equal(payload.attachments.length, 1);
-  assert.match(payload.attachments[0].path, /^customer-care-media\\//);
+  assert.match(payload.attachments[0].path, /^customer-care-media\//);
   assert.equal(h.puts.length, 1);
-  assert.match(h.puts[0].key, /^customer-care-media\\//);
+  assert.match(h.puts[0].key, /^customer-care-media\//);
   assert.equal(h.puts[0].options.httpMetadata.cacheControl, "private, no-store");
 });
 await checkAsync('retired backfill does no SDK or network work', async () => {
