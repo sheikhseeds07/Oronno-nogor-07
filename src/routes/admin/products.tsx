@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { Plus, Edit, Trash2, X, Star, Film } from "lucide-react";
 import { uploadToBucket, safeFileName } from "@/lib/storage-upload";
 import { HomeProductOrganizer } from "@/components/admin/HomeProductOrganizer";
+import { refreshPublicLandingCache } from "@/lib/admin-public-cache";
 
 export const Route = createFileRoute("/admin/products")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -68,6 +69,7 @@ function Products() {
     const next = !(product.is_popular ?? false);
     const { error } = await supabase.from("products").update({ is_popular: next } as never).eq("id", product.id);
     if (error) return toast.error(error.message);
+    try { await refreshPublicLandingCache(); } catch (e) { toast.error(e instanceof Error ? e.message : "পাবলিক পেজের ক্যাশ আপডেট হয়নি"); }
     toast.success(next ? "পপুলার পণ্যে যোগ হয়েছে" : "পপুলার পণ্য থেকে সরানো হয়েছে");
     qc.invalidateQueries({ queryKey: ["admin-products"] });
     qc.invalidateQueries({ queryKey: ["home-data-v1"] });
@@ -80,6 +82,7 @@ function Products() {
     const { error } = await supabase.from("products").delete().in("id", ids);
     if (error) return toast.error(`ডিলিট করা যায়নি: ${error.message}`);
     setSelectedIds((current) => current.filter((id) => !ids.includes(id)));
+    try { await refreshPublicLandingCache(); } catch (e) { toast.error(e instanceof Error ? e.message : "পাবলিক পেজের ক্যাশ আপডেট হয়নি"); }
     toast.success(`${ids.length}টি প্রোডাক্ট ডিলিট হয়েছে`);
     qc.invalidateQueries({ queryKey: ["admin-products"] });
     qc.invalidateQueries({ queryKey: ["home-data-v1"] });
@@ -96,6 +99,7 @@ function Products() {
     if (!confirm("ডিলিট করবেন?")) return;
     const { error } = await supabase.from("products").delete().eq("id", id);
     if (error) return toast.error(error.message);
+    try { await refreshPublicLandingCache(); } catch (e) { toast.error(e instanceof Error ? e.message : "পাবলিক পেজের ক্যাশ আপডেট হয়নি"); }
     toast.success("ডিলিট হয়েছে");
     qc.invalidateQueries({ queryKey: ["admin-products"] });
   };
