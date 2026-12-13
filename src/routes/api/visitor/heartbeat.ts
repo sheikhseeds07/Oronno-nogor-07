@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
+import { getCloudflareR2Bucket } from "@/lib/cloudflare-r2.server";
 
 const HeartbeatInput = z.object({
   id: z.string().uuid(),
@@ -13,20 +14,39 @@ type EdgeCache = {
   match(request: Request): Promise<Response | undefined>;
   put(request: Request, response: Response): Promise<void>;
 };
+type R2LandingObject = { text(): Promise<string> };
+type R2LandingBucket = {
+  head(key: string): Promise<{ etag: string } | null>;
+  get(key: string): Promise<R2LandingObject | null>;
+};
 const LANDING_LOOKUP_TTL_MS = 60 * 60_000;
 const landingLookupCache = new Map<string, LandingCache>();
 const landingLookupInFlight = new Map<string, Promise<LandingIds>>();
 
-function edgeCacheKey(request: Request, slug: string): Request {
-  const url = new URL(`/__oronno_edge_cache/visitor-landing-ids/${encodeURIComponent(slug)}?v=1`, request.url);
+function edgeCacheKey(request: Request, slug: string, version: string): Request {
+  const url = new URL(`/__oronno_edge_cache/visitor-landing-ids/${encodeURIComponent(slug)}?v=${encodeURIComponent(version)}`, request.url);
   return new Request(url.toString(), { method: "GET" });
 }
 
-async function readEdgeLandingIds(request: Request, slug: string): Promise<LandingIds | null> {
+function r2LandingSnapshotKey(slug: string): string {
+  return `__public_cache/landing_pages/${encodeURIComponent(slug)}.json`;
+}
+
+function parseLandingIds(payload: unknown): LandingIds | null {
+  if (!payload || typeof payload !== "object") return null;
+  const page = (payload as { page?: unknown }).page;
+  if (!page || typeof page !== "object") return null;
+  const row = page as { id?: unknown; product_id?: unknown };
+  if (typeof row.id !== "string") return null;
+  if (row.product_id !== null && typeof row.product_id !== "string" && typeof row.product_id !== "undefined") return null;
+  return { landingPageId: row.id, productId: typeof row.product_id === "string" ? row.product_id : null };
+}
+
+async function readEdgeLandingIds(request: Request, slug: string, version: string): Promise<LandingIds | null> {
   const cache = (globalThis as typeof globalThis & { caches?: { default?: EdgeCache } }).caches?.default;
   if (!cache) return null;
   try {
-    const response = await cache.match(edgeCacheKey(request, slug));
+    const response = await cache.match(edgeCacheKey(request, slug, version));
     if (!response) return null;
     const value = await response.json() as LandingIds;
     if (!value || (value.landingPageId !== null && typeof value.landingPageId !== "string") ||
@@ -37,11 +57,11 @@ async function readEdgeLandingIds(request: Request, slug: string): Promise<Landi
   }
 }
 
-async function writeEdgeLandingIds(request: Request, slug: string, value: LandingIds, ttlMs: number): Promise<void> {
+async function writeEdgeLandingIds(request: Request, slug: string, version: string, value: LandingIds, ttlMs: number): Promise<void> {
   const cache = (globalThis as typeof globalThis & { caches?: { default?: EdgeCache } }).caches?.default;
   if (!cache) return;
   try {
-    await cache.put(edgeCacheKey(request, slug), new Response(JSON.stringify(value), {
+    await cache.put(edgeCacheKey(request, slug, version), new Response(JSON.stringify(value), {
       headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${Math.max(1, Math.floor(ttlMs / 1000))}` },
     }));
   } catch {
@@ -50,6 +70,44 @@ async function writeEdgeLandingIds(request: Request, slug: string, value: Landin
 }
 
 async function getLandingIds(request: Request, slug: string): Promise<LandingIds> {
+  // Published landing pages already have a versioned R2 snapshot containing
+  // their canonical id/product_id. Read that before PostgREST so heartbeat
+  // attribution does not repeatedly query landing_pages in Supabase.
+  const r2 = getCloudflareR2Bucket<R2LandingBucket>();
+  if (r2) {
+    try {
+      const key = r2LandingSnapshotKey(slug);
+      const metadata = await r2.head(key);
+      const version = metadata?.etag;
+      if (version) {
+        const versionedLocalKey = `${slug}:${version}`;
+        const now = Date.now();
+        const local = landingLookupCache.get(versionedLocalKey);
+        if (local && local.expiresAt > now) return local.value;
+        if (local) landingLookupCache.delete(versionedLocalKey);
+
+        const edgeValue = await readEdgeLandingIds(request, slug, version);
+        if (edgeValue) {
+          landingLookupCache.set(versionedLocalKey, { expiresAt: Date.now() + LANDING_LOOKUP_TTL_MS, value: edgeValue });
+          return edgeValue;
+        }
+
+        const object = await r2.get(key);
+        if (object) {
+          const payload = JSON.parse(await object.text()) as unknown;
+          const value = parseLandingIds(payload);
+          if (value) {
+            landingLookupCache.set(versionedLocalKey, { expiresAt: Date.now() + LANDING_LOOKUP_TTL_MS, value });
+            await writeEdgeLandingIds(request, slug, version, value, 31_536_000_000);
+            return value;
+          }
+        }
+      }
+    } catch {
+      // R2/cache failures retain the existing bounded Supabase fallback below.
+    }
+  }
+
   const now = Date.now();
   const cached = landingLookupCache.get(slug);
   if (cached && cached.expiresAt > now) return cached.value;
