@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { getCloudflareR2Bucket } from "@/lib/cloudflare-r2.server";
-import { legacyMediaKey, legacyMediaBucket, safeMediaKey, PUBLIC_MEDIA_BUCKETS } from "@/lib/r2-media";
+import { legacyMediaKey, legacyMediaBucket, safePublicMediaKey, PUBLIC_MEDIA_BUCKETS } from "@/lib/r2-media";
 import { readR2Image, R2_IMAGE_PLACEHOLDER } from "@/lib/r2";
 
 type R2ObjectLike = {
@@ -52,7 +52,7 @@ async function serveMedia(request: Request): Promise<Response> {
   const source = url.searchParams.get("src");
   const requestedBucket = rawKey ? rawKey.split("/")[0] : source ? legacyMediaBucket(source) : null;
   if (requestedBucket && !PUBLIC_MEDIA_BUCKETS.has(requestedBucket)) return response("Media bucket not allowed", 403, "private, no-store");
-  const key = rawKey ? safeMediaKey(rawKey) : source ? legacyMediaKey(source) : null;
+  const key = rawKey ? safePublicMediaKey(rawKey) : source ? legacyMediaKey(source) : null;
   if (!key) return response("Invalid media asset", 400, "private, no-store");
 
   const cache = (globalThis as typeof globalThis & { caches?: { default?: EdgeCache } }).caches?.default;
