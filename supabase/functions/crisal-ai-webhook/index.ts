@@ -247,21 +247,51 @@ Deno.serve(async (req) => {
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts,manual_override")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
-      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(3);
+      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(8);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
 
-    let sent = 0;
-    const processItem = async (item: any) => {
-      const nextAttempt = Number(item.attempts || 0) + 1;
+    // Claim a bounded batch first, then load order and item data in two shared reads.
+    // Conditional status updates prevent two overlapping cron invocations from claiming the same row.
+    const claimResults = await Promise.all((dueRows ?? []).map(async (item: any) => {
       const { data: claimed } = await admin.from("crisal_ai_call_queue")
         .update({ status: "sending", updated_at: new Date().toISOString() })
         .eq("id", item.id).in("status", ["pending", "retry"])
         .select("id").maybeSingle();
-      if (!claimed) return;
+      return claimed ? item : null;
+    }));
+    const claimedRows = claimResults.filter((item: any) => item !== null);
+    if (!claimedRows.length) return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent: 0, concurrency: 8 });
 
-      const { data: order } = await admin.from("orders")
+    const orderIds = [...new Set(claimedRows.map((item: any) => item.order_id))];
+    const [{ data: batchOrders, error: batchOrdersError }, { data: batchProducts, error: batchProductsError }] = await Promise.all([
+      admin.from("orders")
         .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,source,status")
-        .eq("id", item.order_id).maybeSingle();
+        .in("id", orderIds),
+      admin.from("order_items")
+        .select("order_id,product_name,quantity,price")
+        .in("order_id", orderIds),
+    ]);
+    const orderById = new Map((batchOrders ?? []).map((order: any) => [order.id, order]));
+    const productsByOrder = new Map<string, any[]>();
+    for (const product of batchProducts ?? []) {
+      const rows = productsByOrder.get(product.order_id) ?? [];
+      rows.push(product);
+      productsByOrder.set(product.order_id, rows);
+    }
+
+    let sent = 0;
+    const processItem = async (item: any) => {
+      const nextAttempt = Number(item.attempts || 0) + 1;
+      if (batchOrdersError || batchProductsError) {
+        await admin.from("crisal_ai_call_queue").update({
+          status: "retry",
+          next_attempt_at: new Date(Date.now() + 5 * 60000).toISOString(),
+          last_error: "Could not load batched order data; retrying safely.",
+          updated_at: new Date().toISOString(),
+        }).eq("id", item.id);
+        return;
+      }
+      const order = orderById.get(item.order_id) as any;
       if (!order || (!item.manual_override && (order.source !== "web" || order.status !== "web_pending"))) {
         await admin.from("crisal_ai_call_queue").update({ status: "skipped", last_error: "Order no longer eligible (status/source changed)", updated_at: new Date().toISOString() }).eq("id", item.id);
         return;
@@ -322,14 +352,9 @@ Deno.serve(async (req) => {
 
       }
 
-      const { data: products, error: productsError } = await admin.from("order_items")
-        .select("product_name,quantity,price").eq("order_id", order.id);
-      if (productsError) {
-        await admin.from("crisal_ai_call_queue").update({ status: "retry", next_attempt_at: new Date(Date.now() + 5 * 60000).toISOString(), last_error: "Could not read order items", updated_at: new Date().toISOString() }).eq("id", item.id);
-        return;
-      }
+      const products = productsByOrder.get(order.id) ?? [];
       const cartProducts: Array<{ product_name: string; product_price: string }> = [];
-      for (const p of products ?? []) {
+      for (const p of products) {
         const qty = Math.max(0, Math.min(50, Number(p.quantity) || 0));
         const price = Number(p.price);
         if (!p.product_name || qty < 1 || !Number.isFinite(price) || price <= 0) continue;
@@ -447,8 +472,9 @@ Deno.serve(async (req) => {
         }).eq("id", item.id);
       }
     };
-    // Conservative temporary cap: reduce provider pressure while diagnosing failed zero-duration calls.
-    await Promise.allSettled((dueRows ?? []).map((item: any) => processItem(item)));    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent });
+    // Eight concurrent calls is the initial safe ceiling; increase only after provider-side limits are confirmed.
+    await Promise.allSettled(claimedRows.map((item: any) => processItem(item)));
+    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent, processed: claimedRows.length, concurrency: 8 });
   }
 
   // Admin-only dashboard requests.
