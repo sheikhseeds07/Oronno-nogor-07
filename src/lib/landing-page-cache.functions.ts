@@ -19,7 +19,9 @@ function edgeCacheKey(slug: string): Request | null {
   try {
     const request = getRequest();
     if (!request?.url) return null;
-    const url = new URL(`/__oronno_edge_cache/landing-pages/${encodeURIComponent(slug)}?v=landing-v4`, request.url);
+    // A fixed synthetic host makes the Cache API key identical on both public domains.
+    // Cache API remains PoP-local; the host only removes needless hostname duplication.
+    const url = new URL(`https://oronno-shared-edge-cache.internal/__oronno_edge_cache/landing-pages/${encodeURIComponent(slug)}?v=landing-v5`);
     return new Request(url.toString(), { method: "GET" });
   } catch {
     return null;
