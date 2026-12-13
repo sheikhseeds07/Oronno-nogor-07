@@ -15,7 +15,7 @@ function loader(overrides = {}) {
   const modules = new Map();
   const sandbox = {
     URL, URLSearchParams, Request, Response, Headers, File, Blob, FormData, Uint8Array,
-    ArrayBuffer, ReadableStream, AbortSignal, TextEncoder, Promise,
+    ArrayBuffer, ReadableStream, AbortSignal, TextEncoder, Promise, crypto,
     console: new Proxy({}, { get: () => () => { throw new Error('Unexpected runtime logging'); } }),
     fetch: () => { throw new Error('Unexpected network request'); },
     ...overrides.globals,
@@ -154,7 +154,7 @@ function privateMediaHarness({ role = "admin", permission = false, object = { bo
   };
   const bucket = { get: async key => { reads++; assert.equal(key, "customer-care-media/123e4567-e89b-12d3-a456-426614174000/1-private.jpg"); return object; } };
   const l = loader({ imports: {
-    "@/lib/cloudflare-r2.server": { getCloudflareR2Bucket: () => bucket },
+    "@/lib/cloudflare-r2.server": { getCloudflarePrivateR2Bucket: () => bucket },
     "@/lib/personal-supabase/client": { LIVE_DATABASE_URL: "https://frtzlibogmethppqmhtr.supabase.co", LIVE_DATABASE_KEY: "demo-publishable" },
     "@/lib/rate-limit": { allowRequest: () => true },
     "@supabase/supabase-js": { createClient: () => db },
@@ -187,6 +187,45 @@ await checkAsync("private customer-care route rejects public assets and unsafe M
   const badMime = await h.get(privateMediaRequest());
   assert.equal(badMime.status, 415);
   assert.equal(h.reads(), 1);
+});
+check("private R2 binding never aliases the public image bucket", () => {
+  const publicBucket = { name: "public" }, privateBucket = { name: "private" };
+  const l = loader({ imports: { "cloudflare:workers": { env: { MEDIA_BUCKET: publicBucket, CUSTOMER_CARE_BUCKET: privateBucket } } } });
+  const bindings = l.load("src/lib/cloudflare-r2.server.ts");
+  assert.equal(bindings.getCloudflareR2Bucket(), publicBucket);
+  assert.equal(bindings.getCloudflarePrivateR2Bucket(), privateBucket);
+});
+function customerCareUploadHarness() {
+  const puts = [];
+  const privateBucket = {
+    put: async (key, bytes, options) => { puts.push({ key, bytes: bytes.byteLength, options }); },
+    delete: async () => {},
+  };
+  const publicBucket = { put: async () => { throw new Error("Complaint media must never use the public bucket"); } };
+  const l = loader({ imports: {
+    "@/lib/cloudflare-r2.server": {
+      getCloudflarePrivateR2Bucket: () => privateBucket,
+      getCloudflareR2Bucket: () => publicBucket,
+    },
+    "@/lib/rate-limit": { allowRequest: () => true },
+  } });
+  return { post: request => l.load("src/routes/api/customer-care/upload.ts").Route.server.handlers.POST({ request }), puts };
+}
+await checkAsync("new complaint uploads write only to the isolated private R2 bucket", async () => {
+  const h = customerCareUploadHarness();
+  const form = new FormData();
+  form.append("files", new File(["complaint-image"], "proof.png", { type: "image/png" }));
+  const response = await h.post(new Request("https://sheikhseeds.com/api/customer-care/upload", {
+    method: "POST", headers: { "cf-connecting-ip": "192.0.2.10" }, body: form,
+  }));
+  assert.equal(response.status, 200);
+  const payload = await response.json();
+  assert.equal(payload.success, true);
+  assert.equal(payload.attachments.length, 1);
+  assert.match(payload.attachments[0].path, /^customer-care-media\\//);
+  assert.equal(h.puts.length, 1);
+  assert.match(h.puts[0].key, /^customer-care-media\\//);
+  assert.equal(h.puts[0].options.httpMetadata.cacheControl, "private, no-store");
 });
 await checkAsync('retired backfill does no SDK or network work', async () => {
   const retired = load('src/routes/api/internal/r2-backfill.ts').Route.server.handlers;
