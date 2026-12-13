@@ -57,7 +57,7 @@ export const Route = createFileRoute("/api/admin/customer-care/media")({
 
         const [{ data: roles, error: roleError }, { data: permissions, error: permissionError }] = await Promise.all([
           db.from("user_roles").select("role").eq("user_id", userId),
-          db.from("employee_permissions").select("customer_care").eq("user_id", userId).maybeSingle(),
+          (db as any).from("employee_permissions").select("customer_care").eq("user_id", userId).maybeSingle(),
         ]);
         if (roleError || permissionError) return json({ error: "Authorization check failed" }, 403);
         const roleNames = (roles ?? []).map((row) => String(row.role));
