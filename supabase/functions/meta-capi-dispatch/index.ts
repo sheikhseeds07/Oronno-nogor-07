@@ -60,8 +60,13 @@ Deno.serve(async (req: Request) => {
 
   if(event.event_name==="Purchase") {
     if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(event.event_id)) return response({ok:false,error:"invalid_order_id"},400);
-    const {data:order,error}=await db.from("orders").select("id,total").eq("id",event.event_id).maybeSingle();
+    const {data:order,error}=await db.from("orders")
+      .select("id,total,source,marketing_source,originated_from_import,originated_from_incomplete")
+      .eq("id",event.event_id).maybeSingle();
     if(error||!order) return response({ok:false,error:"order_not_found"},404);
+    if(order.source!=="web"||order.marketing_source!=="facebook_ads"||order.originated_from_import===true||order.originated_from_incomplete===true) {
+      return response({ok:false,error:"order_not_attributed_to_facebook_ads"},403);
+    }
     const value=Number(event.custom_data?.value);
     if(!Number.isFinite(value)||Math.abs(value-Number(order.total))>0.01) return response({ok:false,error:"order_value_mismatch"},400);
   }
