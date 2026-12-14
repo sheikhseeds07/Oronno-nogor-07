@@ -6,22 +6,36 @@ type Props = { eager?: boolean };
 
 function loadScript() {
   if (typeof window === "undefined") return;
-  const existing = document.querySelector('script[data-oronno-fb-pixel="1"]');
-  if (existing) return;
-  const inject = () => {
-    if (document.querySelector('script[data-oronno-fb-pixel="1"]')) return;
-    const script = document.createElement("script");
-    script.async = true;
-    script.dataset.oronnoFbPixel = "1";
-    script.src = "https://connect.facebook.net/en_US/fbevents.js";
-    script.addEventListener("load", () => window.dispatchEvent(new Event("oronno:fb-pixel-ready")), { once: true });
-    document.head.appendChild(script);
-  };
-  const idle = (window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  if (typeof idle === "function") idle(inject, { timeout: 2500 });
-  else window.setTimeout(inject, 1200);
-}
 
+  const dispatchReady = () => {
+    window.dispatchEvent(new Event("oronno:fb-pixel-ready"));
+  };
+  const loadedFbq = (window as unknown as { fbq?: { callMethod?: unknown } }).fbq;
+  if (typeof loadedFbq === "function" && typeof loadedFbq.callMethod === "function") {
+    dispatchReady();
+    return;
+  }
+
+  const existing = document.querySelector<HTMLScriptElement>('script[data-oronno-fb-pixel="1"]');
+  if (existing) {
+    // The script may have been inserted by an earlier mount. Reattach the
+    // readiness listener instead of silently returning and stranding events.
+    existing.addEventListener("load", dispatchReady, { once: true });
+    return;
+  }
+
+  const script = document.createElement("script");
+  script.async = true;
+  script.dataset.oronnoFbPixel = "1";
+  script.src = "https://connect.facebook.net/en_US/fbevents.js";
+  script.addEventListener("load", dispatchReady, { once: true });
+  script.addEventListener("error", () => {
+    console.warn("[Meta Pixel] Browser library failed to load; queued events will remain available for retry.");
+  }, { once: true });
+  // Load immediately. Deferring to idle time can leave Test Events sessions
+  // showing only server events while the browser queue has not been flushed.
+  document.head.appendChild(script);
+}
 function initPixel(pixelId: string) {
   const w = window as unknown as Record<string, any>;
   if (!w.fbq) {
