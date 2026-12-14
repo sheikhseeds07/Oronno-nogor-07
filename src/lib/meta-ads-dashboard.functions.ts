@@ -134,7 +134,13 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
         };
       }
 
-      throw liveError;
+      return {
+        connected: false,
+        configured: true,
+        error: liveError instanceof Error ? liveError.message : "Meta Ads service temporarily unavailable",
+        accountOptions,
+        selectedAccountKey: data.accountKey,
+      };
     }
 
     const insight = insightsJson?.data?.[0] ?? {};
