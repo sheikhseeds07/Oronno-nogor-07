@@ -19,6 +19,49 @@ const normalizeBdPhoneServer = (value: string) => {
 };
 const ORDER_DEVICE_COOKIE = "hng-device-id";
 
+async function saveLandingIntentTracking(input: {
+  intentId: string;
+  fbp?: string | null;
+  fbc?: string | null;
+  userAgent?: string | null;
+  sourceUrl?: string | null;
+  marketingSource?: string | null;
+}): Promise<boolean> {
+  const secret = process.env["LANDING_PURCHASE_DISPATCH_SECRET"]?.trim() ?? "";
+  if (!secret) {
+    logger.error("[landing intent tracking] private dispatch secret is not configured");
+    return false;
+  }
+  try {
+    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/landing-intent-tracking`, {
+      method: "POST",
+      headers: {
+        apikey: LIVE_DATABASE_KEY,
+        "Content-Type": "application/json",
+        "x-landing-dispatch-secret": secret,
+      },
+      body: JSON.stringify({
+        intent_id: input.intentId,
+        fbp: input.fbp ?? null,
+        fbc: input.fbc ?? null,
+        user_agent: input.userAgent ?? null,
+        source_url: input.sourceUrl ?? null,
+        marketing_source: input.marketingSource ?? null,
+      }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    const result = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || result?.ok !== true) {
+      logger.error("[landing intent tracking] private tracking rejected", result?.error ?? `HTTP ${response.status}`);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    logger.error("[landing intent tracking] private tracking request failed", error);
+    return false;
+  }
+}
+
 async function dispatchLandingPurchase(intentId: string, orderId: string): Promise<boolean> {
   const secret = process.env["LANDING_PURCHASE_DISPATCH_SECRET"]?.trim() ?? "";
   if (!secret) {
@@ -309,19 +352,16 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" }).in
     throw new Error(error.message || "Checkout intent create failed");
   }
   if (!intentId || typeof intentId !== "string") throw new Error("Checkout intent create failed");
-  // Keep ad-click details so a timer-finalized order still sends an attributable Purchase.
-  try {
-    await supabaseAdmin.rpc("set_landing_intent_tracking" as never, {
-      p_intent_id: intentId,
-      p_fbp: data.fbp ?? null,
-      p_fbc: data.fbc ?? null,
-      p_user_agent: getRequestHeader("user-agent") ?? null,
-      p_source_url: data.source_url ?? null,
-      p_marketing_source: data.marketing_source ?? null,
-    } as never);
-  } catch (e) {
-    logger.error("[createLandingCheckoutIntent] tracking save failed:", e);
-  }
+  // Persist ad-click details through the private service-role bridge so the
+  // public checkout request never needs EXECUTE on the privileged tracking RPC.
+  await saveLandingIntentTracking({
+    intentId,
+    fbp: data.fbp,
+    fbc: data.fbc,
+    userAgent: getRequestHeader("user-agent") ?? null,
+    sourceUrl: data.source_url,
+    marketingSource: data.marketing_source,
+  });
   return { id: intentId };
 });
 
@@ -448,13 +488,14 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       p_alternative_phone: data.alternative_phone ?? null,
     } as never);
     if (error || !intentId || typeof intentId !== "string") throw new Error(error?.message || "Checkout intent create failed");
-    try {
-      await supabaseAdmin.rpc("set_landing_intent_tracking" as never, {
-        p_intent_id: intentId, p_fbp: data.fbp ?? null, p_fbc: data.fbc ?? null,
-        p_user_agent: getRequestHeader("user-agent") ?? null, p_source_url: data.source_url ?? null,
-      p_marketing_source: data.marketing_source ?? null,
-      } as never);
-    } catch (e) { logger.error("[createHomeCheckoutIntent] tracking save failed:", e); }
+    await saveLandingIntentTracking({
+      intentId,
+      fbp: data.fbp,
+      fbc: data.fbc,
+      userAgent: getRequestHeader("user-agent") ?? null,
+      sourceUrl: data.source_url,
+      marketingSource: data.marketing_source,
+    });
     return { id: intentId };
   });
 

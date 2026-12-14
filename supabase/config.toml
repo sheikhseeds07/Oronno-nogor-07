@@ -1,1 +1,4 @@
 project_id = "frtzlibogmethppqmhtr"
+
+[functions.landing-intent-tracking]
+verify_jwt = false
