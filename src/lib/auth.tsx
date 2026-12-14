@@ -33,6 +33,20 @@ function isStaffRoute() {
   return path === "/login" || path === "/admin" || path.startsWith("/admin/");
 }
 
+async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<T>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Staff access verification timed out")), timeoutMs);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 async function withRetry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
   let lastError: unknown;
   for (let i = 0; i < attempts; i++) {
@@ -102,11 +116,14 @@ async function loadStaff(s: Session | null, force = false) {
     // Share one in-flight access lookup across concurrent auth bootstrap events.
     let request = staffAccessRequests.get(s.user.id);
     if (!request) {
+      // A stalled PostgREST/RPC request must not leave the admin shell
+      // rendering an empty dashboard forever. A timed-out refresh falls back
+      // to the last verified access snapshot in the catch block below.
       request = withRetry(async () => {
-        const result = await staffSupabase.rpc("get_my_staff_access");
+        const result = await withTimeout(staffSupabase.rpc("get_my_staff_access"), 5000);
         if (result.error) throw result.error;
         return result;
-      });
+      }, 2);
       staffAccessRequests.set(s.user.id, request);
       void request.finally(() => {
         if (staffAccessRequests.get(s.user.id) === request) staffAccessRequests.delete(s.user.id);
