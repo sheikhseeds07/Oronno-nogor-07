@@ -23,10 +23,13 @@ export function MetaAdsResultCard({ range, accountKey, onAccountChange }: Props)
   const snapshotKey=`meta-ads-result-v1:${user?.id??"unknown"}:${accountKey}:${range.from}:${range.to}`;
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState("");
   const requestId = useRef(0);
 
   const load = async (forceRefresh = false) => {
     const id = ++requestId.current;
+    if (forceRefresh) { setRefreshing(true); setRefreshError(""); }
     if (!data?.connected) setLoading(true);
     try {
       const result = accountKey === "all"
@@ -49,9 +52,12 @@ export function MetaAdsResultCard({ range, accountKey, onAccountChange }: Props)
         : await fetchAds({ data: { ...range, accountKey, forceRefresh } });
       if (id === requestId.current && (result?.connected || !readMetaSessionSnapshot(snapshotKey)?.connected)) { setData(result); writeMetaSessionSnapshot(snapshotKey,result); }
     } catch (error) {
-      if (id === requestId.current && !readMetaSessionSnapshot(snapshotKey)?.connected) setData({ connected: false, error: error instanceof Error ? error.message : "Meta Ads data unavailable" });
+      if (id === requestId.current) {
+        if (!readMetaSessionSnapshot(snapshotKey)?.connected) setData({ connected: false, error: error instanceof Error ? error.message : "Meta Ads data unavailable" });
+        if (forceRefresh) setRefreshError(error instanceof Error ? error.message : "Meta Ads refresh failed");
+      }
     } finally {
-      if (id === requestId.current) setLoading(false);
+      if (id === requestId.current) { setLoading(false); setRefreshing(false); }
     }
   };
 
