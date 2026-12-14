@@ -361,6 +361,7 @@ export const finalizeLandingCheckoutIntent = createServerFn({ method: "POST" }).
     }
   }
 
+  const marketingSource = await getOrderMarketingSource(orderId);
   return { id: orderId, marketing_source: marketingSource };
 });
 
