@@ -184,9 +184,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
       });
       trackPurchase(
         items.map((i) => ({ id: String(i.id), name: i.name, price: i.price, quantity: i.quantity })),
-        total,
-        order.id,
-      );
+        total, order.id, order.marketing_source);
       toast.success("অর্ডার সফল!");
       navigate({ to: "/order/$id", params: { id: order.id } });
     } catch (err) {
