@@ -56,6 +56,9 @@ export function FacebookPixel({ eager = true }: Props) {
 
       captureMarketingSource();
       const pageView = () => {
+        // Capture ad/referrer attribution on every SPA navigation before the
+        // route can drop query parameters; the first paid touch stays durable.
+        captureMarketingSource();
         const path = window.location.pathname + window.location.search;
         if (window.location.pathname.startsWith("/admin") || path === lastPath) return;
         lastPath = path;
