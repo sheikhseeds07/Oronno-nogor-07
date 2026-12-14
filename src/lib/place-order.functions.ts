@@ -102,6 +102,8 @@ type Input = z.infer<typeof InputSchema>;
 const LandingOrderInputSchema = InputSchema.extend({ landing_slug: z.string().min(1).max(200) });
 
 
+type OrderMarketingSource = "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown";
+
 function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" | "tiktok_ads" | "organic" | null {
   if (!rawUrl) return null;
   try {
@@ -114,18 +116,17 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
     if (params.has("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
     if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
     const host = url.hostname.toLowerCase();
-    if (/(^|\\.)tiktok\\.com$/.test(host)) return "organic";
-    if (/(^|\\.)((facebook|fb|instagram)\\.com|fb\\.me)$/.test(host)) return "organic";
-    if (/(^|\\.)(google|bing|yahoo|duckduckgo)\\./.test(host)) return "organic";
+    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
+    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
   } catch { /* A missing or invalid URL is not fatal. */ }
   return null;
 }
 
-function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string | null): "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown" {
-  // A classified client value is strongest; then inspect the original URL.
-  if (inputSource === "facebook_ads" || inputSource === "tiktok_ads" || inputSource === "organic" || inputSource === "direct") return inputSource;
+function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string | null): OrderMarketingSource {
+  // An explicit paid click ID/UTM or a known search/platform referrer overrides stale client attribution.
   const fromUrl = classifyMarketingSourceFromUrl(sourceUrl);
   if (fromUrl) return fromUrl;
+  if (inputSource === "facebook_ads" || inputSource === "tiktok_ads" || inputSource === "organic" || inputSource === "direct") return inputSource;
   // Keep the durable first-visit attribution ahead of platform click-id cookies:
   // both networks' cookies can coexist after a customer visits multiple ads.
   const saved = getCookie("_oronno_marketing_source_v2");
@@ -135,7 +136,7 @@ function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string 
   return "unknown";
 }
 
-async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null): Promise<string> {
+async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null): Promise<OrderMarketingSource> {
   const marketingSource = resolveMarketingSource(inputSource, sourceUrl);
   const { error } = await supabaseAdmin.from("orders").update({ marketing_source: marketingSource }).eq("id", orderId);
   if (error) {
@@ -143,6 +144,20 @@ async function saveOrderMarketingSource(orderId: string, inputSource?: string | 
     return "unknown";
   }
   return marketingSource;
+}
+
+async function getOrderMarketingSource(orderId: string): Promise<OrderMarketingSource> {
+  const { data, error } = await supabaseAdmin.from("orders")
+    .select("source,marketing_source,originated_from_import,originated_from_incomplete,total")
+    .eq("id", orderId).maybeSingle();
+  if (error || !data || data.source !== "web" || data.originated_from_import === true
+    || data.originated_from_incomplete === true || Number(data.total ?? 0) <= 0) {
+    if (error) logger.error("[order attribution] finalized order source lookup failed:", error.message);
+    return "unknown";
+  }
+  const source = data.marketing_source;
+  return source === "facebook_ads" || source === "tiktok_ads" || source === "organic" || source === "direct"
+    ? source : "unknown";
 }
 
 type LandingAddon = { product_id?: string | null; name?: string; price?: number; delivery_fee?: number | null };
@@ -302,6 +317,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" }).in
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
       p_source_url: data.source_url ?? null,
+      p_marketing_source: data.marketing_source ?? null,
     } as never);
   } catch (e) {
     logger.error("[createLandingCheckoutIntent] tracking save failed:", e);
@@ -345,7 +361,7 @@ export const finalizeLandingCheckoutIntent = createServerFn({ method: "POST" }).
     }
   }
 
-  return { id: orderId };
+  return { id: orderId, marketing_source: marketingSource };
 });
 
 
@@ -380,7 +396,8 @@ export const finalizeHomeCheckoutIntent = createServerFn({ method: "POST" })
         logger.error("[finalizeHomeCheckoutIntent] CAPI dispatch failed: private dispatch rejected");
       }
     }
-    return { id: orderId };
+    const marketingSource = await getOrderMarketingSource(orderId);
+    return { id: orderId, marketing_source: marketingSource };
   });
 
 
@@ -434,6 +451,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       await supabaseAdmin.rpc("set_landing_intent_tracking" as never, {
         p_intent_id: intentId, p_fbp: data.fbp ?? null, p_fbc: data.fbc ?? null,
         p_user_agent: getRequestHeader("user-agent") ?? null, p_source_url: data.source_url ?? null,
+      p_marketing_source: data.marketing_source ?? null,
       } as never);
     } catch (e) { logger.error("[createHomeCheckoutIntent] tracking save failed:", e); }
     return { id: intentId };
@@ -589,7 +607,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     }
   } catch (e) { logger.error("[placeOrder] CAPI dispatch failed:", e); }
 
-  return { id: orderId };
+  return { id: orderId, marketing_source: marketingSource };
 });
 
 export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidator((input) => LandingOrderInputSchema.parse(input)).handler(async ({ data }) => {
@@ -651,6 +669,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
       p_source_url: data.source_url ?? null,
+      p_marketing_source: data.marketing_source ?? null,
     } as never);
   } catch (e) {
     logger.error("[placeLandingOrder] tracking save failed:", e);
@@ -684,5 +703,5 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     }
   } catch (e) { logger.error("[placeLandingOrder] CAPI dispatch failed:", e); }
 
-  return { id: orderId };
+  return { id: orderId, marketing_source: marketingSource };
 });
