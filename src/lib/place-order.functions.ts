@@ -700,5 +700,5 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     }
   } catch (e) { logger.error("[placeLandingOrder] CAPI dispatch failed:", e); }
 
-  return { id: orderId };
+  return { id: orderId, marketing_source: marketingSource };
 });
