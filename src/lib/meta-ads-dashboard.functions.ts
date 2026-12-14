@@ -156,8 +156,9 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
     const spendingCap = Number.isFinite(capRaw) && capRaw > 0 ? capRaw / 100 : null;
     const spendingLimit = spendingCap == null ? null : Math.max(0, spendingCap - amountSpent);
 
-    return {
+    const snapshot = {
       connected: true,
+      configured: true,
       accountOptions,
       selectedAccountKey: data.accountKey,
       accountName: accountJson.name || cfg.account_name || "Meta Ad Account",
@@ -176,6 +177,18 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
       purchaseActionType: purchaseAction?.action_type || null,
       fetchedAt: new Date().toISOString(),
     };
+    // Keep a one-day rolling snapshot so temporary Meta Graph/API outages do not
+    // make a configured account appear disconnected on the dashboard.
+    try {
+      await db.from("meta_ads_cache").upsert({
+        cache_key: `meta_dashboard|${accountId}|${since}|${until}`,
+        payload: snapshot,
+        fetched_at: snapshot.fetchedAt,
+      }, { onConflict: "cache_key" });
+    } catch {
+      // Cache persistence is best-effort; never block live dashboard results.
+    }
+    return snapshot;
   });
 
 
