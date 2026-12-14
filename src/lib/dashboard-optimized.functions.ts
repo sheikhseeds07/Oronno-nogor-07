@@ -118,7 +118,7 @@ async function fetchMetaSpendAsync(accountId: string, since: string, until: stri
   throw new Error(`Meta async report still processing (${status || "unknown status"})`);
 }
 
-async function getMetaProfitData(from: string, to: string) {
+async function getMetaProfitData(from: string, to: string, refreshLive = true) {
   const defaults = {
     dollarRate: 122,
     courierCostPerOrder: 50,
@@ -165,6 +165,18 @@ async function getMetaProfitData(from: string, to: string) {
     const base = `https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}`;
     const auth = `access_token=${encodeURIComponent(String(cfg.access_token).trim())}`;
     let lastError: Error | null = null;
+
+    if (!refreshLive) {
+      const { data: cached } = await db.from("meta_ads_cache")
+        .select("payload,fetched_at")
+        .eq("cache_key", cacheKey)
+        .maybeSingle();
+      const fetchedAt = cached?.fetched_at ? new Date(cached.fetched_at).getTime() : 0;
+      if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && Date.now() - fetchedAt <= 30 * 60_000) {
+        return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
+      }
+      return { spend: 0, cached: false, error: "Meta spend is refreshing" };
+    }
 
     for (let attempt = 0; attempt < 3; attempt++) {
       const controller = new AbortController();
@@ -247,6 +259,17 @@ async function getMetaProfitData(from: string, to: string) {
     cached: accountSpend.some((item) => item.cached), accountName, error: null as string | null,
   };
 }
+
+export const getMetaProfitSnapshot = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ from: z.string().datetime(), to: z.string().datetime() }).parse(input))
+  .handler(async ({ data, context }) => {
+    const role = await supabaseAdmin.from("user_roles").select("role")
+      .eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+    return getMetaProfitData(data.from, data.to, true);
+  });
 
 /**
  * Rebuild cancellation attribution from the persistent cancellation log.
@@ -846,7 +869,7 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     const [summaryR, confirmedCountR, metaProfitR] = await Promise.allSettled([
       getCachedDashboardSummary(db, data.from, data.to),
       db.rpc("dashboard_confirmed_order_count", { p_from: data.from, p_to: data.to }),
-      getMetaProfitData(data.from, data.to),
+      getMetaProfitData(data.from, data.to, false),
     ]);
 
     const summaryResult = summaryR.status === "fulfilled" ? summaryR.value : null;
