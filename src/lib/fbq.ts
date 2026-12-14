@@ -144,7 +144,7 @@ export function flushFbqQueue() {
   writeQueue(remaining);
 }
 
-export function fbqTrack(event: string, params?: Record<string, unknown>, eventID?: string) {
+export function fbqTrack(event: string, params?: Record<string, unknown>, eventID?: string, verifiedPurchaseSource?: MarketingSource) {
   const now = Date.now();
   const signature = `${event}:${JSON.stringify(params ?? {})}`;
   const recent = recentEvents.get(signature);
@@ -153,7 +153,7 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   const id = eventID ?? uuid();
   // A Purchase belongs to exactly one paid network. Never let a normal web
   // order reach Meta, and never let a TikTok-attributed order reach Meta Pixel.
-  const purchaseSource = event === "Purchase" ? getFbContext().marketing_source : null;
+  const purchaseSource = event === "Purchase" ? verifiedPurchaseSource ?? null : null;
   if (event === "Purchase" && purchaseSource !== "facebook_ads" && purchaseSource !== "tiktok_ads") return id;
   if (inFlight.has(id) || readSentIds().includes(id)) return id;
   inFlight.add(id);
@@ -202,7 +202,7 @@ export function trackLead(params?: Record<string, unknown>) { return fbqTrack("L
  * Called only after a successful order response. The order UUID is passed
  * unchanged as Meta eventID and matches the server CAPI event_id.
  */
-export function trackPurchase(items: PixelItem[], value: number, eventID?: string) {
+export function trackPurchase(items: PixelItem[], value: number, eventID?: string, marketingSource?: MarketingSource) {
   const id = eventID ?? uuid();
   const params = {
     content_ids: items.map((i) => i.id),
@@ -212,5 +212,7 @@ export function trackPurchase(items: PixelItem[], value: number, eventID?: strin
     value: Number(value.toFixed(2)),
     currency: "BDT",
   };
-  return fbqTrack("Purchase", params, id);
+  // The server's saved order attribution is authoritative for Purchase routing.
+  if (marketingSource !== "facebook_ads" && marketingSource !== "tiktok_ads") return id;
+  return fbqTrack("Purchase", params, id, marketingSource);
 }
