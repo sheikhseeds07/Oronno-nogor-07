@@ -167,15 +167,6 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
     const base = `https://graph.facebook.com/${version}/act_${encodeURIComponent(accountId)}`;
     const auth = `access_token=${encodeURIComponent(token)}`;
     const timeRange = encodeURIComponent(JSON.stringify({ since, until }));
-    const cacheKey = `meta_dashboard|${accountId}|${since}|${until}`;
-    const cacheDb = supabaseAdmin as any;
-    const { data: cachedSnapshot } = await cacheDb.from("meta_ads_cache").select("payload,fetched_at").eq("cache_key", cacheKey).maybeSingle();
-    const cachedAt = cachedSnapshot?.fetched_at ? new Date(cachedSnapshot.fetched_at).getTime() : 0;
-    const cachedAge = Date.now() - cachedAt;
-    if (!data.forceRefresh && cachedSnapshot?.payload?.connected === true && Number.isFinite(cachedAge) && cachedAge >= 0 && cachedAge < 90_000) {
-      return { ...cachedSnapshot.payload, accountOptions, selectedAccountKey: data.accountKey, connected: true, cached: true, fetchedAt: cachedSnapshot.payload.fetchedAt || cachedSnapshot.fetched_at };
-    }
-
     let accountJson: any;
     let insightsJson: any;
     try {
@@ -211,23 +202,6 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
       accountJson = accountResult;
       insightsJson = insightsResult;
     } catch (liveError) {
-      // Migration-safe fallback: the restored DB already contains successful
-      // Meta dashboard snapshots. Do not show "not connected" just because a
-      // live Graph request or an old Edge Function is temporarily unavailable.
-      const cached = cachedSnapshot;
-
-      if (cached?.payload?.connected) {
-        return {
-          ...cached.payload,
-          accountOptions,
-          selectedAccountKey: data.accountKey,
-          connected: true,
-          cached: true,
-          fetchedAt: cached.payload.fetchedAt || cached.fetched_at,
-          liveError: liveError instanceof Error ? liveError.message : "Meta live request unavailable",
-        };
-      }
-
       return {
         connected: false,
         configured: true,
@@ -278,17 +252,6 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
       purchaseActionType: purchaseAction?.action_type || null,
       fetchedAt: new Date().toISOString(),
     };
-    // Keep a one-day rolling snapshot so temporary Meta Graph/API outages do not
-    // make a configured account appear disconnected on the dashboard.
-    try {
-      await (supabaseAdmin as any).from("meta_ads_cache").upsert({
-        cache_key: `meta_dashboard|${accountId}|${since}|${until}`,
-        payload: snapshot,
-        fetched_at: snapshot.fetchedAt,
-      }, { onConflict: "cache_key" });
-    } catch {
-      // Cache persistence is best-effort; never block live dashboard results.
-    }
     return snapshot;
   });
 
