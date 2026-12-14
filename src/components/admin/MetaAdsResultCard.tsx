@@ -21,8 +21,8 @@ export function MetaAdsResultCard({ range, accountKey, onAccountChange }: Props)
   const { permissions, user } = useAuth();
   const fetchAds = useServerFn(getMetaAdsDashboard);
   const snapshotKey=`meta-ads-result-v1:${user?.id??"unknown"}:${accountKey}:${range.from}:${range.to}`;
-  const [data, setData] = useState<any>(() => readMetaSessionSnapshot(snapshotKey));
-  const [loading, setLoading] = useState(() => !readMetaSessionSnapshot(snapshotKey)?.connected);
+  const [data, setData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const requestId = useRef(0);
 
   const load = async (forceRefresh = false) => {
@@ -47,9 +47,9 @@ export function MetaAdsResultCard({ range, accountKey, onAccountChange }: Props)
             return { ...first, connected: true, accountName: "All ad account", accountId: null, spend, purchases, costPerPurchase: purchases > 0 ? spend / purchases : 0, spendingLimit, spendingCap: first.spendingCap == null || second.spendingCap == null ? null : Number(first.spendingCap) + Number(second.spendingCap), accountAmountSpent: Number(first.accountAmountSpent || 0) + Number(second.accountAmountSpent || 0), selectedAccountKey: "all", combinedAccounts: true };
           })()
         : await fetchAds({ data: { ...range, accountKey, forceRefresh } });
-      if (id === requestId.current) { setData(result); writeMetaSessionSnapshot(snapshotKey,result); }
+      if (id === requestId.current && (result?.connected || !readMetaSessionSnapshot(snapshotKey)?.connected)) { setData(result); writeMetaSessionSnapshot(snapshotKey,result); }
     } catch (error) {
-      if (id === requestId.current && !data?.connected) setData({ connected: false, error: error instanceof Error ? error.message : "Meta Ads data unavailable" });
+      if (id === requestId.current && !readMetaSessionSnapshot(snapshotKey)?.connected) setData({ connected: false, error: error instanceof Error ? error.message : "Meta Ads data unavailable" });
     } finally {
       if (id === requestId.current) setLoading(false);
     }
