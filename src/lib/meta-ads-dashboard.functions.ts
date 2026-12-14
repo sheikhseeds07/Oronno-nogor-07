@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 
-const RangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime(), accountKey: z.enum(["meta_ad_account", "meta_ad_account_2"]).default("meta_ad_account") });
+const RangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime(), accountKey: z.enum(["meta_ad_account", "meta_ad_account_2"]).default("meta_ad_account"), forceRefresh: z.boolean().optional().default(false) });
 
 type MetaConfig = {
   access_token?: string;
@@ -149,6 +149,14 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
     const base = `https://graph.facebook.com/${version}/act_${encodeURIComponent(accountId)}`;
     const auth = `access_token=${encodeURIComponent(token)}`;
     const timeRange = encodeURIComponent(JSON.stringify({ since, until }));
+    const cacheKey = `meta_dashboard|${accountId}|${since}|${until}`;
+    const cacheDb = supabaseAdmin as any;
+    const { data: cachedSnapshot } = await cacheDb.from("meta_ads_cache").select("payload,fetched_at").eq("cache_key", cacheKey).maybeSingle();
+    const cachedAt = cachedSnapshot?.fetched_at ? new Date(cachedSnapshot.fetched_at).getTime() : 0;
+    const cachedAge = Date.now() - cachedAt;
+    if (!data.forceRefresh && cachedSnapshot?.payload?.connected === true && Number.isFinite(cachedAge) && cachedAge >= 0 && cachedAge < 90_000) {
+      return { ...cachedSnapshot.payload, accountOptions, selectedAccountKey: data.accountKey, connected: true, cached: true, fetchedAt: cachedSnapshot.payload.fetchedAt || cachedSnapshot.fetched_at };
+    }
 
     let accountJson: any;
     let insightsJson: any;
@@ -188,13 +196,7 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
       // Migration-safe fallback: the restored DB already contains successful
       // Meta dashboard snapshots. Do not show "not connected" just because a
       // live Graph request or an old Edge Function is temporarily unavailable.
-      const key = `meta_dashboard|${accountId}|${since}|${until}`;
-      const cacheDb = supabaseAdmin as any;
-      const { data: cached } = await cacheDb
-        .from("meta_ads_cache")
-        .select("payload,fetched_at")
-        .eq("cache_key", key)
-        .maybeSingle();
+      const cached = cachedSnapshot;
 
       if (cached?.payload?.connected) {
         return {
