@@ -148,6 +148,7 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true, a
   const courierCostPerOrder = Math.max(0, Number(primaryCfg.courier_cost_per_order) || defaults.courierCostPerOrder);
   const cancelRate = Math.min(100, Math.max(0, Number(primaryCfg.cancel_rate ?? primaryCfg.return_rate) || defaults.cancelRate));
   const accountName = accountKey === "all" ? "All ad account" : String(primaryCfg.account_name || (accountKey === "meta_ad_account" ? "Ad Account 1" : "Ad Account 2"));
+
   if (selected.length !== accountKeys.length || selected.some((row: any) => !row.is_active || !row.config?.access_token || !(row.config?.ad_account_id || row.config?.account_id))) {
     return {
       ...defaults, dollarRate, courierCostPerOrder, cancelRate, accountName,
@@ -296,7 +297,8 @@ export const getMetaProfitSnapshot = createServerFn({ method: "POST" })
  * Rebuild cancellation attribution from the persistent cancellation log.
  * The dashboard RPC can lag behind the live schema, so the dashboard reads
  * this append-only history directly and keeps confirmation numbers untouched.
- */async function fetchAllActionEvents(db: any, action: string, from: string, to: string, actorId?: string) {
+ */
+async function fetchAllActionEvents(db: any, action: string, from: string, to: string, actorId?: string) {
   const pageSize = 1000;
   const all: any[] = [];
   for (let offset = 0; ; offset += pageSize) {
@@ -445,7 +447,8 @@ async function getLiveEmployeeCancellationPerformance(from: string, to: string, 
         cancelIds.length ? fetchRowsByIds(db, "order_cancellation_history", "order_id,source,cancelled_at", cancelIds, "order_id") : Promise.resolve([]),
       ]);
 
-      const sourceByOrder = new Map<string, string>();      for (const row of ordersRows) sourceByOrder.set(String(row.id), isMassageOrder(row) ? "__import__" : String(row.source ?? "").toLowerCase());
+      const sourceByOrder = new Map<string, string>();
+      for (const row of ordersRows) sourceByOrder.set(String(row.id), isMassageOrder(row) ? "__import__" : String(row.source ?? "").toLowerCase());
       for (const row of deletedRows) {
         if (!sourceByOrder.has(String(row.id))) {
           const data = row?.order_data && typeof row.order_data === "object" ? row.order_data : {};
@@ -593,4 +596,432 @@ export const getEmployeeMetricOrders = createServerFn({ method: "POST" })
       .filter((id) => filteredIds.includes(id))
       .map((id) => byId.get(id))
       .filter(Boolean);
+  });
+
+export const bulkUpdateEmployeeMetricOrders = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => EmployeeMetricStatusSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const role = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .in("role", ["admin", "super_admin", "employee"])
+      .limit(1);
+    if (role.error) throw new Error(role.error.message);
+    const roles = (role.data ?? []).map((r: any) => String(r.role));
+    const isAdminRole = roles.includes("admin") || roles.includes("super_admin");
+    if (!isAdminRole) throw new Error("Forbidden");
+
+    const db = supabaseAdmin as any;
+    const { data: existing, error: existingError } = await db
+      .from("orders")
+      .select("id")
+      .in("id", data.orderIds);
+    if (existingError) throw new Error(existingError.message);
+
+    const existingIds = new Set((existing ?? []).map((o: any) => String(o.id)));
+    const archivedIds = data.orderIds.filter((id) => !existingIds.has(id));
+
+    if (archivedIds.length) {
+      for (const id of archivedIds) {
+        const { error } = await db.rpc("restore_deleted_order", { p_id: id, p_status: data.status });
+        if (error) throw new Error(error.message);
+      }
+    }
+
+    const liveIds = data.orderIds.filter((id) => existingIds.has(id));
+    if (liveIds.length) {
+      const { error } = await db.from("orders").update({ status: data.status, updated_at: new Date().toISOString() }).in("id", liveIds);
+      if (error) throw new Error(error.message);
+    }
+
+    return { updated: data.orderIds.length };
+  });
+
+export const getEmployeeLiveProcessingCounts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .in("role", ["admin", "super_admin", "employee"])
+      .limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+
+    // The caller's JWT is forwarded to Supabase, so direct table reads are
+    // intentionally restricted by RLS to that employee's own web_pending rows.
+    // Use the narrowly-scoped RPC, which validates the caller's dashboard
+    // permission and returns aggregate counts only (never order/customer data).
+    const { data, error } = await (supabaseAdmin as any).rpc("get_employee_live_processing_counts");
+    if (error) throw new Error(error.message);
+    return (data ?? []).map((row: any) => ({
+      user_id: String(row.user_id),
+      name: row.name ?? "Unknown",
+      live_processing: Number(row.live_processing ?? 0),
+    }));
+  });
+
+export const getWebProcessingOrderCount = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await supabaseAdmin
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .in("role", ["admin", "super_admin", "employee"])
+      .limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+
+    // Total Processing must match the live Order List Processing queue.
+    // Count every order currently in web_pending, regardless of source/import origin.
+    const { count, error } = await supabaseAdmin
+      .from("orders")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "web_pending");
+    if (error) throw new Error(error.message);
+    return Number(count ?? 0);
+  });
+
+export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const role = await supabaseAdmin.from("user_roles").select("role")
+      .eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+
+    // Exact count-only query avoids PostgREST row limits and never relies on
+    // fetching order IDs just to calculate the daily import total.
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",
+    }).formatToParts(new Date());
+    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+    const today = `${part("year")}-${part("month")}-${part("day")}`;
+    const [year, month, day] = today.split("-").map(Number);
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+    const from = new Date(`${today}T00:00:00+06:00`).toISOString();
+    const to = new Date(`${tomorrow}T00:00:00+06:00`).toISOString();
+    const db = supabaseAdmin as any;
+    const { count, error } = await db.from("order_import_events")
+      .select("order_id", { count: "exact", head: true })
+      .gte("imported_at", from).lt("imported_at", to);
+    if (error) throw new Error(error.message);
+    const total = Number(count ?? 0);
+
+    // Optional status breakdown must never suppress the authoritative total.
+    let confirmed = 0, processing = 0, cancelled = 0;
+    try {
+      const { data: events } = await db.from("order_import_events")
+        .select("order_id").gte("imported_at", from).lt("imported_at", to);
+      const ids = (events ?? []).map((event: any) => String(event.order_id)).filter(Boolean);
+      if (ids.length) {
+        const [live, archived] = await Promise.all([
+          db.from("orders").select("id,status").in("id", ids),
+          db.from("deleted_orders").select("id,original_status").in("id", ids),
+        ]);
+        const statuses = new Map<string, string>();
+        for (const row of live.data ?? []) statuses.set(String(row.id), String(row.status ?? ""));
+        for (const row of archived.data ?? []) if (!statuses.has(String(row.id))) statuses.set(String(row.id), String(row.original_status ?? ""));
+        for (const status of statuses.values()) {
+          if (status === "web_pending") processing++;
+          else if (status === "cancelled") cancelled++;
+          else confirmed++;
+        }
+      }
+    } catch { /* Keep total even if status breakdown is temporarily unavailable. */ }
+    return { total, confirmed, processing, cancelled };
+  });
+
+
+
+const TrendRangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime() });
+const TREND_CACHE_TTL_MS = 300_000;
+type TrendEdgeCache = {
+  match(request: Request): Promise<Response | undefined>;
+  put(request: Request, response: Response): Promise<void>;
+};
+const trendResultCache = new Map<string, { expiresAt: number; value: Array<{ day: string; orders: number; sales: number }> }>();
+const trendResultInFlight = new Map<string, Promise<Array<{ day: string; orders: number; sales: number }>>>();
+
+function trendEdgeCacheKey(from: string, to: string): Request | null {
+  try {
+    const request = getRequest();
+    if (!request?.url) return null;
+    const url = new URL("/__oronno_edge_cache/business-performance-trend?v=1", request.url);
+    url.searchParams.set("from", from);
+    url.searchParams.set("to", to);
+    return new Request(url.toString(), { method: "GET" });
+  } catch {
+    return null;
+  }
+}
+
+
+export const getBusinessPerformanceTrend = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => TrendRangeSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const role = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+    const cacheKey = `${data.from}|${data.to}`;
+    const now = Date.now();
+    const local = trendResultCache.get(cacheKey);
+    if (local && local.expiresAt > now) return local.value;
+    if (local) trendResultCache.delete(cacheKey);
+
+    const pending = trendResultInFlight.get(cacheKey);
+    if (pending) return pending;
+
+    const load = (async () => {
+      const edgeCache = (globalThis as typeof globalThis & { caches?: { default?: TrendEdgeCache } }).caches?.default;
+      const edgeKey = trendEdgeCacheKey(data.from, data.to);
+      if (edgeCache && edgeKey) {
+        try {
+          const hit = await edgeCache.match(edgeKey);
+          if (hit) {
+            const value = await hit.json() as Array<{ day: string; orders: number; sales: number }>;
+            if (Array.isArray(value)) {
+              trendResultCache.set(cacheKey, { expiresAt: Date.now() + TREND_CACHE_TTL_MS, value });
+              return value;
+            }
+          }
+        } catch {
+          // Cache is an optimization only; calculate from the database below.
+        }
+      }
+
+          const db = supabaseAdmin as any;
+          // Aggregate confirmed live + archived orders inside Postgres. Returning
+          // one compact row per Dhaka day avoids paging thousands of full orders
+          // through PostgREST on every dashboard refresh.
+          const { data: trendRows, error: trendError } = await db.rpc("dashboard_business_performance_trend", {
+            p_from: data.from,
+            p_to: data.to,
+          });
+          if (trendError) throw new Error(trendError.message);
+
+          const byDay = new Map<string, { orders: number; sales: number }>();
+          for (const row of trendRows ?? []) {
+            byDay.set(String(row.day), {
+              orders: Number(row.orders ?? 0),
+              sales: Number(row.sales ?? 0),
+            });
+          }
+          const startDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.from));
+          const endDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(data.to));
+          const [sy, sm, sd] = startDay.split("-").map(Number);
+          const [ey, em, ed] = endDay.split("-").map(Number);
+          const cursor = new Date(Date.UTC(sy, sm - 1, sd));
+          const end = Date.UTC(ey, em - 1, ed);
+          const output: Array<{ day: string; orders: number; sales: number }> = [];
+          while (cursor.getTime() <= end) {
+            const day = cursor.toISOString().slice(0, 10);
+            const value = byDay.get(day) ?? { orders: 0, sales: 0 };
+            output.push({ day, orders: value.orders, sales: Math.round(value.sales * 100) / 100 });
+            cursor.setUTCDate(cursor.getUTCDate() + 1);
+          }
+      trendResultCache.set(cacheKey, { expiresAt: Date.now() + TREND_CACHE_TTL_MS, value: output });
+      if (trendResultCache.size > 100) {
+        for (const [key, entry] of trendResultCache) {
+          if (entry.expiresAt <= Date.now()) trendResultCache.delete(key);
+        }
+        while (trendResultCache.size > 100) {
+          const oldest = trendResultCache.keys().next().value as string | undefined;
+          if (!oldest) break;
+          trendResultCache.delete(oldest);
+        }
+      }
+      if (edgeCache && edgeKey) {
+        try {
+          await edgeCache.put(edgeKey, new Response(JSON.stringify(output), {
+            headers: { "Content-Type": "application/json", "Cache-Control": "public, max-age=300" },
+          }));
+        } catch {
+          // Edge cache failures must never affect dashboard reporting.
+        }
+      }
+      return output;
+    })();
+
+    trendResultInFlight.set(cacheKey, load);
+    try {
+      return await load;
+    } finally {
+      if (trendResultInFlight.get(cacheKey) === load) trendResultInFlight.delete(cacheKey);
+    }
+  });
+
+export const getEmployeeMonthlyBonusProgress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const db = supabaseAdmin as any;
+    const r = await db.rpc("employee_monthly_bonus_progress");
+    if (r.error) throw new Error(r.error.message);
+    const row = Array.isArray(r.data) ? r.data[0] : r.data;
+    if (!row) return { visible: false };
+    return {
+      visible: true,
+      employeeName: row.employee_name ?? "আপনি",
+      confirmed: Number(row.confirmed ?? 0),
+      delivered: Number(row.delivered ?? 0),
+      cancelled: Number(row.cancelled ?? 0),
+      pending: Number(row.pending ?? 0),
+      target: Number(row.target ?? 300),
+    };
+  });
+
+type DashboardReportEdgeCache = { match(request: Request): Promise<Response | undefined>; put(request: Request, response: Response): Promise<void> };
+function dashboardReportEdgeCacheKey(from: string, to: string, accountKey: string): Request | null {
+  try { const request=getRequest(); if(!request?.url)return null; const url=new URL("/__oronno_edge_cache/admin-dashboard-report?v=1",request.url); url.searchParams.set("from",from);url.searchParams.set("to",to);url.searchParams.set("account",accountKey);return new Request(url.toString(),{method:"GET"}); } catch { return null; }
+}
+export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => RangeSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    const role = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
+    if (role.error) throw new Error(role.error.message);
+    if (!role.data?.length) throw new Error("Unauthorized");
+
+    // Authorization runs before the shared short-lived aggregate cache.
+    const edgeCache=(globalThis as typeof globalThis & {caches?:{default?:DashboardReportEdgeCache}}).caches?.default;
+    const edgeKey=dashboardReportEdgeCacheKey(data.from,data.to,data.accountKey);
+    if(edgeCache&&edgeKey&&!data.forceRefresh){try{const hit=await edgeCache.match(edgeKey);if(hit){const cached=await hit.json();if(cached&&typeof cached==="object")return cached;}}catch{}}
+
+    const db = supabaseAdmin as any;
+
+    // Dashboard must render even when one auxiliary metric is temporarily
+    // unavailable. The summary RPC is the primary data source; confirmed
+    // count and Meta spend are allowed to fail independently.
+    const [summaryR, confirmedCountR, metaProfitR] = await Promise.allSettled([
+      getCachedDashboardSummary(db, data.from, data.to, data.forceRefresh),
+      db.rpc("dashboard_confirmed_order_count", { p_from: data.from, p_to: data.to }),
+      getMetaProfitData(data.from, data.to, false, data.accountKey),
+    ]);
+
+    const summaryResult = summaryR.status === "fulfilled" ? summaryR.value : null;
+    const confirmedResult = confirmedCountR.status === "fulfilled" ? confirmedCountR.value : null;
+    const fallbackMeta = {
+      dollarRate: 122,
+      courierCostPerOrder: 50,
+      cancelRate: 20,
+      adSpendUsd: 0,
+      adSpendBdt: 0,
+      connected: false,
+      available: false,
+      accountName: "",
+      error: metaProfitR.status === "rejected"
+        ? (metaProfitR.reason instanceof Error ? metaProfitR.reason.message : "Meta spend unavailable")
+        : null,
+    };
+    const metaProfit = metaProfitR.status === "fulfilled" ? metaProfitR.value : fallbackMeta;
+
+    // Keep the dashboard usable even if the summary RPC has a transient
+    // failure. Never replace a successful summary with an empty response.
+    if (summaryResult?.error) {
+      throw new Error(summaryResult.error.message);
+    }
+    const s: any = summaryResult?.data ?? {};
+    const confirmedRpcValue = confirmedResult && !confirmedResult.error
+      ? Number(confirmedResult.data ?? 0)
+      : null;
+    const real = s.real ?? { ...empty, created: 0, revenue: 0, allRevenue: 0, approved: 0, pending: 0 };
+    const webRaw = s.webOrders ?? empty;
+    // Web Orders → Processing = selected range web orders minus confirmed and cancelled.
+    const web = {
+      ...webRaw,
+      processing: Math.max(0, Number(webRaw.total ?? 0) - Number(webRaw.confirmed ?? 0) - Number(webRaw.cancelled ?? 0)),
+    };
+    const incomplete = s.incompleteOrders ?? { ...empty, active: 0 };
+    const daily = Array.isArray(s.daily) ? s.daily : [];
+    const hourlyRaw = Array.isArray(s.hourly) ? s.hourly : [];
+    const bestSelling = Array.isArray(s.bestSelling) ? s.bestSelling : [];
+    const sourceBreakdown = Array.isArray(s.sourceBreakdown) ? s.sourceBreakdown : [];
+    let employeePerformance = Array.isArray(s.employeePerformance) ? s.employeePerformance : [];
+
+    // Employee analytics is supplementary: never block the whole dashboard if
+    // its audit/history tables are temporarily unavailable.
+    try {
+      employeePerformance = await getLiveEmployeeCancellationPerformance(data.from, data.to, employeePerformance);
+    } catch {
+      // Keep the RPC-provided employee data so the rest of the dashboard still loads.
+    }
+
+    const [productsR, customersR, todayVisitorsR] = await Promise.all([
+      supabaseAdmin.from("products").select("id,name,stock,is_active,cost").eq("is_active", true).order("stock", { ascending: true }).limit(100),
+      supabaseAdmin.from("profiles").select("id", { count: "exact", head: true }),
+      supabaseAdmin
+        .from("site_visitors")
+        .select("id", { count: "exact", head: true })
+        .gte("last_seen", new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" }) + "T00:00:00+06:00").toISOString())
+        .or("path.eq./,path.like./landing/*"),
+    ]);
+    // These cards are independent from the sales report. A temporary failure
+    // in one auxiliary table must not blank the entire dashboard.
+    const products = productsR.error ? [] : (productsR.data ?? []);
+    const lowStock = products.filter((p: any) => Number(p.stock ?? 0) <= 5).slice(0, 10).map((p: any) => ({ id: p.id, name: p.name, stock: p.stock ?? 0 }));
+    const stockSummary = {
+      total: products.length,
+      low: products.filter((p: any) => Number(p.stock ?? 0) > 0 && Number(p.stock ?? 0) <= 5).length,
+      out: products.filter((p: any) => Number(p.stock ?? 0) <= 0).length,
+    };
+    const hourly = Array.from({ length: 24 }, (_, hour) => ({
+      hour,
+      label: `${hour === 0 ? 12 : hour > 12 ? hour - 12 : hour}${hour < 12 ? "AM" : "PM"}`,
+      orders: 0,
+    }));
+    for (const d of hourlyRaw) {
+      const hour = Number(d.hour);
+      if (hour >= 0 && hour < 24) hourly[hour].orders = Number(d.orders ?? 0);
+    }
+
+    const grossSales = Number(s.profit?.grossSales ?? real.revenue ?? 0);
+    const productCost = Number(s.profit?.productCost ?? 0);
+    const confirmedOrders = confirmedRpcValue ?? Number(real.approved ?? real.confirmed ?? 0);
+    const courierCost = confirmedOrders * metaProfit.courierCostPerOrder;
+    const cancellationAdjustment = grossSales * (metaProfit.cancelRate / 100);
+    const adSpendAvailable = metaProfit.available !== false;
+    const netProfit = adSpendAvailable ? grossSales - productCost - metaProfit.adSpendBdt - courierCost - cancellationAdjustment : null;
+    const netProfitMargin = grossSales > 0 && netProfit != null ? (netProfit / grossSales) * 100 : null;
+
+    const report = {
+      real: { ...real, total: Number(real.total ?? real.created ?? 0), approved: confirmedOrders },
+      webOrders: web,
+      incompleteOrders: incomplete,
+      profit: {
+        grossSales,
+        productCost,
+        adSpendUsd: metaProfit.adSpendUsd,
+        adSpendBdt: metaProfit.adSpendBdt,
+        dollarRate: metaProfit.dollarRate,
+        confirmedOrders,
+        courierCost,
+        courierCostPerOrder: metaProfit.courierCostPerOrder,
+        cancelRate: metaProfit.cancelRate,
+        cancellationAdjustment,
+        netProfit,
+        netProfitMargin,
+        connected: metaProfit.connected,
+        adSpendAvailable,
+        cached: metaProfit.cached,
+        accountName: metaProfit.accountName,
+        error: metaProfit.error,
+      },
+      sourceBreakdown,
+      daily,
+      hourly,
+      earnings: [],
+      bestSelling,
+      lowStock,
+      stockSummary,
+      todayVisitors: Number(todayVisitorsR.error ? 0 : todayVisitorsR.count ?? 0),
+      employeePerformance,
+      customerCount: Number(customersR.error ? 0 : customersR.count ?? 0),
+    };
+    if(edgeCache&&edgeKey&&!data.forceRefresh){try{await edgeCache.put(edgeKey,new Response(JSON.stringify(report),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=15"}}));}catch{}}
+    return report;
   });
