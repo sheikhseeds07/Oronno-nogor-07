@@ -193,8 +193,17 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 12_000);
       try {
-        const response = await fetch(`${base}/insights?fields=spend&time_range=${timeRange}&level=account&${auth}`, { signal: controller.signal });
-        const json = await response.json().catch(() => ({}));
+        let response = await fetch(`${base}/insights?fields=spend&time_range=${timeRange}&level=account&${auth}`, { signal: controller.signal });
+        let json = await response.json().catch(() => ({}));
+        // Meta can incorrectly return HTTP 400 / 2/1504043 for a valid v23
+        // Insights read. Retry the same exact range/fields on Graph v22.
+        if ((!response.ok || json?.error) && Number(json?.error?.code) === 2 && Number(json?.error?.error_subcode) === 1504043) {
+          const fallbackBase = base.replace("graph.facebook.com/v23.0/", "graph.facebook.com/v22.0/");
+          if (fallbackBase !== base) {
+            response = await fetch(`${fallbackBase}/insights?fields=spend&time_range=${timeRange}&level=account&${auth}`, { signal: controller.signal });
+            json = await response.json().catch(() => ({}));
+          }
+        }
         if (!response.ok || json?.error) {
           const metaError = json?.error;
           const detail = metaError?.message || `Meta spend request failed (HTTP ${response.status})`;
