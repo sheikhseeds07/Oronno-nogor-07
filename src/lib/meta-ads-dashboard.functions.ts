@@ -464,8 +464,23 @@ export const getMetaCampaignInventory=createServerFn({method:"POST"}).middleware
  try { insights=await graphJson(`${base}/insights?${ip}`); }
  catch { try { const spendOnly=new URLSearchParams({level:"campaign",fields:"campaign_id,spend",time_range:JSON.stringify({since,until}),limit:"500",access_token:token}); insights=await graphJson(`${base}/insights?${spendOnly}`); } catch { /* Campaign inventory remains useful when Insights is temporarily unavailable. */ } }
  try { accountInfo=await graphJson(`${base}?fields=name,currency&access_token=${encodeURIComponent(token)}`); } catch { /* Currency display defaults to USD until Meta responds. */ }
+ let creativeByCampaign=new Map<string,string>();
+ try {
+  const creativeParams=new URLSearchParams({fields:"id,creative{thumbnail_url,image_url},campaign{id}",limit:"500",access_token:token});
+  let creativeNext:string|null=`${base}/ads?${creativeParams}`,creativePages=0;
+  while(creativeNext&&creativePages<100){
+   const u=new URL(creativeNext);if(u.hostname!=="graph.facebook.com"||u.protocol!=="https:")throw new Error("Invalid Meta creative pagination URL");
+   const page=await graphJson(u.toString());
+   for(const ad of page.data??[]){
+    const campaignId=String(ad.campaign?.id??"");
+    const image=String(ad.creative?.thumbnail_url||ad.creative?.image_url||"");
+    if(campaignId&&image&&!creativeByCampaign.has(campaignId))creativeByCampaign.set(campaignId,image);
+   }
+   creativeNext=page.paging?.next??null;creativePages++;
+  }
+ } catch { /* Campaign inventory still works when creative permissions are unavailable. */ }
  const im=new Map((insights.data??[]).map((x:any)=>[String(x.campaign_id),x]));
- const campaigns=items.map((x:any)=>{const st=String(x.status??"UNKNOWN").toUpperCase(),es=String(x.effective_status??st).toUpperCase();return {id:String(x.id),name:String(x.name||"Unnamed Campaign"),status:st,effectiveStatus:es,state:es==="ACTIVE"?"On":(["PAUSED","ARCHIVED","DELETED"].includes(es)||["PAUSED","ARCHIVED","DELETED"].includes(st))?"Off":"Other",objective:String(x.objective||""),budgetType:x.daily_budget==null?"adset":"campaign",dailyBudget:x.daily_budget==null?0:Number(x.daily_budget)/100,imageUrl:"",...purchaseMetrics(im.get(String(x.id))??{}),roas:(()=>{const ins=im.get(String(x.id))??{};const r=findPurchase(Array.isArray(ins.purchase_roas)?ins.purchase_roas:[]);return r?Number(r.value):null;})()};});
+ const campaigns=items.map((x:any)=>{const st=String(x.status??"UNKNOWN").toUpperCase(),es=String(x.effective_status??st).toUpperCase();return {id:String(x.id),name:String(x.name||"Unnamed Campaign"),status:st,effectiveStatus:es,state:es==="ACTIVE"?"On":(["PAUSED","ARCHIVED","DELETED"].includes(es)||["PAUSED","ARCHIVED","DELETED"].includes(st))?"Off":"Other",objective:String(x.objective||""),budgetType:x.daily_budget==null?"adset":"campaign",dailyBudget:x.daily_budget==null?0:Number(x.daily_budget)/100,imageUrl:creativeByCampaign.get(String(x.id))||"",...purchaseMetrics(im.get(String(x.id))??{}),roas:(()=>{const ins=im.get(String(x.id))??{};const r=findPurchase(Array.isArray(ins.purchase_roas)?ins.purchase_roas:[]);return r?Number(r.value):null;})()};});
  return {accountName:String((cfg as any).demo_name||cfg.account_name||"Meta Ad Account"),currency:String(accountInfo.currency||"USD"),since,until,total:campaigns.length,onCount:campaigns.filter(x=>x.state==="On").length,offCount:campaigns.filter(x=>x.state==="Off").length,otherCount:campaigns.filter(x=>x.state==="Other").length,truncated:!!next,campaigns};
 });
 export const getMetaCampaignAdsets=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(i=>ManageRange.extend({campaignId:z.string().min(1).max(80)}).parse(i)).handler(async({data,context})=>{
