@@ -165,14 +165,18 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
     const base = `https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}`;
     const auth = `access_token=${encodeURIComponent(String(cfg.access_token).trim())}`;
     let lastError: Error | null = null;
-
+    const { data: cached } = await db.from("meta_ads_cache")
+      .select("payload,fetched_at")
+      .eq("cache_key", cacheKey)
+      .maybeSingle();
+    const fetchedAt = cached?.fetched_at ? new Date(cached.fetched_at).getTime() : 0;
+    const cacheAge = Date.now() - fetchedAt;
+    if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) &&
+        Number.isFinite(cacheAge) && cacheAge >= 0 && cacheAge <= 90_000) {
+      return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
+    }
     if (!refreshLive) {
-      const { data: cached } = await db.from("meta_ads_cache")
-        .select("payload,fetched_at")
-        .eq("cache_key", cacheKey)
-        .maybeSingle();
-      const fetchedAt = cached?.fetched_at ? new Date(cached.fetched_at).getTime() : 0;
-      if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && Date.now() - fetchedAt <= 30 * 60_000) {
+      if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && cacheAge <= 30 * 60_000) {
         return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
       }
       return { spend: 0, cached: false, error: "Meta spend is refreshing" };
@@ -231,12 +235,7 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
       }
     }
 
-    const { data: cached } = await db.from("meta_ads_cache")
-      .select("payload,fetched_at")
-      .eq("cache_key", cacheKey)
-      .maybeSingle();
-    const fetchedAt = cached?.fetched_at ? new Date(cached.fetched_at).getTime() : 0;
-    if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && Date.now() - fetchedAt <= 30 * 60_000) {
+    if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && Number.isFinite(cacheAge) && cacheAge <= 30 * 60_000) {
       return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
     }
     return { spend: 0, cached: false, error: lastError?.message || "Meta spend unavailable" };
