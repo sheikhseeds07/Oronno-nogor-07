@@ -269,7 +269,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       });
       const purchaseItems = [{ id: current.product_id || `landing-offer:${page.id}:${selected || "unknown"}`, name: current.name, price: current.price, quantity: 1 }, ...(include && nutrimix ? [{ id: nutrimix.id, name: nutrimix.name, price: Number(nutrimix.sale_price ?? nutrimix.price), quantity: 1 }] : [])];
       const purchaseTotal = purchaseItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + shipping;
-      trackPurchase(purchaseItems, purchaseTotal, order.id);
+      trackPurchase(purchaseItems, purchaseTotal, order.id, order.marketing_source);
       toast.success("অর্ডার সফল হয়েছে!");
       navigate({ to: "/order/$id", params: { id: order.id } });
     } catch (error) {
@@ -315,7 +315,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       trackInitiateCheckout(items, total);
       const order = await runPlaceOrder({ data: { customer_name: form.name, customer_phone: normalizedPhone, customer_address: form.address, delivery_fee: shipping, items, notes: form.note || null, alternative_phone: form.altPhone || null, ...getFbContext() } });
       orderCreatedRef.current = true;
-      trackPurchase(items, total, order.id);
+      trackPurchase(items, total, order.id, order.marketing_source);
       toast.success("অর্ডার সফল হয়েছে!");
       navigate({ to: "/order/$id", params: { id: order.id } });
     } catch (error) {
