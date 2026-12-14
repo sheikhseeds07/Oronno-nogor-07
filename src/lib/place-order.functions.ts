@@ -704,18 +704,14 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   }
   // This direct landing-order path also persists the original landing URL so
   // the database finalizer can classify Meta/TikTok even if client state is lost.
-  try {
-    await supabaseAdmin.rpc("set_landing_intent_tracking" as never, {
-      p_intent_id: intentId,
-      p_fbp: data.fbp ?? null,
-      p_fbc: data.fbc ?? null,
-      p_user_agent: getRequestHeader("user-agent") ?? null,
-      p_source_url: data.source_url ?? null,
-      p_marketing_source: data.marketing_source ?? null,
-    } as never);
-  } catch (e) {
-    logger.error("[placeLandingOrder] tracking save failed:", e);
-  }
+  await saveLandingIntentTracking({
+    intentId,
+    fbp: data.fbp,
+    fbc: data.fbc,
+    userAgent: getRequestHeader("user-agent") ?? null,
+    sourceUrl: data.source_url,
+    marketingSource: data.marketing_source,
+  });
 
   const { data: orderId, error: orderError } = await supabaseAdmin.rpc("finalize_landing_checkout_intent" as never, {
     p_intent_id: intentId,
