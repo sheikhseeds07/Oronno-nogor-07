@@ -80,3 +80,36 @@ export const setCustomerBlocked = createServerFn({ method: "POST" })
 
     return row as { id: string; is_blocked: boolean; blocked_at: string | null };
   });
+
+
+const AdminOrderIdSchema = z.object({ orderId: z.string().uuid() });
+const AdminOrderPhoneSchema = z.object({ phone: z.string().min(1).max(32) });
+
+export const getCustomerOrderHistoryAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => AdminOrderPhoneSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: rows, error } = await context.supabase
+      .from("orders")
+      .select("id,invoice_no,status,total,created_at")
+      .eq("customer_phone", data.phone)
+      .order("created_at", { ascending: false })
+      .limit(8);
+    if (error) throw new Error(error.message);
+    return rows ?? [];
+  });
+
+export const getOrderDeviceInfoAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => AdminOrderIdSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context.supabase, context.userId);
+    const { data: row, error } = await context.supabase
+      .from("orders")
+      .select("device_id,customer_phone")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return row;
+  });
