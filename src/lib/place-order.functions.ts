@@ -179,28 +179,56 @@ function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string 
   return "unknown";
 }
 
-async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null): Promise<OrderMarketingSource> {
-  const marketingSource = resolveMarketingSource(inputSource, sourceUrl);
-  const { error } = await supabaseAdmin.from("orders").update({ marketing_source: marketingSource }).eq("id", orderId);
-  if (error) {
-    logger.error("[order attribution] failed to save marketing source:", error.message);
+async function callPrivateOrderAttribution(input: {
+  action: "set" | "get";
+  orderId: string;
+  marketingSource?: OrderMarketingSource;
+}): Promise<OrderMarketingSource> {
+  const secret = process.env["LANDING_PURCHASE_DISPATCH_SECRET"]?.trim() ?? "";
+  if (!secret) {
+    logger.error("[order attribution] private bridge secret is not configured");
     return "unknown";
   }
-  return marketingSource;
+  try {
+    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/order-attribution`, {
+      method: "POST",
+      headers: {
+        apikey: LIVE_DATABASE_KEY,
+        "Content-Type": "application/json",
+        "x-landing-dispatch-secret": secret,
+      },
+      body: JSON.stringify({
+        action: input.action,
+        order_id: input.orderId,
+        marketing_source: input.marketingSource ?? null,
+      }),
+      signal: AbortSignal.timeout(8_000),
+    });
+    const result = await response.json().catch(() => null) as {
+      ok?: boolean;
+      marketing_source?: string;
+      error?: string;
+    } | null;
+    const source = result?.marketing_source;
+    if (!response.ok || result?.ok !== true) {
+      logger.error("[order attribution] private bridge rejected", result?.error ?? `HTTP ${response.status}`);
+      return "unknown";
+    }
+    return source === "facebook_ads" || source === "tiktok_ads" || source === "organic" || source === "direct"
+      ? source : "unknown";
+  } catch (error) {
+    logger.error("[order attribution] private bridge request failed", error);
+    return "unknown";
+  }
+}
+
+async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null): Promise<OrderMarketingSource> {
+  const marketingSource = resolveMarketingSource(inputSource, sourceUrl);
+  return await callPrivateOrderAttribution({ action: "set", orderId, marketingSource });
 }
 
 async function getOrderMarketingSource(orderId: string): Promise<OrderMarketingSource> {
-  const { data, error } = await supabaseAdmin.from("orders")
-    .select("source,marketing_source,originated_from_import,originated_from_incomplete,total")
-    .eq("id", orderId).maybeSingle();
-  if (error || !data || data.source !== "web" || data.originated_from_import === true
-    || data.originated_from_incomplete === true || Number(data.total ?? 0) <= 0) {
-    if (error) logger.error("[order attribution] finalized order source lookup failed:", error.message);
-    return "unknown";
-  }
-  const source = data.marketing_source;
-  return source === "facebook_ads" || source === "tiktok_ads" || source === "organic" || source === "direct"
-    ? source : "unknown";
+  return await callPrivateOrderAttribution({ action: "get", orderId });
 }
 
 type LandingAddon = { product_id?: string | null; name?: string; price?: number; delivery_fee?: number | null };
