@@ -169,9 +169,8 @@ function buildUserData(payload: ServerEventPayload) {
 
 /** Send any supported website event to Meta CAPI with a direct server request and a durable Purchase retry fallback. */
 export async function sendServerEvent(payload: ServerEventPayload): Promise<{ ok: boolean }> {
-  const cfg = await loadFbConfig();
-  if (!cfg?.enabled || !cfg.pixel_id || !databaseDispatcherReady) return { ok: false };
-
+  // Do not drop Purchase events because a cached readiness/status lookup failed.
+  // The server-only Edge Function validates configuration and durably queues Purchase failures.
   const now = Math.floor(Date.now() / 1000);
   const eventTime = payload.event_time && payload.event_time <= now + 60 && payload.event_time > now - 6 * 24 * 3600 ? payload.event_time : now;
   const body = {
