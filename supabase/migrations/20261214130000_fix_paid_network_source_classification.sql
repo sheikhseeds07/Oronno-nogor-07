@@ -37,3 +37,38 @@ begin
   return 'unknown';
 end;
 $function$;
+
+
+-- Persist the client-classified source on landing checkout intents. The browser
+-- source is captured from click IDs/UTMs/referrers and the finalizer copies this
+-- durable value onto the resulting order before dispatching Purchase.
+drop function if exists public.set_landing_intent_tracking(uuid,text,text,text,text);
+
+create function public.set_landing_intent_tracking(
+  p_intent_id uuid,
+  p_fbp text,
+  p_fbc text,
+  p_user_agent text,
+  p_source_url text,
+  p_marketing_source text default null
+)
+returns void
+language sql
+security definer
+set search_path = 'pg_catalog'
+as $function$
+  update public.landing_checkout_intents
+     set fbp = coalesce(nullif(left(trim(p_fbp),200),''), fbp),
+         fbc = coalesce(nullif(left(trim(p_fbc),500),''), fbc),
+         user_agent = coalesce(nullif(left(trim(p_user_agent),500),''), user_agent),
+         source_url = coalesce(nullif(left(trim(p_source_url),2000),''), source_url),
+         marketing_source = case
+           when p_marketing_source in ('facebook_ads','tiktok_ads','organic','direct')
+             then p_marketing_source
+           else marketing_source
+         end
+   where id = p_intent_id;
+$function$;
+
+revoke all on function public.set_landing_intent_tracking(uuid,text,text,text,text,text) from public, anon, authenticated;
+grant execute on function public.set_landing_intent_tracking(uuid,text,text,text,text,text) to service_role;
