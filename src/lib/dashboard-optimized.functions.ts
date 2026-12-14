@@ -331,7 +331,7 @@ async function getLiveEmployeeCancellationPerformance(from: string, to: string, 
   const [employeesR, divisionMembersR, processingR, confirmEvents] = await Promise.all([
     db.from("employees").select("user_id,name").eq("is_active", true),
     db.from("order_distribution_members").select("user_id,enabled").eq("enabled", true),
-    db.from("orders").select("assigned_to").eq("status", "web_pending").not("assigned_to", "is", null),
+    db.from("orders").select("assigned_to").eq("source", "web").eq("status", "web_pending").eq("originated_from_import", false).not("assigned_to", "is", null),
     fetchAllActionEvents(db, "confirm", from, to),
   ]);
 
