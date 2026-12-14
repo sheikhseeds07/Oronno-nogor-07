@@ -72,12 +72,13 @@ async function getMetaProfitData(from: string, to: string) {
     adSpendUsd: 0,
     adSpendBdt: 0,
     connected: false,
+    available: false,
+    cached: false,
     accountName: "",
     error: null as string | null,
   };
 
   const db = supabaseAdmin as any;
-  // Real Net Profit always includes spend from both connected Meta ad accounts.
   const accountKeys = ["meta_ad_account", "meta_ad_account_2"];
   const { data: integrations, error } = await db
     .from("integrations")
@@ -93,55 +94,83 @@ async function getMetaProfitData(from: string, to: string) {
   const cancelRate = Math.min(100, Math.max(0, Number(primaryCfg.cancel_rate ?? primaryCfg.return_rate) || defaults.cancelRate));
   const accountName = "All ad account";
 
-  if (selected.length !== accountKeys.length || selected.some((row: any) => !row.is_active || !row.config?.access_token || !row.config?.ad_account_id)) {
+  if (selected.length !== accountKeys.length || selected.some((row: any) => !row.is_active || !row.config?.access_token || !(row.config?.ad_account_id || row.config?.account_id))) {
     return {
       ...defaults, dollarRate, courierCostPerOrder, cancelRate, accountName,
       error: "দুইটি Ad Account-ই সংযুক্ত ও Active থাকতে হবে",
     };
   }
 
-  try {
-    const timeRange = encodeURIComponent(JSON.stringify({ since: bdDay(from), until: bdDay(to) }));
-    const spends = await Promise.all(selected.map(async (integration: any) => {
-      const cfg = integration.config as MetaProfitConfig;
-      const accountId = String(cfg.ad_account_id).replace(/^act_/, "");
-      const base = `https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}`;
-      const auth = `access_token=${encodeURIComponent(String(cfg.access_token).trim())}`;
+  const since = bdDay(from);
+  const until = bdDay(to);
+  const timeRange = encodeURIComponent(JSON.stringify({ since, until }));
+  const accountSpend = await Promise.all(selected.map(async (integration: any) => {
+    const cfg = integration.config as MetaProfitConfig;
+    const accountId = String(cfg.ad_account_id || cfg.account_id).replace(/^act_/, "").trim();
+    const cacheKey = `meta_profit|${accountId}|${since}|${until}`;
+    const base = `https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}`;
+    const auth = `access_token=${encodeURIComponent(String(cfg.access_token).trim())}`;
+    let lastError: Error | null = null;
+
+    for (let attempt = 0; attempt < 3; attempt++) {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
-      let response: Response;
+      const timeout = setTimeout(() => controller.abort(), 12_000);
       try {
-        response = await fetch(`${base}/insights?fields=spend&time_range=${timeRange}&level=account&${auth}`, { signal: controller.signal });
+        const response = await fetch(`${base}/insights?fields=spend&time_range=${timeRange}&level=account&${auth}`, { signal: controller.signal });
+        const json = await response.json().catch(() => ({}));
+        if (!response.ok || json?.error) {
+          const metaError = json?.error;
+          const detail = metaError?.message || `Meta spend request failed (HTTP ${response.status})`;
+          const code = metaError?.code != null ? ` [Meta ${metaError.code}${metaError.error_subcode != null ? `/${metaError.error_subcode}` : ""}]` : "";
+          lastError = new Error(`${detail}${code}`);
+          const retryable = response.status === 429 || response.status >= 500 || [1, 2, 4, 17, 32, 613].includes(Number(metaError?.code));
+          if (!retryable || attempt === 2) break;
+        } else {
+          const spend = Number(json?.data?.[0]?.spend);
+          if (!Number.isFinite(spend)) throw new Error("Meta returned an invalid spend value");
+          await db.from("meta_ads_cache").upsert({
+            cache_key: cacheKey,
+            payload: { connected: true, spendUsd: spend, accountId, since, until },
+            fetched_at: new Date().toISOString(),
+          }, { onConflict: "cache_key" }).catch(() => {});
+          return { spend, cached: false, error: null as string | null };
+        }
+      } catch (e) {
+        lastError = e instanceof Error ? e : new Error("Meta spend request failed");
+        if (attempt === 2) break;
       } finally {
         clearTimeout(timeout);
       }
-      const json = await response.json();
-      if (!response.ok || json?.error) throw new Error(json?.error?.message || "Meta spend request failed");
-      return Number(json?.data?.[0]?.spend || 0);
-    }));
-    const adSpendUsd = spends.reduce((sum, spend) => sum + spend, 0);
+      await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+
+    const { data: cached } = await db.from("meta_ads_cache")
+      .select("payload,fetched_at")
+      .eq("cache_key", cacheKey)
+      .maybeSingle();
+    const fetchedAt = cached?.fetched_at ? new Date(cached.fetched_at).getTime() : 0;
+    if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && Date.now() - fetchedAt <= 30 * 60_000) {
+      return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
+    }
+    return { spend: 0, cached: false, error: lastError?.message || "Meta spend unavailable" };
+  }));
+
+  const failed = accountSpend.filter((item) => item.error);
+  if (failed.length) {
     return {
-      dollarRate,
-      courierCostPerOrder,
-      cancelRate,
-      adSpendUsd,
-      adSpendBdt: adSpendUsd * dollarRate,
-      connected: true,
-      accountName,
-      error: null as string | null,
-    };
-  } catch (e) {
-    return {
-      dollarRate,
-      courierCostPerOrder,
-      cancelRate,
-      adSpendUsd: 0,
-      adSpendBdt: 0,
-      connected: true,
-      accountName,
-      error: e instanceof Error ? e.message : "Meta spend unavailable",
+      dollarRate, courierCostPerOrder, cancelRate,
+      adSpendUsd: 0, adSpendBdt: 0, connected: true, available: false,
+      cached: accountSpend.some((item) => item.cached), accountName,
+      error: failed.map((item) => item.error).join(" · "),
     };
   }
+
+  const adSpendUsd = accountSpend.reduce((sum, item) => sum + item.spend, 0);
+  return {
+    dollarRate, courierCostPerOrder, cancelRate, adSpendUsd,
+    adSpendBdt: adSpendUsd * dollarRate, connected: true, available: true,
+    cached: accountSpend.some((item) => item.cached), accountName, error: null as string | null,
+  };
 }
 
 /**
