@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { assertIsAdmin } from "@/lib/_admin-guard.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
+import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 
 const RangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime(), accountKey: z.enum(["meta_ad_account", "meta_ad_account_2"]).default("meta_ad_account") });
 
@@ -188,7 +189,8 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
       // Meta dashboard snapshots. Do not show "not connected" just because a
       // live Graph request or an old Edge Function is temporarily unavailable.
       const key = `meta_dashboard|${accountId}|${since}|${until}`;
-      const { data: cached } = await db
+      const cacheDb = supabaseAdmin as any;
+      const { data: cached } = await cacheDb
         .from("meta_ads_cache")
         .select("payload,fetched_at")
         .eq("cache_key", key)
@@ -259,7 +261,7 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
     // Keep a one-day rolling snapshot so temporary Meta Graph/API outages do not
     // make a configured account appear disconnected on the dashboard.
     try {
-      await db.from("meta_ads_cache").upsert({
+      await (supabaseAdmin as any).from("meta_ads_cache").upsert({
         cache_key: `meta_dashboard|${accountId}|${since}|${until}`,
         payload: snapshot,
         fetched_at: snapshot.fetchedAt,
