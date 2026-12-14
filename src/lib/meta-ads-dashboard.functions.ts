@@ -32,6 +32,49 @@ const findPurchase = (items: any[]) => {
   return null;
 };
 
+async function graphInsightsAsync(accountId: string, fields: string, timeRange: string, token: string) {
+  const base = `https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights`;
+  const body = new URLSearchParams({
+    fields,
+    level: "account",
+    time_range: timeRange,
+    access_token: token,
+  });
+  const createResponse = await fetch(base, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const created = await createResponse.json().catch(() => ({}));
+  if (!createResponse.ok || created?.error || !created?.report_run_id) {
+    const e = created?.error;
+    throw new Error(e?.message ? `${e.message} [Meta ${e.code ?? "?"}${e.error_subcode != null ? `/${e.error_subcode}` : ""}; async report]` : `Meta async report could not start (HTTP ${createResponse.status})`);
+  }
+
+  const reportId = String(created.report_run_id);
+  let status = "";
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const statusUrl = new URL(`https://graph.facebook.com/v23.0/${encodeURIComponent(reportId)}`);
+    statusUrl.search = new URLSearchParams({
+      fields: "async_status,async_percent_completion,error_code,error_subcode,error_message",
+      access_token: token,
+    }).toString();
+    const report = await graphJson(statusUrl.toString());
+    status = String(report?.async_status ?? "");
+    if (status === "Job Completed") {
+      const resultUrl = new URL(`https://graph.facebook.com/v23.0/${encodeURIComponent(reportId)}/insights`);
+      resultUrl.search = new URLSearchParams({ fields, access_token: token }).toString();
+      return await graphJson(resultUrl.toString());
+    }
+    if (status === "Job Failed" || status === "Job Skipped") {
+      throw new Error(report?.error_message || `Meta async Insights report ${status} (code ${report?.error_code ?? "?"})`);
+    }
+  }
+  throw new Error(`Meta async Insights report still processing (${status || "unknown status"})`);
+}
+
 async function graphJson(url: string) {
   let lastError: unknown;
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -122,8 +165,17 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
               const spendOnly = await graphJson(`${base}/insights?fields=spend&time_range=${timeRange}&level=account&${auth}`);
               return { ...spendOnly, __spendOnlyFallback: true };
             } catch (spendOnlyError) {
-              const richMessage = richInsightsError instanceof Error ? richInsightsError.message : "Full Insights request failed";
               const spendMessage = spendOnlyError instanceof Error ? spendOnlyError.message : "Spend-only Insights request failed";
+              if (/1504043|Meta 2(?:\\D|$)/.test(spendMessage)) {
+                try {
+                  const asyncResult = await graphInsightsAsync(accountId, "spend", JSON.stringify({ since, until }), token);
+                  return { ...asyncResult, __spendOnlyFallback: true, __asyncFallback: true };
+                } catch (asyncError) {
+                  const asyncMessage = asyncError instanceof Error ? asyncError.message : "Async Insights request failed";
+                  throw new Error(`Meta Insights unavailable. Synchronous: ${spendMessage}. Async: ${asyncMessage}`);
+                }
+              }
+              const richMessage = richInsightsError instanceof Error ? richInsightsError.message : "Full Insights request failed";
               throw new Error(`Meta Insights failed. Full request: ${richMessage}. Spend-only request: ${spendMessage}`);
             }
           }
