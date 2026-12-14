@@ -118,7 +118,7 @@ async function fetchMetaSpendAsync(accountId: string, since: string, until: stri
   throw new Error(`Meta async report still processing (${status || "unknown status"})`);
 }
 
-async function getMetaProfitData(from: string, to: string, refreshLive = true) {
+async function getMetaProfitData(from: string, to: string, refreshLive = true, accountKey: "meta_ad_account" | "meta_ad_account_2" | "all" = "meta_ad_account") {
   const defaults = {
     dollarRate: 122,
     courierCostPerOrder: 50,
@@ -133,7 +133,7 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
   };
 
   const db = supabaseAdmin as any;
-  const accountKeys = ["meta_ad_account", "meta_ad_account_2"];
+  const accountKeys = accountKey === "all" ? ["meta_ad_account", "meta_ad_account_2"] : [accountKey];
   const { data: integrations, error } = await db
     .from("integrations")
     .select("name,config,is_active")
@@ -146,12 +146,12 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
   const dollarRate = Math.max(0, Number(primaryCfg.dollar_rate) || defaults.dollarRate);
   const courierCostPerOrder = Math.max(0, Number(primaryCfg.courier_cost_per_order) || defaults.courierCostPerOrder);
   const cancelRate = Math.min(100, Math.max(0, Number(primaryCfg.cancel_rate ?? primaryCfg.return_rate) || defaults.cancelRate));
-  const accountName = "All ad account";
+  const accountName = accountKey === "all" ? "All ad account" : String(primaryCfg.account_name || (accountKey === "meta_ad_account" ? "Ad Account 1" : "Ad Account 2"));
 
   if (selected.length !== accountKeys.length || selected.some((row: any) => !row.is_active || !row.config?.access_token || !(row.config?.ad_account_id || row.config?.account_id))) {
     return {
       ...defaults, dollarRate, courierCostPerOrder, cancelRate, accountName,
-      error: "দুইটি Ad Account-ই সংযুক্ত ও Active থাকতে হবে",
+      error: "নির্বাচিত Meta Ad Account সংযুক্ত ও Active থাকতে হবে",
     };
   }
 
@@ -283,13 +283,13 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
 
 export const getMetaProfitSnapshot = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input) => z.object({ from: z.string().datetime(), to: z.string().datetime() }).parse(input))
+  .inputValidator((input) => z.object({ from: z.string().datetime(), to: z.string().datetime(), accountKey: z.enum(["meta_ad_account", "meta_ad_account_2", "all"]).default("meta_ad_account") }).parse(input))
   .handler(async ({ data, context }) => {
     const role = await supabaseAdmin.from("user_roles").select("role")
       .eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
     if (role.error) throw new Error(role.error.message);
     if (!role.data?.length) throw new Error("Unauthorized");
-    return getMetaProfitData(data.from, data.to, true);
+    return getMetaProfitData(data.from, data.to, true, data.accountKey);
   });
 
 /**
@@ -899,7 +899,7 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     const [summaryR, confirmedCountR, metaProfitR] = await Promise.allSettled([
       getCachedDashboardSummary(db, data.from, data.to),
       db.rpc("dashboard_confirmed_order_count", { p_from: data.from, p_to: data.to }),
-      getMetaProfitData(data.from, data.to, false),
+      getMetaProfitData(data.from, data.to, false, data.accountKey),
     ]);
 
     const summaryResult = summaryR.status === "fulfilled" ? summaryR.value : null;
