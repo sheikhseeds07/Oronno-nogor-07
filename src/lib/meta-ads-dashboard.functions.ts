@@ -30,7 +30,9 @@ const findPurchase = (items: any[]) => {
     const item = items.find((row: any) => String(row?.action_type ?? "") === type);
     if (item) return item;
   }
-  return null;
+  // Meta may expose a newer/alternate purchase action_type. Preserve the
+  // primary priorities above, then accept the first purchase-specific metric.
+  return items.find((row: any) => /purchase/i.test(String(row?.action_type ?? ""))) ?? null;
 };
 
 async function graphInsightsAsync(accountId: string, fields: string, timeRange: string, token: string) {
