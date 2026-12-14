@@ -783,6 +783,7 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
       adSpendUsd: 0,
       adSpendBdt: 0,
       connected: false,
+      available: false,
       accountName: "",
       error: metaProfitR.status === "rejected"
         ? (metaProfitR.reason instanceof Error ? metaProfitR.reason.message : "Meta spend unavailable")
@@ -854,8 +855,9 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     const confirmedOrders = confirmedRpcValue ?? Number(real.approved ?? real.confirmed ?? 0);
     const courierCost = confirmedOrders * metaProfit.courierCostPerOrder;
     const cancellationAdjustment = grossSales * (metaProfit.cancelRate / 100);
-    const netProfit = grossSales - productCost - metaProfit.adSpendBdt - courierCost - cancellationAdjustment;
-    const netProfitMargin = grossSales > 0 ? (netProfit / grossSales) * 100 : 0;
+    const adSpendAvailable = metaProfit.available !== false;
+    const netProfit = adSpendAvailable ? grossSales - productCost - metaProfit.adSpendBdt - courierCost - cancellationAdjustment : null;
+    const netProfitMargin = grossSales > 0 && netProfit != null ? (netProfit / grossSales) * 100 : null;
 
     return {
       real: { ...real, total: Number(real.total ?? real.created ?? 0), approved: confirmedOrders },
@@ -875,6 +877,8 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
         netProfit,
         netProfitMargin,
         connected: metaProfit.connected,
+        adSpendAvailable,
+        cached: metaProfit.cached,
         accountName: metaProfit.accountName,
         error: metaProfit.error,
       },
