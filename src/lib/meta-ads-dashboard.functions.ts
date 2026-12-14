@@ -41,8 +41,10 @@ async function graphJson(url: string) {
       const response = await fetch(url, { signal: controller.signal });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload?.error) {
-        const message = payload?.error?.message || `Meta request failed with HTTP ${response.status}`;
-        const error = new Error(message);
+        const metaError = payload?.error;
+        const detail = metaError?.message || `Meta request failed with HTTP ${response.status}`;
+        const code = metaError?.code != null ? ` [Meta ${metaError.code}${metaError.error_subcode != null ? `/${metaError.error_subcode}` : ""}; HTTP ${response.status}]` : ` [HTTP ${response.status}]`;
+        const error = new Error(`${detail}${code}`);
         if ([400, 401, 403].includes(response.status)) throw error;
         lastError = error;
       } else {
@@ -107,10 +109,28 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
     let accountJson: any;
     let insightsJson: any;
     try {
-      [accountJson, insightsJson] = await Promise.all([
+      const [accountResult, insightsResult] = await Promise.all([
         graphJson(`${base}?fields=name,account_id,spend_cap,amount_spent,currency,account_status&${auth}`),
-        graphJson(`${base}/insights?fields=spend,actions,action_values,cost_per_action_type&time_range=${timeRange}&level=account&${auth}`),
+        (async () => {
+          try {
+            return await graphJson(`${base}/insights?fields=spend,actions,action_values,cost_per_action_type&time_range=${timeRange}&level=account&${auth}`);
+          } catch (richInsightsError) {
+            // Spend is the essential dashboard metric. Retry with the smallest
+            // supported Insights field set so optional action metrics cannot
+            // hide a valid spend response.
+            try {
+              const spendOnly = await graphJson(`${base}/insights?fields=spend&time_range=${timeRange}&level=account&${auth}`);
+              return { ...spendOnly, __spendOnlyFallback: true };
+            } catch (spendOnlyError) {
+              const richMessage = richInsightsError instanceof Error ? richInsightsError.message : "Full Insights request failed";
+              const spendMessage = spendOnlyError instanceof Error ? spendOnlyError.message : "Spend-only Insights request failed";
+              throw new Error(`Meta Insights failed. Full request: ${richMessage}. Spend-only request: ${spendMessage}`);
+            }
+          }
+        })(),
       ]);
+      accountJson = accountResult;
+      insightsJson = insightsResult;
     } catch (liveError) {
       // Migration-safe fallback: the restored DB already contains successful
       // Meta dashboard snapshots. Do not show "not connected" just because a
@@ -179,7 +199,8 @@ export const getMetaAdsDashboard = createServerFn({ method: "POST" })
       accountStatus: accountJson.account_status,
       since,
       until,
-      source: "Meta Graph API / Account Insights",
+      source: insightsJson.__spendOnlyFallback ? "Meta Graph API / Spend-only Insights fallback" : "Meta Graph API / Account Insights",
+      insightsFallback: !!insightsJson.__spendOnlyFallback,
       purchaseActionType: purchaseAction?.action_type || null,
       fetchedAt: new Date().toISOString(),
     };
