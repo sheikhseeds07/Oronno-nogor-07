@@ -2,7 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
 
-import { assertIsAdmin } from "@/lib/_admin-guard.server";
+import { assertIsAdmin, assertPermission } from "@/lib/_admin-guard.server";
+import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 
 async function assertAdmin(_db: any, userId: string) {
   await assertIsAdmin(userId);
@@ -112,4 +113,24 @@ export const getOrderDeviceInfoAdmin = createServerFn({ method: "GET" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     return row;
+  });
+
+/**
+ * Secure replacement for the old anonymous notifier SELECT.
+ * Only admins and staff explicitly allowed to see new orders can request details.
+ * The stored orders.total is authoritative (subtotal + delivery - discount).
+ */
+export const getNewOrderNotificationDetailsAdmin = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => AdminOrderIdSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    await assertPermission(context.userId, "new_order", "orders");
+    const { data: row, error } = await supabaseAdmin
+      .from("orders")
+      .select("id,customer_name,customer_phone,total,subtotal,delivery_fee,discount,order_items(product_name,price,quantity,subtotal)")
+      .eq("id", data.orderId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!row) return null;
+    return { ...row, items: row.order_items ?? [] };
   });
