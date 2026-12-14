@@ -6,7 +6,7 @@ import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 import { isMassageOrder } from "@/lib/order-origin";
 
-const RangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime(), accountKey: z.enum(["meta_ad_account", "meta_ad_account_2", "all"]).default("meta_ad_account") });
+const RangeSchema = z.object({ from: z.string().datetime(), to: z.string().datetime(), accountKey: z.enum(["meta_ad_account", "meta_ad_account_2", "all"]).default("meta_ad_account"), forceRefresh: z.boolean().default(false) });
 const empty = { total: 0, confirmed: 0, processing: 0, cancelled: 0 };
 
 // Short-lived isolate cache for the expensive, range-based dashboard summary.
@@ -16,7 +16,8 @@ const DASHBOARD_SUMMARY_CACHE_TTL_MS = 20_000;
 const dashboardSummaryCache = new Map<string, { expiresAt: number; value: any }>();
 const dashboardSummaryInFlight = new Map<string, Promise<any>>();
 
-async function getCachedDashboardSummary(db: any, from: string, to: string) {
+async function getCachedDashboardSummary(db: any, from: string, to: string, forceRefresh = false) {
+  if (forceRefresh) return await db.rpc("dashboard_egress_summary", { p_from: from, p_to: to });
   const key = `${from}|${to}`;
   const now = Date.now();
   const cached = dashboardSummaryCache.get(key);
@@ -889,7 +890,7 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     // Authorization runs before the shared short-lived aggregate cache.
     const edgeCache=(globalThis as typeof globalThis & {caches?:{default?:DashboardReportEdgeCache}}).caches?.default;
     const edgeKey=dashboardReportEdgeCacheKey(data.from,data.to,data.accountKey);
-    if(edgeCache&&edgeKey){try{const hit=await edgeCache.match(edgeKey);if(hit){const cached=await hit.json();if(cached&&typeof cached==="object")return cached;}}catch{}}
+    if(edgeCache&&edgeKey&&!data.forceRefresh){try{const hit=await edgeCache.match(edgeKey);if(hit){const cached=await hit.json();if(cached&&typeof cached==="object")return cached;}}catch{}}
 
     const db = supabaseAdmin as any;
 
@@ -897,7 +898,7 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     // unavailable. The summary RPC is the primary data source; confirmed
     // count and Meta spend are allowed to fail independently.
     const [summaryR, confirmedCountR, metaProfitR] = await Promise.allSettled([
-      getCachedDashboardSummary(db, data.from, data.to),
+      getCachedDashboardSummary(db, data.from, data.to, data.forceRefresh),
       db.rpc("dashboard_confirmed_order_count", { p_from: data.from, p_to: data.to }),
       getMetaProfitData(data.from, data.to, false, data.accountKey),
     ]);
@@ -1021,6 +1022,6 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
       employeePerformance,
       customerCount: Number(customersR.error ? 0 : customersR.count ?? 0),
     };
-    if(edgeCache&&edgeKey){try{await edgeCache.put(edgeKey,new Response(JSON.stringify(report),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=15"}}));}catch{}}
+    if(edgeCache&&edgeKey&&!data.forceRefresh){try{await edgeCache.put(edgeKey,new Response(JSON.stringify(report),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=15"}}));}catch{}}
     return report;
   });
