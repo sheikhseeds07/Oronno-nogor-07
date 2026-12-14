@@ -128,11 +128,15 @@ async function getMetaProfitData(from: string, to: string) {
         } else {
           const spend = Number(json?.data?.[0]?.spend);
           if (!Number.isFinite(spend)) throw new Error("Meta returned an invalid spend value");
-          await db.from("meta_ads_cache").upsert({
-            cache_key: cacheKey,
-            payload: { connected: true, spendUsd: spend, accountId, since, until },
-            fetched_at: new Date().toISOString(),
-          }, { onConflict: "cache_key" }).catch(() => {});
+          try {
+            await db.from("meta_ads_cache").upsert({
+              cache_key: cacheKey,
+              payload: { connected: true, spendUsd: spend, accountId, since, until },
+              fetched_at: new Date().toISOString(),
+            }, { onConflict: "cache_key" });
+          } catch {
+            // Cache persistence must never block live Meta spend.
+          }
           return { spend, cached: false, error: null as string | null };
         }
       } catch (e) {
