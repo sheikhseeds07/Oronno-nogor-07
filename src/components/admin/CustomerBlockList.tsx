@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CheckCircle2, Loader2, Search, ShieldAlert, Unlock, X } from "lucide-react";
 import { supabase } from "@/lib/personal-supabase/client";
+import { getOrderDeviceInfoAdmin } from "@/lib/customer-admin.functions";
 import { normalizeBdPhone } from "@/lib/bd-phone";
 import { toast } from "sonner";
 
@@ -65,9 +66,7 @@ export function BlockCustomerButton({ name, phone, orderId }: { name: string; ph
     setLoadingInfo(true);
     void (async () => {
       try {
-        const { data: order, error } = await supabase.from("orders").select("device_id,customer_phone").eq("id", orderId).maybeSingle();
-        if (error) throw error;
-        const row = order as { device_id?: string | null; customer_phone?: string | null } | null;
+        const row = await getOrderDeviceInfoAdmin({ data: { orderId } }) as { device_id?: string | null; customer_phone?: string | null } | null;
         setDeviceId(row?.device_id ?? null);
         setOrderPhone(normalizeBdPhone(row?.customer_phone || "") || null);
       } catch (error) {
