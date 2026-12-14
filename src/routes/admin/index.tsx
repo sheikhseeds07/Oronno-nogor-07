@@ -26,20 +26,10 @@ function DashboardOrRedirect() {
     }
   }, [loading, user, isAdmin, navigate]);
 
-  // Keep the auth bootstrap state separate from the redirect state.
-  // This prevents the "রিডিরেক্ট হচ্ছে..." message from flashing on every refresh
-  // before the current user's permissions have finished loading.
-  if (loading) {
-    return <AdminLayout>
-      <div className="flex min-h-[45vh] flex-col items-center justify-center gap-3 px-5 py-12 text-center" role="status" aria-live="polite">
-        <span className="h-8 w-8 animate-spin rounded-full border-[3px] border-emerald-200 border-t-emerald-700" />
-        <p className="text-sm font-semibold text-slate-700">ড্যাশবোর্ড প্রস্তুত হচ্ছে…</p>
-        <p className="max-w-sm text-xs text-slate-500">অ্যাকাউন্টের অনুমতি যাচাই করা হচ্ছে। একটু অপেক্ষা করুন।</p>
-      </div>
-    </AdminLayout>;
-  }
-
-  if (user && !isAdmin) {
+  // Do not put a second loading screen in front of the dashboard.
+  // AdminLayout owns the unauthenticated bootstrap gate; a verified cached
+  // role is rendered immediately while the access RPC refreshes in background.
+  if (!loading && user && !isAdmin) {
     // Redirect is already in progress; keep the page visually blank so the
     // temporary redirect state never flashes during refresh/navigation.
     return <AdminLayout><div className="p-8" aria-hidden="true" /></AdminLayout>;

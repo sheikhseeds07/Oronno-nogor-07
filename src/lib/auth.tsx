@@ -99,7 +99,11 @@ async function loadStaff(s: Session | null, force = false) {
         cachedPermissions = cached.permissions ? readPerms(cached.permissions) : ALL_FALSE;
         const cacheAge = Date.now() - cached.fetched_at;
         cacheIsFresh = Number.isFinite(cacheAge) && cacheAge >= 0 && cacheAge < STAFF_ACCESS_CACHE_TTL_MS;
-        setStaff({ session: s, user: s.user, role: cachedRole, permissions: cachedPermissions, loading: !cacheIsFresh, initialized: true });
+        // Render from the last verified snapshot immediately, even when its
+        // short freshness window has elapsed. The fresh RPC below runs in the
+        // background and replaces this snapshot when it succeeds; a temporary
+        // PostgREST stall must never blank the dashboard on a hard refresh.
+        setStaff({ session: s, user: s.user, role: cachedRole, permissions: cachedPermissions, loading: false, initialized: true });
       }
     } catch {}
   }
