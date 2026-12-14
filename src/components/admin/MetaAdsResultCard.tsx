@@ -62,9 +62,7 @@ export function MetaAdsResultCard({ range, accountKey, onAccountChange }: Props)
     setLoading(!cached?.connected);
     if (permissions.dashboard && user?.id) void load(false);
     else setLoading(false);
-    if (!permissions.dashboard || !user?.id) return;
-    const timer = window.setInterval(() => void load(true), 30_000);
-    return () => window.clearInterval(timer);
+    // Meta data refresh is intentionally manual to avoid unnecessary API requests.
   }, [range.from, range.to, user?.id, permissions.dashboard, accountKey]);
 
   if (!permissions.dashboard) return null;
