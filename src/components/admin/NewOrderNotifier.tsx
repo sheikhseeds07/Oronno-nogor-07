@@ -12,26 +12,11 @@ export function NewOrderNotifier() {
 
     // Realtime: instant popup on every new order INSERT (no polling cost).
     const seen = new Set<string>();
-    const show = async (row: any) => {
+    const show = (row: any) => {
         
 
-        // The INSERT payload can contain a stale/zero total. Read the authoritative
-        // order + order_items after INSERT so the popup always shows the real price.
-        let order: any = row;
-        try {
-          const { data: freshOrder } = await (supabase as any)
-            .from("orders")
-            .select("id,customer_name,customer_phone,total,subtotal,delivery_fee,discount,order_items(product_name,price,quantity,subtotal)")
-            .eq("id", row?.id)
-            .maybeSingle();
-          if (freshOrder) {
-            order = { ...row, ...freshOrder };
-            const items = (freshOrder as any).order_items;
-            if (Array.isArray(items)) order.items = items;
-          }
-        } catch {
-          // Keep the realtime row as a fallback.
-        }
+        // Use the INSERT payload only; do not perform an anonymous follow-up SELECT on orders.
+        const order: any = row;
 
         const item = Array.isArray(order.items) && order.items.length ? order.items[0] : null;
         const itemCount = Array.isArray(order.items) ? order.items.reduce((sum: number, i: any) => sum + Number(i?.quantity ?? 0), 0) : 0;
