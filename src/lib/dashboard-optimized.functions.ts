@@ -185,7 +185,8 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
         const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
         return { spend: profitSpendUsd, spendBdt: profitSpendUsd * rate, dollarRate: rate, cached: true, error: null as string | null };
       }
-      return { spend: 0, cached: false, error: "Meta spend is refreshing" };
+      const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+      return { spend: 0, spendBdt: 0, dollarRate: rate, cached: false, error: "Meta spend is refreshing" };
     }
 
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -247,7 +248,8 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
       const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
       return { spend: profitSpendUsd, spendBdt: profitSpendUsd * rate, dollarRate: rate, cached: true, error: null as string | null };
     }
-    return { spend: 0, cached: false, error: lastError?.message || "Meta spend unavailable" };
+    const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+    return { spend: 0, spendBdt: 0, dollarRate: rate, cached: false, error: lastError?.message || "Meta spend unavailable" };
   }));
 
   const failed = accountSpend.filter((item) => item.error);
