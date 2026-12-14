@@ -99,6 +99,21 @@ async function graphJson(url: string) {
       const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
       if (/invalid token|access token|permission|oauth|unauthorized|forbidden/.test(message)) throw error;
       if (/\[meta 2(?:\/1504043)?/i.test(message) && attempt < 4) { /* Meta service error 1504043 can be transient even when returned as HTTP 400. */ }
+      if (/\[meta 2\/1504043/i.test(message) && attempt === 4) {
+        // Meta occasionally returns service-unavailable as HTTP 400 on v23.
+        // Retry the identical read on v22 before surfacing an empty manager.
+        try {
+          const fallbackUrl = url.replace("graph.facebook.com/v23.0/", "graph.facebook.com/v22.0/");
+          if (fallbackUrl !== url) {
+            const fallbackResponse = await fetch(fallbackUrl, { signal: AbortSignal.timeout(15000) });
+            const fallbackPayload = await fallbackResponse.json().catch(() => ({}));
+            if (fallbackResponse.ok && !fallbackPayload?.error) return fallbackPayload;
+            if (fallbackPayload?.error?.message) lastError = new Error(`${fallbackPayload.error.message} [Meta ${fallbackPayload.error.code ?? "?"}; HTTP ${fallbackResponse.status}]`);
+          }
+        } catch (fallbackError) {
+          if (fallbackError instanceof Error) lastError = fallbackError;
+        }
+      }
     } finally {
       clearTimeout(timeout);
     }
