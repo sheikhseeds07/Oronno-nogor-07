@@ -165,21 +165,28 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
     const base = `https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}`;
     const auth = `access_token=${encodeURIComponent(String(cfg.access_token).trim())}`;
     let lastError: Error | null = null;
-    const { data: cached } = await db.from("meta_ads_cache")
-      .select("payload,fetched_at")
-      .eq("cache_key", cacheKey)
-      .maybeSingle();
-    const fetchedAt = cached?.fetched_at ? new Date(cached.fetched_at).getTime() : 0;
+    const dashboardCacheKey = `meta_dashboard|${accountId}|${since}|${until}`;
+    const { data: cacheRows } = await db.from("meta_ads_cache")
+      .select("cache_key,payload,fetched_at")
+      .in("cache_key", [cacheKey, dashboardCacheKey]);
+    const cached = (cacheRows ?? []).find((row: any) => row.cache_key === cacheKey) ?? null;
+    const dashboardCached = (cacheRows ?? []).find((row: any) => row.cache_key === dashboardCacheKey) ?? null;
+    const profitSnapshot = cached?.payload?.connected ? cached : dashboardCached?.payload?.connected ? dashboardCached : null;
+    const profitSpendUsd = Number(profitSnapshot?.payload?.spendUsd ?? profitSnapshot?.payload?.spend);
+    const fetchedAt = profitSnapshot?.fetched_at ? new Date(profitSnapshot.fetched_at).getTime() : 0;
     const cacheAge = Date.now() - fetchedAt;
-    if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) &&
+    if (profitSnapshot?.payload?.connected && Number.isFinite(profitSpendUsd) &&
         Number.isFinite(cacheAge) && cacheAge >= 0 && cacheAge <= 90_000) {
-      return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
+      const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+      return { spend: profitSpendUsd, spendBdt: profitSpendUsd * rate, dollarRate: rate, cached: true, error: null as string | null };
     }
     if (!refreshLive) {
-      if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && cacheAge <= 30 * 60_000) {
-        return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
+      if (profitSnapshot?.payload?.connected && Number.isFinite(profitSpendUsd) && cacheAge <= 30 * 60_000) {
+        const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+        return { spend: profitSpendUsd, spendBdt: profitSpendUsd * rate, dollarRate: rate, cached: true, error: null as string | null };
       }
-      return { spend: 0, cached: false, error: "Meta spend is refreshing" };
+      const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+      return { spend: 0, spendBdt: 0, dollarRate: rate, cached: false, error: "Meta spend is refreshing" };
     }
 
     for (let attempt = 0; attempt < 3; attempt++) {
@@ -207,7 +214,8 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
           } catch {
             // Cache persistence must never block live Meta spend.
           }
-          return { spend, cached: false, error: null as string | null };
+          const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+          return { spend, spendBdt: spend * rate, dollarRate: rate, cached: false, error: null as string | null };
         }
       } catch (e) {
         lastError = e instanceof Error ? e : new Error("Meta spend request failed");
@@ -229,16 +237,19 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
             fetched_at: new Date().toISOString(),
           }, { onConflict: "cache_key" });
         } catch { /* Cache persistence is best-effort. */ }
-        return { spend, cached: false, error: null as string | null };
+        const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+        return { spend, spendBdt: spend * rate, dollarRate: rate, cached: false, error: null as string | null };
       } catch (asyncError) {
         lastError = new Error(`${lastError?.message || "Meta synchronous Insights failed"}; async fallback: ${asyncError instanceof Error ? asyncError.message : "failed"}`);
       }
     }
 
-    if (cached?.payload?.connected && Number.isFinite(Number(cached.payload.spendUsd)) && Number.isFinite(cacheAge) && cacheAge <= 30 * 60_000) {
-      return { spend: Number(cached.payload.spendUsd), cached: true, error: null as string | null };
+    if (profitSnapshot?.payload?.connected && Number.isFinite(profitSpendUsd) && Number.isFinite(cacheAge) && cacheAge <= 30 * 60_000) {
+      const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+      return { spend: profitSpendUsd, spendBdt: profitSpendUsd * rate, dollarRate: rate, cached: true, error: null as string | null };
     }
-    return { spend: 0, cached: false, error: lastError?.message || "Meta spend unavailable" };
+    const rate = Math.max(0, Number(cfg.dollar_rate) || defaults.dollarRate);
+    return { spend: 0, spendBdt: 0, dollarRate: rate, cached: false, error: lastError?.message || "Meta spend unavailable" };
   }));
 
   const failed = accountSpend.filter((item) => item.error);
@@ -252,9 +263,11 @@ async function getMetaProfitData(from: string, to: string, refreshLive = true) {
   }
 
   const adSpendUsd = accountSpend.reduce((sum, item) => sum + item.spend, 0);
+  const adSpendBdt = accountSpend.reduce((sum, item) => sum + Number(item.spendBdt ?? item.spend * item.dollarRate), 0);
+  const effectiveDollarRate = adSpendUsd > 0 ? adSpendBdt / adSpendUsd : dollarRate;
   return {
-    dollarRate, courierCostPerOrder, cancelRate, adSpendUsd,
-    adSpendBdt: adSpendUsd * dollarRate, connected: true, available: true,
+    dollarRate: effectiveDollarRate, courierCostPerOrder, cancelRate, adSpendUsd,
+    adSpendBdt, connected: true, available: true,
     cached: accountSpend.some((item) => item.cached), accountName, error: null as string | null,
   };
 }

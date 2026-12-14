@@ -78,7 +78,7 @@ async function graphInsightsAsync(accountId: string, fields: string, timeRange: 
 
 async function graphJson(url: string) {
   let lastError: unknown;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 5; attempt++) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
@@ -98,10 +98,11 @@ async function graphJson(url: string) {
       lastError = error;
       const message = error instanceof Error ? error.message.toLowerCase() : String(error).toLowerCase();
       if (/invalid token|access token|permission|oauth|unauthorized|forbidden/.test(message)) throw error;
+      if (/\[meta 2(?:\/1504043)?/i.test(message) && attempt < 4) { /* Meta service error 1504043 can be transient even when returned as HTTP 400. */ }
     } finally {
       clearTimeout(timeout);
     }
-    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    if (attempt < 4) await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
   }
   throw lastError instanceof Error ? lastError : new Error("Meta request failed");
 }
@@ -440,13 +441,16 @@ export const cancelMetaAdSchedule=createServerFn({method:"POST"}).middleware([re
 export const getMetaCampaignInventory=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(i=>ManageRange.parse(i)).handler(async({data,context})=>{
  const {token,accountId,cfg}=await manageAccount(context,data.accountKey);
  const since=dhakaDate(data.from),until=dhakaDate(data.to),base=`https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}`;
- const params=new URLSearchParams({fields:"id,name,status,effective_status,objective,daily_budget,ads.limit(1){creative{thumbnail_url,image_url}}",limit:"500",access_token:token});
+ const params=new URLSearchParams({fields:"id,name,status,effective_status,objective,daily_budget",limit:"500",access_token:token});
  let next:string|null=`${base}/campaigns?${params}`,items:any[]=[],pages=0;
  while(next&&pages<100){const u=new URL(next);if(u.hostname!=="graph.facebook.com"||u.protocol!=="https:")throw new Error("Invalid Meta pagination URL");const p=await graphJson(u.toString());items.push(...(p.data??[]));next=p.paging?.next??null;pages++;}
  const ip=new URLSearchParams({level:"campaign",fields:"campaign_id,spend,actions,action_values,cost_per_action_type,purchase_roas",time_range:JSON.stringify({since,until}),limit:"500",access_token:token});
- const [insights,accountInfo]=await Promise.all([graphJson(`${base}/insights?${ip}`),graphJson(`${base}?fields=name,currency&access_token=${encodeURIComponent(token)}`)]);
+ let insights:any={data:[]},accountInfo:any={currency:"USD"};
+ try { insights=await graphJson(`${base}/insights?${ip}`); }
+ catch { try { const spendOnly=new URLSearchParams({level:"campaign",fields:"campaign_id,spend",time_range:JSON.stringify({since,until}),limit:"500",access_token:token}); insights=await graphJson(`${base}/insights?${spendOnly}`); } catch { /* Campaign inventory remains useful when Insights is temporarily unavailable. */ } }
+ try { accountInfo=await graphJson(`${base}?fields=name,currency&access_token=${encodeURIComponent(token)}`); } catch { /* Currency display defaults to USD until Meta responds. */ }
  const im=new Map((insights.data??[]).map((x:any)=>[String(x.campaign_id),x]));
- const campaigns=items.map((x:any)=>{const st=String(x.status??"UNKNOWN").toUpperCase(),es=String(x.effective_status??st).toUpperCase();return {id:String(x.id),name:String(x.name||"Unnamed Campaign"),status:st,effectiveStatus:es,state:es==="ACTIVE"?"On":(["PAUSED","ARCHIVED","DELETED"].includes(es)||["PAUSED","ARCHIVED","DELETED"].includes(st))?"Off":"Other",objective:String(x.objective||""),budgetType:x.daily_budget==null?"adset":"campaign",dailyBudget:x.daily_budget==null?0:Number(x.daily_budget)/100,imageUrl:String(x.ads?.data?.[0]?.creative?.thumbnail_url||x.ads?.data?.[0]?.creative?.image_url||""),...purchaseMetrics(im.get(String(x.id))??{}),roas:(()=>{const ins=im.get(String(x.id))??{};const r=findPurchase(Array.isArray(ins.purchase_roas)?ins.purchase_roas:[]);return r?Number(r.value):null;})()};});
+ const campaigns=items.map((x:any)=>{const st=String(x.status??"UNKNOWN").toUpperCase(),es=String(x.effective_status??st).toUpperCase();return {id:String(x.id),name:String(x.name||"Unnamed Campaign"),status:st,effectiveStatus:es,state:es==="ACTIVE"?"On":(["PAUSED","ARCHIVED","DELETED"].includes(es)||["PAUSED","ARCHIVED","DELETED"].includes(st))?"Off":"Other",objective:String(x.objective||""),budgetType:x.daily_budget==null?"adset":"campaign",dailyBudget:x.daily_budget==null?0:Number(x.daily_budget)/100,imageUrl:"",...purchaseMetrics(im.get(String(x.id))??{}),roas:(()=>{const ins=im.get(String(x.id))??{};const r=findPurchase(Array.isArray(ins.purchase_roas)?ins.purchase_roas:[]);return r?Number(r.value):null;})()};});
  return {accountName:String((cfg as any).demo_name||cfg.account_name||"Meta Ad Account"),currency:String(accountInfo.currency||"USD"),since,until,total:campaigns.length,onCount:campaigns.filter(x=>x.state==="On").length,offCount:campaigns.filter(x=>x.state==="Off").length,otherCount:campaigns.filter(x=>x.state==="Other").length,truncated:!!next,campaigns};
 });
 export const getMetaCampaignAdsets=createServerFn({method:"POST"}).middleware([requireSupabaseAuth]).inputValidator(i=>ManageRange.extend({campaignId:z.string().min(1).max(80)}).parse(i)).handler(async({data,context})=>{
@@ -459,7 +463,7 @@ export const getMetaCampaignAdsets=createServerFn({method:"POST"}).middleware([r
  let next:string|null=`${base}?${p}`,items:any[]=[],pages=0;
  while(next&&pages<100){const u=new URL(next);if(u.hostname!=="graph.facebook.com"||u.protocol!=="https:")throw new Error("Invalid Meta pagination URL");const r=await graphJson(u.toString());items.push(...(r.data??[]));next=r.paging?.next??null;pages++;}
  const ip=new URLSearchParams({level:"adset",fields:"adset_id,spend,actions,action_values,cost_per_action_type,purchase_roas",time_range:JSON.stringify({since,until}),limit:"500",access_token:token});
- const insights=await graphJson(`https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights?${ip}`);
+ let insights:any={data:[]};try{insights=await graphJson(`https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights?${ip}`);}catch{try{const spendOnly=new URLSearchParams({level:"adset",fields:"adset_id,spend",time_range:JSON.stringify({since,until}),limit:"500",access_token:token});insights=await graphJson(`https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights?${spendOnly}`);}catch{/* Preserve ad set inventory when insights are down. */}}
  const im=new Map((insights.data??[]).map((x:any)=>[String(x.adset_id),x]));
  const adsets=items.map((x:any)=>{const st=String(x.status??"UNKNOWN").toUpperCase(),es=String(x.effective_status??st).toUpperCase();return {id:String(x.id),name:String(x.name||"Unnamed Ad Set"),status:st,effectiveStatus:es,state:es==="ACTIVE"?"On":(["PAUSED","CAMPAIGN_PAUSED","ARCHIVED","DELETED"].includes(es)||["PAUSED","ARCHIVED","DELETED"].includes(st))?"Off":"Other",budgetType:x.daily_budget==null?"none":"adset",dailyBudget:x.daily_budget==null?0:Number(x.daily_budget)/100,...purchaseMetrics(im.get(String(x.id))??{}),roas:(()=>{const r=findPurchase(Array.isArray(im.get(String(x.id))?.purchase_roas)?im.get(String(x.id)).purchase_roas:[]);return r?Number(r.value):null;})()};});
  return {campaignName:String(campaign.name||""),total:adsets.length,onCount:adsets.filter(x=>x.state==="On").length,offCount:adsets.filter(x=>x.state==="Off").length,adsets};
@@ -474,7 +478,7 @@ export const getMetaAdsetAds=createServerFn({method:"POST"}).middleware([require
  let next:string|null=`${base}?${p}`,items:any[]=[],pages=0;
  while(next&&pages<100){const u=new URL(next);if(u.hostname!=="graph.facebook.com"||u.protocol!=="https:")throw new Error("Invalid Meta pagination URL");const r=await graphJson(u.toString());items.push(...(r.data??[]));next=r.paging?.next??null;pages++;}
  const ip=new URLSearchParams({level:"ad",fields:"ad_id,spend,actions,action_values,cost_per_action_type,purchase_roas",time_range:JSON.stringify({since,until}),limit:"500",access_token:token});
- const insights=await graphJson(`https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights?${ip}`);
+ let insights:any={data:[]};try{insights=await graphJson(`https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights?${ip}`);}catch{try{const spendOnly=new URLSearchParams({level:"ad",fields:"ad_id,spend",time_range:JSON.stringify({since,until}),limit:"500",access_token:token});insights=await graphJson(`https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights?${spendOnly}`);}catch{/* Preserve ad inventory when insights are down. */}}
  const im=new Map((insights.data??[]).map((x:any)=>[String(x.ad_id),x]));
  const campaignBudget=adset.campaign?.daily_budget??null;
   let totalCampaignBudget=campaignBudget==null?null:Number(campaignBudget)/100;
