@@ -64,6 +64,60 @@ type MetaProfitConfig = {
 
 const bdDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka" }).format(new Date(iso));
 
+async function fetchMetaSpendAsync(accountId: string, since: string, until: string, token: string) {
+  const base = `https://graph.facebook.com/v23.0/act_${encodeURIComponent(accountId)}/insights`;
+  const body = new URLSearchParams({
+    fields: "spend",
+    level: "account",
+    time_range: JSON.stringify({ since, until }),
+    access_token: token,
+  });
+  const createdResponse = await fetch(base, {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded" },
+    body,
+    signal: AbortSignal.timeout(15_000),
+  });
+  const created = await createdResponse.json().catch(() => ({}));
+  if (!createdResponse.ok || created?.error || !created?.report_run_id) {
+    const e = created?.error;
+    throw new Error(e?.message ? `${e.message} [Meta ${e.code ?? "?"}${e.error_subcode != null ? `/${e.error_subcode}` : ""}; async report]` : `Meta async report could not start (HTTP ${createdResponse.status})`);
+  }
+
+  const reportId = String(created.report_run_id);
+  let status = "";
+  for (let attempt = 0; attempt < 10; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    const statusUrl = new URL(`https://graph.facebook.com/v23.0/${encodeURIComponent(reportId)}`);
+    statusUrl.search = new URLSearchParams({
+      fields: "async_status,async_percent_completion,error_code,error_subcode,error_message",
+      access_token: token,
+    }).toString();
+    const statusResponse = await fetch(statusUrl.toString(), { signal: AbortSignal.timeout(10_000) });
+    const report = await statusResponse.json().catch(() => ({}));
+    if (!statusResponse.ok || report?.error) {
+      const e = report?.error;
+      throw new Error(e?.message ? `${e.message} [Meta ${e.code ?? "?"}${e.error_subcode != null ? `/${e.error_subcode}` : ""}]` : `Meta report status failed (HTTP ${statusResponse.status})`);
+    }
+    status = String(report?.async_status ?? "");
+    if (status === "Job Completed") {
+      const resultUrl = new URL(`https://graph.facebook.com/v23.0/${encodeURIComponent(reportId)}/insights`);
+      resultUrl.search = new URLSearchParams({ fields: "spend", access_token: token }).toString();
+      const resultResponse = await fetch(resultUrl.toString(), { signal: AbortSignal.timeout(12_000) });
+      const result = await resultResponse.json().catch(() => ({}));
+      if (!resultResponse.ok || result?.error) {
+        const e = result?.error;
+        throw new Error(e?.message ? `${e.message} [Meta ${e.code ?? "?"}${e.error_subcode != null ? `/${e.error_subcode}` : ""}]` : `Meta report result failed (HTTP ${resultResponse.status})`);
+      }
+      return Number(result?.data?.[0]?.spend ?? 0);
+    }
+    if (status === "Job Failed" || status === "Job Skipped") {
+      throw new Error(report?.error_message || `Meta async report ${status} (code ${report?.error_code ?? "?"})`);
+    }
+  }
+  throw new Error(`Meta async report still processing (${status || "unknown status"})`);
+}
+
 async function getMetaProfitData(from: string, to: string) {
   const defaults = {
     dollarRate: 122,
@@ -146,6 +200,23 @@ async function getMetaProfitData(from: string, to: string) {
         clearTimeout(timeout);
       }
       await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+    }
+
+    if (/1504043/.test(lastError?.message ?? "")) {
+      try {
+        const spend = await fetchMetaSpendAsync(accountId, since, until, String(cfg.access_token).trim());
+        if (!Number.isFinite(spend)) throw new Error("Meta async report returned invalid spend");
+        try {
+          await db.from("meta_ads_cache").upsert({
+            cache_key: cacheKey,
+            payload: { connected: true, spendUsd: spend, accountId, since, until, source: "async_insights" },
+            fetched_at: new Date().toISOString(),
+          }, { onConflict: "cache_key" });
+        } catch { /* Cache persistence is best-effort. */ }
+        return { spend, cached: false, error: null as string | null };
+      } catch (asyncError) {
+        lastError = new Error(`${lastError?.message || "Meta synchronous Insights failed"}; async fallback: ${asyncError instanceof Error ? asyncError.message : "failed"}`);
+      }
     }
 
     const { data: cached } = await db.from("meta_ads_cache")
