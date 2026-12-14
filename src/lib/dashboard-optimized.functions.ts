@@ -853,6 +853,10 @@ export const getEmployeeMonthlyBonusProgress = createServerFn({ method: "POST" }
     };
   });
 
+type DashboardReportEdgeCache = { match(request: Request): Promise<Response | undefined>; put(request: Request, response: Response): Promise<void> };
+function dashboardReportEdgeCacheKey(from: string, to: string, accountKey: string): Request | null {
+  try { const request=getRequest(); if(!request?.url)return null; const url=new URL("/__oronno_edge_cache/admin-dashboard-report?v=1",request.url); url.searchParams.set("from",from);url.searchParams.set("to",to);url.searchParams.set("account",accountKey);return new Request(url.toString(),{method:"GET"}); } catch { return null; }
+}
 export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => RangeSchema.parse(input))
@@ -860,6 +864,11 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     const role = await supabaseAdmin.from("user_roles").select("role").eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
     if (role.error) throw new Error(role.error.message);
     if (!role.data?.length) throw new Error("Unauthorized");
+
+    // Authorization runs before the shared short-lived aggregate cache.
+    const edgeCache=(globalThis as typeof globalThis & {caches?:{default?:DashboardReportEdgeCache}}).caches?.default;
+    const edgeKey=dashboardReportEdgeCacheKey(data.from,data.to,data.accountKey);
+    if(edgeCache&&edgeKey){try{const hit=await edgeCache.match(edgeKey);if(hit){const cached=await hit.json();if(cached&&typeof cached==="object")return cached;}}catch{}}
 
     const db = supabaseAdmin as any;
 
@@ -957,7 +966,7 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
     const netProfit = adSpendAvailable ? grossSales - productCost - metaProfit.adSpendBdt - courierCost - cancellationAdjustment : null;
     const netProfitMargin = grossSales > 0 && netProfit != null ? (netProfit / grossSales) * 100 : null;
 
-    return {
+    const report = {
       real: { ...real, total: Number(real.total ?? real.created ?? 0), approved: confirmedOrders },
       webOrders: web,
       incompleteOrders: incomplete,
@@ -991,4 +1000,6 @@ export const getOptimizedDashboardReport = createServerFn({ method: "POST" })
       employeePerformance,
       customerCount: Number(customersR.error ? 0 : customersR.count ?? 0),
     };
+    if(edgeCache&&edgeKey){try{await edgeCache.put(edgeKey,new Response(JSON.stringify(report),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=15"}}));}catch{}}
+    return report;
   });
