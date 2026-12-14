@@ -317,6 +317,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" }).in
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
       p_source_url: data.source_url ?? null,
+      p_marketing_source: data.marketing_source ?? null,
     } as never);
   } catch (e) {
     logger.error("[createLandingCheckoutIntent] tracking save failed:", e);
@@ -450,6 +451,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       await supabaseAdmin.rpc("set_landing_intent_tracking" as never, {
         p_intent_id: intentId, p_fbp: data.fbp ?? null, p_fbc: data.fbc ?? null,
         p_user_agent: getRequestHeader("user-agent") ?? null, p_source_url: data.source_url ?? null,
+      p_marketing_source: data.marketing_source ?? null,
       } as never);
     } catch (e) { logger.error("[createHomeCheckoutIntent] tracking save failed:", e); }
     return { id: intentId };
@@ -667,6 +669,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
       p_source_url: data.source_url ?? null,
+      p_marketing_source: data.marketing_source ?? null,
     } as never);
   } catch (e) {
     logger.error("[placeLandingOrder] tracking save failed:", e);
