@@ -34,9 +34,9 @@ const findPurchase = (items: any[]) => {
 
 async function graphJson(url: string) {
   let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8_000);
+    const timeout = setTimeout(() => controller.abort(), 15_000);
     try {
       const response = await fetch(url, { signal: controller.signal });
       const payload = await response.json().catch(() => ({}));
@@ -55,7 +55,7 @@ async function graphJson(url: string) {
     } finally {
       clearTimeout(timeout);
     }
-    if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 350));
+    if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
   }
   throw lastError instanceof Error ? lastError : new Error("Meta request failed");
 }
