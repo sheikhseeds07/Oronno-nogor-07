@@ -370,8 +370,11 @@ Deno.serve(async (req) => {
           body: JSON.stringify(requestBody),
           signal: AbortSignal.timeout(20000),
         });
-        const parsed = await response.json().catch(() => ({}));
-        responseBody = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
+        const rawResponse = await response.text();
+        let parsed: unknown = {};
+        try { parsed = rawResponse ? JSON.parse(rawResponse) : {}; }
+        catch { parsed = { message: rawResponse.slice(0, 500) }; }
+        responseBody = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : { message: String(parsed).slice(0, 500) };
         if (!response.ok || responseBody.ok === false || responseBody.error != null) {
           const responseDiagnostic: Record<string, unknown> = { http_status: response.status };
           for (const key of ["ok", "message", "error", "code", "status", "request_id", "session_id"]) {
