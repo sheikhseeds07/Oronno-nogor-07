@@ -3367,13 +3367,14 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         // are stored in their dedicated columns and rendered once by the order UI.
         const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
           .replace(/[ঃ:：-]/g, "").replace(/\\s+/g, " ").trim();
-        const oldLocations = new Set([thana, district].filter(Boolean).map(normalize));
+        const knownLocations = new Set([thana, district, cleanThana, cleanDistrict].filter(Boolean).map(normalize));
         return current
           .split(/[,，،\\n]+/)
           .map((part) => part.trim())
           .filter(Boolean)
           .filter((part) => !/^(জেলা|থানা|উপজেলা)\\s*[:：ঃ-]/i.test(part))
-          .filter((part) => !oldLocations.has(normalize(part)))
+          .filter((part) => !/(জেলা|থানা|উপজেলা)$/i.test(part))
+          .filter((part) => !knownLocations.has(normalize(part)))
           .join(", ");
       });
       setAddressFormatted(true);
