@@ -3386,8 +3386,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         const thanaRaw = p.county && p.county !== districtRaw
           ? p.county
           : (p.city_district || p.municipality || p.town || p.city || p.locality);
-        const districtName = cleanAdminName(districtRaw, /\\s*(district|zila|জেলা)$/i);
-        const thanaName = cleanAdminName(thanaRaw, /\\s*(upazila|thana|উপজেলা|থানা)$/i);
+        const districtName = cleanAdminName(districtRaw, /\s*(district|zila|জেলা)$/i);
+        const thanaName = cleanAdminName(thanaRaw, /\s*(upazila|thana|উপজেলা|থানা)$/i);
         if (!districtName || !thanaName || districtName === thanaName) return [];
         return [{
           id: `${source}-${p.osm_type ?? "place"}-${p.osm_id ?? index}-${districtName}-${thanaName}`,
