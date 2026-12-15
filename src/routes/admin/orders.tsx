@@ -3395,7 +3395,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     let timeoutId: number | undefined;
     try {
       const timeout = new Promise<never>((_, reject) => {
-        timeoutId = window.setTimeout(() => reject(new Error("ঠিকানা শনাক্ত করতে বেশি সময় লাগছে। একটু পরে আবার চেষ্টা করুন।")), 12000);
+        timeoutId = window.setTimeout(() => reject(new Error("ঠিকানা শনাক্ত করতে বেশি সময় লাগছে। একটু পরে আবার চেষ্টা করুন।")), 18000);
       });
       const aiResult = await Promise.race([
         resolveAddressWithGemini({ data: { address: query } }),
