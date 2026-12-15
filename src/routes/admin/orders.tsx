@@ -3374,144 +3374,43 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       return true;
     };
 
-    // Gemini is the only source allowed to populate district/thana.
-    // Do not auto-apply a potentially incorrect map-geocoder result.
-    setAddressLookupLoading(true);
+    // Reuse previously verified results instantly for the same locality.
+    const cacheKey = `sheikhseeds:verified-address:${query.normalize("NFKC").toLocaleLowerCase("bn").replace(/\\s+/g, " ").trim()}`;
     try {
-      const aiResult = await resolveAddressWithGemini({ data: { address: query } });
-      if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district)) return;
+      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
+      if (cached?.district && cached?.thana && cached.expiresAt > Date.now()) {
+        if (applyLocation(cached.thana, cached.district)) return;
+      }
+    } catch { /* Ignore malformed or unavailable browser cache. */ }
+
+    // Keep the UI responsive: Gemini gets a short deadline; successful results are cached.
+    setAddressLookupLoading(true);
+    let timeoutId: number | undefined;
+    try {
+      const timeout = new Promise<never>((_, reject) => {
+        timeoutId = window.setTimeout(() => reject(new Error("ঠিকানা শনাক্ত করতে ১ সেকেন্ডের বেশি লাগছে। একই ঠিকানা আগে সফল হলে পরেরবার সঙ্গে সঙ্গে বসবে।")), 900);
+      });
+      const aiResult = await Promise.race([
+        resolveAddressWithGemini({ data: { address: query } }),
+        timeout,
+      ]);
+      if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district)) {
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({
+            district: aiResult.district,
+            thana: aiResult.thana,
+            expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
+          }));
+        } catch { /* Best-effort cache. */ }
+        return;
+      }
       originalAddressRef.current = null;
       toast.error("Gemini এই ঠিকানার জেলা–থানা নিশ্চিত করতে পারেনি। ভুল তথ্য বসানো হয়নি।");
-    } finally {
-            window.clearTimeout(timeout);
-          }
-        }));
-        const found: any[] = batches.flat();
-        const seenFeatures = new Set<string>();
-        features = found.filter((feature) => {
-          const p = feature?.properties ?? {};
-          const country = String(p.countrycode ?? p.country ?? "").toLowerCase();
-          if (country !== "bd" && !country.includes("bangladesh")) return false;
-          const key = String(p.osm_type ?? "") + ":" + String(p.osm_id ?? "") + ":" + String(p.name ?? "");
-          if (seenFeatures.has(key)) return false;
-          seenFeatures.add(key);
-          return true;
-        });
-        if (features.length > 0) {
-          try { localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features })); }
-          catch { /* Best-effort cache. */ }
-        }
-      }
-
-      const cleanAdminName = (value: unknown, suffix: RegExp) =>
-        String(value ?? "").replace(suffix, "").trim();
-      const toCandidates = (items: any[], source: "photon" | "nominatim") => items.flatMap((item: any, index: number) => {
-        const p = source === "photon" ? (item?.properties ?? {}) : (item?.address ?? {});
-        const country = String(source === "photon" ? (p.countrycode ?? p.country ?? "") : (p.country_code ?? p.country ?? "")).toLowerCase();
-        if (country !== "bd" && !country.includes("bangladesh")) return [];
-        const districtRaw = p.state_district || p.district || p.county;
-        const thanaRaw = p.county && p.county !== districtRaw
-          ? p.county
-          : (p.city_district || p.municipality || p.town || p.city || p.locality);
-        const districtName = cleanAdminName(districtRaw, /\s*(district|zila|জেলা)$/i);
-        const thanaName = cleanAdminName(thanaRaw, /\s*(upazila|thana|উপজেলা|থানা)$/i);
-        if (!districtName || !thanaName || districtName === thanaName) return [];
-        return [{
-          id: `${source}-${p.osm_type ?? "place"}-${p.osm_id ?? index}-${districtName}-${thanaName}`,
-          place: String(source === "photon" ? (p.name ?? thanaName) : (item?.display_name ?? thanaName)),
-          thana: thanaName,
-          district: districtName,
-          division: String(p.state ?? ""),
-        }];
-      });
-
-      let candidates = toCandidates(features ?? [], "photon");
-      if (!candidates.length) {
-        const fallbackParams = new URLSearchParams({
-          q: query, format: "jsonv2", addressdetails: "1", country: "Bangladesh",
-          limit: "8", "accept-language": "en",
-        });
-        const fallbackController = new AbortController();
-        const fallbackTimeout = window.setTimeout(() => fallbackController.abort(), 9000);
-        try {
-          const fallbackResponse = await fetch(`https://nominatim.openstreetmap.org/search?${fallbackParams.toString()}`, {
-            signal: fallbackController.signal, headers: { Accept: "application/json" },
-          });
-          if (fallbackResponse.ok) {
-            const fallbackPayload = await fallbackResponse.json();
-            candidates = toCandidates(Array.isArray(fallbackPayload) ? fallbackPayload : [], "nominatim");
-          }
-        } finally {
-          window.clearTimeout(fallbackTimeout);
-        }
-      }
-      if (!candidates.length) {
-        const placeFeature = (features ?? []).find((feature: any) => {
-          const coordinates = feature?.geometry?.coordinates;
-          return Array.isArray(coordinates) && coordinates.length >= 2 &&
-            Number.isFinite(Number(coordinates[0])) && Number.isFinite(Number(coordinates[1]));
-        });
-        if (placeFeature) {
-          const [lon, lat] = placeFeature.geometry.coordinates;
-          const reverseParams = new URLSearchParams({
-            lat: String(lat), lon: String(lon), format: "jsonv2",
-            addressdetails: "1", zoom: "12", "accept-language": "en",
-          });
-          const reverseController = new AbortController();
-          const reverseTimeout = window.setTimeout(() => reverseController.abort(), 9000);
-          try {
-            const reverseResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?${reverseParams.toString()}`, {
-              signal: reverseController.signal, headers: { Accept: "application/json" },
-            });
-            if (reverseResponse.ok) {
-              const reversePayload = await reverseResponse.json();
-              if (reversePayload?.address) {
-                candidates = toCandidates([reversePayload], "nominatim").map((candidate: any) => ({
-                  ...candidate, place: String(placeFeature?.properties?.name ?? candidate.place),
-                }));
-              }
-            }
-          } finally {
-            window.clearTimeout(reverseTimeout);
-          }
-        }
-      }
-
-      const unique = candidates.filter((item, index, all) =>
-        all.findIndex((other) => other.thana.toLocaleLowerCase() === item.thana.toLocaleLowerCase() &&
-          other.district.toLocaleLowerCase() === item.district.toLocaleLowerCase()) === index,
-      );
-      if (!unique.length) {
-        originalAddressRef.current = null;
-        toast.error("এই ঠিকানা থেকে জেলা–থানা নির্ভরযোগ্যভাবে মেলেনি।");
-        return;
-      }
-
-      // Do not trust a geocoder's first result. Require the returned locality name
-      // to match a meaningful word in the customer's address; reject ambiguous ties.
-      const normalizePlace = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
-        .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
-      const queryWords = new Set(normalizePlace(query).split(/\s+/).filter((word) => word.length >= 3));
-      const scored = unique.map((candidate) => {
-        const placeWords = normalizePlace(candidate.place).split(/\s+/).filter((word) => word.length >= 3);
-        const score = placeWords.reduce((total, word) => total + (queryWords.has(word) ? 1 : 0), 0);
-        return { candidate, score };
-      }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
-      if (!scored.length || (scored[1] && scored[1].score === scored[0].score &&
-        (scored[1].candidate.thana !== scored[0].candidate.thana ||
-          scored[1].candidate.district !== scored[0].candidate.district))) {
-        originalAddressRef.current = null;
-        toast.error("ঠিকানার সঙ্গে একাধিক লোকেশন মিলে যাচ্ছে; ভুল জেলা–থানা বসানো হয়নি।");
-        return;
-      }
-
-      applyLocation(scored[0].candidate.thana, scored[0].candidate.district);
     } catch (error) {
       originalAddressRef.current = null;
-      toast.error(error instanceof Error && error.name === "AbortError"
-        ? "লোকেশন খুঁজতে বেশি সময় লাগছে, আবার চেষ্টা করুন"
-        : error instanceof Error ? error.message : "লোকেশন খুঁজে পাওয়া যায়নি");
+      toast.error(error instanceof Error ? error.message : "লোকেশন খুঁজে পাওয়া যায়নি");
     } finally {
+      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
       setAddressLookupLoading(false);
     }
   };
