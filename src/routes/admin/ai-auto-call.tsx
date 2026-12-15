@@ -52,6 +52,7 @@ function AiAutoCallPage() {
   const [token, setToken] = useState("");
   const [hasToken, setHasToken] = useState(false);
   const [autoCall, setAutoCall] = useState(false);
+  const [balancePaused, setBalancePaused] = useState(false);
   const [delay, setDelay] = useState("0");
   const [attempts, setAttempts] = useState("1");
   const [retry, setRetry] = useState("15");
@@ -72,6 +73,7 @@ function AiAutoCallPage() {
     setWebhookUrl(data.webhook_url || "");
     setHasToken(Boolean(data.has_api_token));
     setAutoCall(Boolean(data.auto_call_enabled));
+    setBalancePaused(Boolean(data.calls_paused));
     setDelay(String(data.first_call_delay_minutes ?? 0));
     setAttempts(String(data.max_attempts ?? 1));
     setRetry(String(data.retry_interval_minutes ?? 15));
@@ -88,6 +90,7 @@ function AiAutoCallPage() {
         setWebhookUrl(data.webhook_url || "");
         setHasToken(Boolean(data.has_api_token));
         setAutoCall(Boolean(data.auto_call_enabled));
+        setBalancePaused(Boolean(data.calls_paused));
         setDelay(String(data.first_call_delay_minutes ?? 0));
         setAttempts(String(data.max_attempts ?? 1));
         setRetry(String(data.retry_interval_minutes ?? 15));
@@ -162,6 +165,21 @@ function AiAutoCallPage() {
     }
   };
 
+  const resumeCalls = async () => {
+    if (!window.confirm("Crisal ব্যালেন্স রিচার্জ ও যাচাই করেছেন? Pause খুললে নতুন কল আবার চালু হতে পারে। পুরোনো Skipped অর্ডার স্বয়ংক্রিয়ভাবে কিউতে ফিরবে না।")) return;
+    setSaving(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("crisal-ai-webhook", { body: { action: "resume_calls" } });
+      if (error || !data?.ok) throw error || new Error(data?.error || "Auto Call Pause খোলা যায়নি");
+      setBalancePaused(false);
+      toast.success("Pause খোলা হয়েছে। পুরোনো Skipped অর্ডার স্বয়ংক্রিয়ভাবে কিউতে ফেরেনি।");
+    } catch (error: any) {
+      toast.error(error?.message || "Auto Call Pause খোলা যায়নি");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const copyWebhook = async () => {
     if (!webhookUrl) return;
     try { await navigator.clipboard.writeText(webhookUrl); toast.success("Webhook URL কপি হয়েছে"); }
@@ -214,6 +232,12 @@ function AiAutoCallPage() {
         </div>
 
         {tab === "setup" ? <div className="space-y-4">
+          {balancePaused ? <section className="rounded-2xl border border-amber-300 bg-amber-50 p-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><p className="text-sm font-extrabold text-amber-900">Crisal ব্যালেন্স-সেফটি Pause চালু</p><p className="mt-1 text-xs leading-5 text-amber-800">ব্যালেন্স শেষ হওয়ায় অটো ও ম্যানুয়াল কল বন্ধ। অপেক্ষমাণ অর্ডার Skipped করা হয়েছে; ব্যালেন্স ফিরলেও নিজে থেকে কল যাবে না।</p></div>
+              <button type="button" onClick={() => void resumeCalls()} disabled={saving || loadingConfig} className="rounded-xl bg-amber-800 px-3 py-2.5 text-xs font-extrabold text-white disabled:opacity-50">ব্যালেন্স যাচাই করে Pause খুলুন</button>
+            </div>
+          </section> : null}
           <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
             <div className="mb-4 flex items-center gap-2"><KeyRound className="h-5 w-5 text-emerald-700" /><h2 className="font-extrabold text-slate-900">API Configuration</h2></div>
             <div className="space-y-4">
