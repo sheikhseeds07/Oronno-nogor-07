@@ -3330,7 +3330,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
     setAddressLookupLoading(true);
     setAddressCandidates([]);
-    const cacheKey = `bd-address-lookup-v1:${query.normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim()}`;
+    const cacheKey = `bd-address-lookup-v1:${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
     try {
       let features: any[] | null = null;
       try {
@@ -3363,9 +3363,10 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         if (!response.ok) throw new Error(`লোকেশন সার্ভিস উত্তর দেয়নি (${response.status})`);
         const payload = await response.json();
         features = Array.isArray(payload?.features) ? payload.features : [];
-        try {
-          localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features }));
-        } catch { /* Cache is best-effort; lookup still works. */ }
+        if (features.length) {
+          try { localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features })); }
+          catch { /* Cache is best-effort; lookup still works. */ }
+        }
       }
 
       const cleanAdminName = (value: unknown, suffix: RegExp) =>
@@ -3373,8 +3374,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       const candidates = (features ?? []).flatMap((feature: any, index: number) => {
         const p = feature?.properties ?? {};
         if (String(p.countrycode ?? "").toLowerCase() !== "bd" && !/bangladesh/i.test(String(p.country ?? ""))) return [];
-        const districtName = cleanAdminName(p.county || p.district, /\\s*(district|zila|জেলা)$/i);
-        const thanaName = cleanAdminName(p.city || p.locality, /\\s*(upazila|thana|উপজেলা|থানা)$/i);
+        const districtName = cleanAdminName(p.county || p.district, /\s*(district|zila|জেলা)$/i);
+        const thanaName = cleanAdminName(p.city || p.locality, /\s*(upazila|thana|উপজেলা|থানা)$/i);
         if (!districtName || !thanaName) return [];
         return [{
           id: `${p.osm_type ?? "place"}-${p.osm_id ?? index}-${districtName}-${thanaName}`,
