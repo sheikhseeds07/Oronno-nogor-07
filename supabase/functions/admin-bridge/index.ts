@@ -44,6 +44,11 @@ Deno.serve(async (req) => {
   }
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { data: verifiedAuth, error: tokenVerifyError } = await admin.auth.getUser(token);
+  if (tokenVerifyError || !verifiedAuth.user || verifiedAuth.user.id !== callerId) {
+    return json({ error: "Unauthorized: invalid session" }, 401);
+  }
+  callerId = verifiedAuth.user.id;
   let body: Record<string, unknown>;
   try {
     const parsed = await req.json();
