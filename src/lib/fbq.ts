@@ -127,8 +127,9 @@ export function flushFbqQueue() {
   const sentIds = new Set(readSentIds());
 
   queue.forEach((item) => {
-    // Every successfully placed website order may be sent by the browser Pixel.
-    // TikTok-attributed Purchase events stay exclusive to TikTok; server CAPI remains Facebook-attribution gated.
+    // Purchase is eligible for Meta only when the server-confirmed order source
+    // is Facebook Ads. Drop legacy/unknown/organic/direct/TikTok queue entries.
+    if (item.event === "Purchase" && item.marketingSource !== "facebook_ads") return;
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
@@ -150,16 +151,17 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   if (!eventID && recent && now - recent.at < DUPLICATE_WINDOW_MS) return recent.id;
 
   const id = eventID ?? uuid();
-  // A Purchase belongs to exactly one paid network. Never let a normal web
-  // order reach Meta, and never let a TikTok-attributed order reach Meta Pixel.
-  const purchaseSource = event === "Purchase" ? verifiedPurchaseSource ?? "organic" : null;
-  if (event === "Purchase" && purchaseSource === "tiktok_ads") return id;
+  // Meta Purchase is strictly limited to orders whose server-returned source
+  // is Facebook Ads. Organic, direct, unknown and TikTok orders must never
+  // enter the browser Pixel queue or be sent to Meta.
+  const purchaseSource = event === "Purchase" ? verifiedPurchaseSource ?? "unknown" : null;
+  if (event === "Purchase" && purchaseSource !== "facebook_ads") return id;
   if (inFlight.has(id) || readSentIds().includes(id)) return id;
   inFlight.add(id);
   recentEvents.set(signature, { id, at: now });
   window.setTimeout(() => inFlight.delete(id), DUPLICATE_WINDOW_MS);
   const item: QueuedEvent = { event, params, eventID: id, ...(event === "Purchase" ? { marketingSource: purchaseSource ?? undefined } : {}) };
-  const sendToMeta = event !== "Purchase" || purchaseSource !== "tiktok_ads";
+  const sendToMeta = true;
   const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
   if (sendToMeta) {
     const fbq = getFbq();
@@ -211,8 +213,7 @@ export function trackPurchase(items: PixelItem[], value: number, eventID?: strin
     value: Number(value.toFixed(2)),
     currency: "BDT",
   };
-  // Browser Pixel records every successfully placed web order so Test Events
-  // works even when the session is organic. TikTok-attributed orders remain
-  // excluded from Meta; server CAPI independently stays Facebook Ads-only.
-  return fbqTrack("Purchase", params, id, marketingSource ?? "organic");
+  // Only server-confirmed Facebook Ads orders are eligible for Meta Purchase.
+  // Server CAPI independently applies the same Facebook Ads attribution gate.
+  return fbqTrack("Purchase", params, id, marketingSource ?? "unknown");
 }
