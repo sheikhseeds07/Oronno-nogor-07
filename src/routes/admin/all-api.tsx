@@ -13,6 +13,7 @@ import { testCourierConnection, fetchSteadfastBalance } from "@/lib/courier-test
 import { sendPhoneOtp, testSmsProvider } from "@/lib/phone-otp.functions";
 import { MetaAdAccountCard } from "@/components/admin/MetaAdAccountCard";
 import { getFacebookCapiConfig } from "@/lib/meta-capi-admin.functions";
+import { getGeminiAddressApiSettings, saveGeminiAddressApiSettings, testGeminiAddressApi } from "@/lib/gemini-ai.functions";
 
 export const Route = createFileRoute("/admin/all-api")({ component: AllApi });
 
