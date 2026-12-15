@@ -3434,6 +3434,48 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
           window.clearTimeout(fallbackTimeout);
         }
       }
+      // A village result may have coordinates but no district/upazila fields.
+      // Reverse-geocode the best Bangladesh place result once to recover its admin hierarchy.
+      if (!candidates.length) {
+        const placeFeature = (features ?? []).find((feature: any) => {
+          const coordinates = feature?.geometry?.coordinates;
+          return Array.isArray(coordinates) && coordinates.length >= 2 &&
+            Number.isFinite(Number(coordinates[0])) && Number.isFinite(Number(coordinates[1]));
+        });
+        if (placeFeature) {
+          const [lon, lat] = placeFeature.geometry.coordinates;
+          const reverseParams = new URLSearchParams({
+            lat: String(lat),
+            lon: String(lon),
+            format: "jsonv2",
+            addressdetails: "1",
+            zoom: "12",
+            "accept-language": "en",
+          });
+          const reverseController = new AbortController();
+          const reverseTimeout = window.setTimeout(() => reverseController.abort(), 9000);
+          try {
+            const reverseResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?${reverseParams.toString()}`, {
+              signal: reverseController.signal,
+              headers: { Accept: "application/json" },
+            });
+            if (reverseResponse.ok) {
+              const reversePayload = await reverseResponse.json();
+              if (reversePayload?.address) {
+                candidates = toCandidates([reversePayload], "nominatim");
+                if (candidates.length) {
+                  candidates = candidates.map((candidate) => ({
+                    ...candidate,
+                    place: String(placeFeature?.properties?.name ?? candidate.place),
+                  }));
+                }
+              }
+            }
+          } finally {
+            window.clearTimeout(reverseTimeout);
+          }
+        }
+      }
       const unique = candidates.filter((item, index, all) =>
         all.findIndex((other) => other.thana === item.thana && other.district === item.district) === index,
       );
