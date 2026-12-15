@@ -88,7 +88,7 @@ function AiAutoCallPage() {
         setWebhookUrl(data.webhook_url || "");
         setHasToken(Boolean(data.has_api_token));
         setAutoCall(Boolean(data.auto_call_enabled));
-        setDelay(String(data.first_call_delay_minutes ?? 1));
+        setDelay(String(data.first_call_delay_minutes ?? 0));
         setAttempts(String(data.max_attempts ?? 1));
         setRetry(String(data.retry_interval_minutes ?? 15));
         setCourierMinRatio(String(data.courier_min_delivery_ratio ?? 80));
@@ -235,15 +235,15 @@ function AiAutoCallPage() {
             <div className="mb-4 flex items-center gap-2"><Clock3 className="h-5 w-5 text-emerald-700" /><h2 className="font-extrabold text-slate-900">Call Settings</h2></div>
             <div className="mb-4 flex items-center justify-between rounded-xl bg-slate-50 p-3"><span className="text-sm font-semibold text-slate-700">অটো কল চালু</span><button type="button" role="switch" aria-checked={autoCall} onClick={() => setAutoCall(v => !v)} className={`relative h-6 w-11 rounded-full ${autoCall ? "bg-emerald-600" : "bg-slate-300"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${autoCall ? "left-5" : "left-0.5"}`} /></button></div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">প্রথম কলের সময়</span><select className={inputClass} value={delay} onChange={e => setDelay(e.target.value)}><option value="0">অর্ডার আসার সঙ্গে সঙ্গে</option><option value="1">১ মিনিট পর</option><option value="3">৩ মিনিট পর</option><option value="5">৫ মিনিট পর</option><option value="10">১০ মিনিট পর</option></select></label>
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">সর্বোচ্চ চেষ্টা</span><select className={inputClass} value={attempts} onChange={e => setAttempts(e.target.value)}><option value="1">১ বার</option><option value="2">২ বার</option><option value="3">৩ বার</option><option value="4">৪ বার</option><option value="5">৫ বার</option></select></label>
-              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি</span><select className={inputClass} value={retry} onChange={e => setRetry(e.target.value)}><option value="1">১ মিনিট</option><option value="5">৫ মিনিট</option><option value="10">১০ মিনিট</option><option value="15">১৫ মিনিট</option><option value="30">৩০ মিনিট</option><option value="60">৬০ মিনিট</option></select></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">প্রথম কলের সময় (মিনিট)</span><input className={inputClass} type="number" inputMode="numeric" min="0" step="1" value={delay} onChange={e => setDelay(e.target.value)} placeholder="০ = অর্ডার আসার সঙ্গে সঙ্গে" /></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">সর্বোচ্চ চেষ্টা (বার)</span><input className={inputClass} type="number" inputMode="numeric" min="1" step="1" value={attempts} onChange={e => setAttempts(e.target.value)} placeholder="কতবার কল করবে" /></label>
+              <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">Retry বিরতি (মিনিট)</span><input className={inputClass} type="number" inputMode="numeric" min="1" step="1" value={retry} onChange={e => setRetry(e.target.value)} placeholder="কত মিনিট পর আবার কল করবে" /></label>
             </div>
             <div className="mt-4 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3.5">
               <div className="mb-3 flex items-center gap-2"><Activity className="h-4 w-4 text-emerald-700" /><h3 className="text-sm font-extrabold text-slate-800">কুরিয়ার রেশিও যাচাই · AI কলের আগে</h3></div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম ডেলিভারি রেশিও</span><select className={inputClass} value={courierMinRatio} onChange={e => setCourierMinRatio(e.target.value)}><option value="80">৮০% বা বেশি</option><option value="85">৮৫% বা বেশি</option><option value="90">৯০% বা বেশি</option><option value="95">৯৫% বা বেশি</option><option value="100">১০০%</option></select></label>
-                <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম পূর্বের পার্সেল</span><select className={inputClass} value={courierMinParcels} onChange={e => setCourierMinParcels(e.target.value)}><option value="3">কমপক্ষে ৩টি</option><option value="4">কমপক্ষে ৪টি</option><option value="5">কমপক্ষে ৫টি</option><option value="10">কমপক্ষে ১০টি</option></select></label>
+                <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম ডেলিভারি রেশিও (%)</span><input className={inputClass} type="number" inputMode="numeric" min="0" max="100" step="1" value={courierMinRatio} onChange={e => setCourierMinRatio(e.target.value)} placeholder="০–১০০%" /></label>
+                <label className="block"><span className="mb-1.5 block text-xs font-bold text-slate-600">ন্যূনতম পূর্বের পার্সেল (টি)</span><input className={inputClass} type="number" inputMode="numeric" min="0" step="1" value={courierMinParcels} onChange={e => setCourierMinParcels(e.target.value)} placeholder="যেমন ০, ৩, ১০" /></label>
               </div>
               <p className="mt-2 text-xs leading-5 text-slate-600">দুই শর্তই পূরণ হলে Crisal AI কল যাবে। কম রেশিও, নির্ধারিত ন্যূনতম সংখ্যার কম পার্সেল বা কোনো ইতিহাস না থাকলে AI কল হবে না; অর্ডার যাচাইয়ের জন্য আলাদা থাকবে। কুরিয়ার API সাময়িক ব্যর্থ হলে কল না দিয়ে পরে আবার যাচাই হবে।</p>
             </div>
