@@ -282,7 +282,7 @@ Deno.serve(async (req) => {
         return;
       }
       const order = orderById.get(item.order_id) as any;
-      const autoEligible = order && order.originated_from_import !== true && order.originated_from_incomplete !== true && ((order.source === "web" && order.status === "web_pending") || (order.source === "manual" && order.status === "pending"));
+      const autoEligible = order && order.originated_from_incomplete !== true && ((order.source === "web" && (order.status === "web_pending" || (order.originated_from_import === true && order.status === "pending"))) || (order.source === "manual" && order.status === "pending"));
       if (!order || (!item.manual_override && !autoEligible)) {
         await admin.from("crisal_ai_call_queue").update({ status: "skipped", last_error: "Order no longer eligible (status/source changed)", updated_at: new Date().toISOString() }).eq("id", item.id);
         return;
