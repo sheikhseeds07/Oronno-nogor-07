@@ -27,6 +27,7 @@ import { useAuth } from "@/lib/auth";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { safeUUID } from "@/lib/uuid";
 import { isMassageOrder } from "@/lib/order-origin";
+import { resolveOrderAddress } from "@/lib/gemini-ai.functions";
 
 
 
@@ -2947,6 +2948,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const acquire = useServerFn(acquireOrderLock);
   const heartbeat = useServerFn(heartbeatOrderLock);
   const release = useServerFn(releaseOrderLock);
+  const resolveAddressWithGemini = useServerFn(resolveOrderAddress);
 
   // Draft mode: id like "inc:<uuid>" — no real order exists yet.
   const isDraft = id.startsWith("inc:");
@@ -3384,6 +3386,15 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     setAddressLookupLoading(true);
     const cacheKey = `bd-address-lookup-v4:${query.normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim()}`;
     try {
+      // Gemini understands rural Bangla/Banglish village and bazar names better than map geocoders.
+      // The API key remains server-side and only high-confidence, valid Bangladesh districts are applied.
+      try {
+        const aiResult = await resolveAddressWithGemini({ data: { address: query } });
+        if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district)) return;
+      } catch (aiError) {
+        console.warn("Gemini address lookup unavailable; falling back to map lookup", aiError);
+      }
+
       let features: any[] | null = null;
       try {
         const cached = localStorage.getItem(cacheKey);
