@@ -3041,8 +3041,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const [thana, setThana] = useState("");
   const [district, setDistrict] = useState("");
   const [addressLookupLoading, setAddressLookupLoading] = useState(false);
-  const [addressFormatted, setAddressFormatted] = useState(false);
-  const originalAddressRef = useRef<{ address: string; thana: string; district: string } | null>(null);
   const [shippingNote, setShippingNote] = useState("");
   const [discount, setDiscount] = useState(0);
   const [advance, setAdvance] = useState(0);
@@ -3326,8 +3324,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     setAddress(detail.customer_address ?? "");
     setThana(detail.thana ?? "");
     setDistrict(detail.district ?? "");
-    setAddressFormatted(false);
-    originalAddressRef.current = null;
     setShippingNote(detail.notes ?? "");
     setDiscount(Number(detail.discount) || 0);
     setDeliveryCharge(Number(detail.delivery_fee) || 0);
@@ -3338,51 +3334,35 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
   const lookupBangladeshAddress = async () => {
     if (addressLookupLoading) return;
-
-    // Second click restores the exact address and admin fields that existed before formatting.
-    if (addressFormatted) {
-      const original = originalAddressRef.current;
-      if (original) {
-        setAddress(original.address);
-        setThana(original.thana);
-        setDistrict(original.district);
-      }
-      originalAddressRef.current = null;
-      setAddressFormatted(false);
-      return;
-    }
-
-    const query = address.trim();
+    const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
+      .replace(/[ঃ:：-]/g, "").replace(/\s+/g, " ").trim();
+    const stripLocation = (value: string, locations: string[]) => {
+      const known = new Set(locations.filter(Boolean).map(normalize));
+      return value.split(/[,，،\n]+/).map((part) => part.trim()).filter(Boolean)
+        .filter((part) => !/^(জেলা|থানা|উপজেলা)\s*[:：ঃ-]/i.test(part))
+        .filter((part) => !known.has(normalize(part)))
+        .filter((part) => !/(জেলা|থানা|উপজেলা)$/i.test(part));
+    };
+    const currentParts = stripLocation(address, [thana, district]);
+    const query = currentParts.join(", ").trim();
     if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
-    originalAddressRef.current = { address, thana, district };
 
     const applyLocation = (nextThana: string, nextDistrict: string) => {
       const cleanThana = nextThana.trim();
       const cleanDistrict = nextDistrict.trim();
-      if (!cleanThana && !cleanDistrict) return false;
+      if (!cleanThana || !cleanDistrict) return false;
       setThana(cleanThana);
       setDistrict(cleanDistrict);
       setAddress((current) => {
-        // Keep the address field for village/market/landmark only. District and thana
-        // are stored in their dedicated columns and rendered once by the order UI.
-        const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
-          .replace(/[ঃ:：-]/g, "").replace(/\\s+/g, " ").trim();
-        const knownLocations = new Set([thana, district, cleanThana, cleanDistrict].filter(Boolean).map(normalize));
-        const parts = current
-          .split(/[,，،\\n]+/)
-          .map((part) => part.trim())
-          .filter(Boolean)
-          .filter((part) => !/^(জেলা|থানা|উপজেলা)\\s*[:：ঃ-]/i.test(part))
-          .filter((part) => !/(জেলা|থানা|উপজেলা)$/i.test(part))
-          .filter((part) => !knownLocations.has(normalize(part)));
-        // Keep the resolved thana and district inside the address textarea.
-        return [...parts, cleanThana, cleanDistrict].filter(Boolean).join(", ");
+        const parts = stripLocation(current, [thana, district, cleanThana, cleanDistrict]);
+        const finalParts = [...parts, cleanThana, cleanDistrict];
+        return finalParts.filter(Boolean).filter((part, index, all) =>
+          all.findIndex((candidate) => normalize(candidate) === normalize(part)) === index
+        ).join(", ");
       });
-      setAddressFormatted(true);
       return true;
     };
 
-    // Reuse previously verified results instantly for the same locality.
     const cacheKey = `sheikhseeds:verified-address:${query.normalize("NFKC").toLocaleLowerCase("bn").replace(/\s+/g, " ").trim()}`;
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
@@ -3391,7 +3371,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       }
     } catch { /* Ignore malformed or unavailable browser cache. */ }
 
-    // Keep the UI responsive: Gemini gets a short deadline; successful results are cached.
     setAddressLookupLoading(true);
     let timeoutId: number | undefined;
     try {
@@ -3412,10 +3391,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         } catch { /* Best-effort cache. */ }
         return;
       }
-      originalAddressRef.current = null;
       toast.error("Gemini এই ঠিকানার জেলা–থানা নিশ্চিত করতে পারেনি। ভুল তথ্য বসানো হয়নি।");
     } catch (error) {
-      originalAddressRef.current = null;
       toast.error(error instanceof Error ? error.message : "লোকেশন খুঁজে পাওয়া যায়নি");
     } finally {
       if (timeoutId !== undefined) window.clearTimeout(timeoutId);
@@ -3912,10 +3889,10 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
             <div className="sm:col-span-3">
               <label className="text-xs font-semibold mb-1 block">Address</label>
               <div className="relative">
-                <textarea rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setAddressFormatted(false); originalAddressRef.current = null; }} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
-                <button type="button" onClick={() => void lookupBangladeshAddress()} disabled={addressLookupLoading || (!address.trim() && !addressFormatted)} className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-extrabold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" title={addressFormatted ? "আগের ঠিকানায় ফিরে যান" : "ঠিকানা থেকে জেলা ও থানা/উপজেলা সাজান"}>
+                <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
+                <button type="button" onClick={() => void lookupBangladeshAddress()} disabled={addressLookupLoading || !address.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-extrabold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" title="ঠিকানা থেকে জেলা ও থানা/উপজেলা শনাক্ত করুন">
                   {addressLookupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
-                  {addressLookupLoading ? "খুঁজছে" : addressFormatted ? "আগের ঠিকানা" : "জেলা–থানা সাজাই"}
+                  {addressLookupLoading ? "খুঁজছে" : "জেলা–থানা সাজাই"}
                 </button>
               </div>
 

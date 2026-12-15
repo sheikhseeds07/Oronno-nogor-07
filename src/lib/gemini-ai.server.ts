@@ -228,7 +228,7 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
     const prompt = [
       "বাংলাদেশের নিচের ডেলিভারি ঠিকানা থেকে সঠিক জেলা ও উপজেলা/থানা শনাক্ত করুন। ঠিকানাটি বাংলা বা Banglish-এ গ্রাম, বাজার, ইউনিয়ন, পোস্ট অফিস বা ল্যান্ডমার্ক হতে পারে।",
       "স্থানীয় নামের সঙ্গে ইউনিয়ন, পাশের এলাকা ও প্রশাসনিক সীমানা মিলিয়ে দেখুন; একই নামের প্রথম ফল বেছে নেবেন না।",
-      "জেলা ও উপজেলার প্রচলিত English নাম দিন। নিশ্চিত না হলে confidence MEDIUM/LOW এবং district/upazila ফাঁকা দিন। অনুমান করবেন না।",
+      "জেলা ও উপজেলার প্রচলিত English নাম district ও upazila ফিল্ডে দিন; পাশাপাশি district_bn ও upazila_bn ফিল্ডে একই নামের শুদ্ধ বাংলা বানান দিন। গ্রাম/বাজারের নাম আলাদা করে matched_locality_bn ফিল্ডে বাংলায় দিন। নিশ্চিত না হলে confidence MEDIUM/LOW এবং district/upazila ফাঁকা দিন। অনুমান করবেন না।",
       "শুধু স্পষ্টভাবে মিলে গেলে HIGH দিন। JSON ছাড়া অন্য কিছু লিখবেন না।",
       "ঠিকানা: " + query,
     ].join("\n");
@@ -244,10 +244,13 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
     const cleaned = responseText.replace(/\`\`\`(?:json)?/gi, "").trim();
     const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
     try { result = JSON.parse(jsonMatch?.[0] ?? cleaned); } catch { return null; }
-    const district = String(result.district ?? result.district_name ?? result.zila ?? "").trim();
-    const thana = String(result.upazila ?? result.thana ?? result.upazila_name ?? result.police_station ?? "").trim();
+    const districtEnglish = String(result.district ?? result.district_name ?? result.zila ?? "").trim();
+    const districtBangla = String(result.district_bn ?? result.district_bangla ?? "").trim();
+    const thanaBangla = String(result.upazila_bn ?? result.thana_bn ?? result.thana_bangla ?? "").trim();
+    const district = districtBangla || districtEnglish;
+    const thana = thanaBangla || String(result.upazila ?? result.thana ?? result.upazila_name ?? result.police_station ?? "").trim();
     const confidence = String(result.confidence ?? result.certainty ?? "").trim().toUpperCase();
-    if (confidence !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(district.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
+    if (confidence !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(districtEnglish.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
     const verified = { district, thana, division: String(result.division ?? "").trim(), matchedLocality: String(result.matched_locality ?? "").trim(), confidence: "HIGH" as const };
     addressResultCache.set(key, { result: verified, expiresAt: Date.now() + ADDRESS_CACHE_TTL_MS });
     if (addressResultCache.size > 1000) {
