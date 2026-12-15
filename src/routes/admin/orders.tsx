@@ -3365,8 +3365,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       setAddress((current) => {
         // Preserve the customer's locality/landmark after Gemini's verified district and thana.
         const extra = current.trim()
-          .replace(/^জেলা\\s*[:：-]\\s*[^,，]+[,，]?\\s*/i, "")
-          .replace(/^থানা\\s*[:：-]\\s*[^,，]+[,，]?\\s*/i, "")
+          .replace(/^জেলা\s*[:：-]\s*[^,，]+[,，]?\s*/i, "")
+          .replace(/^থানা\s*[:：-]\s*[^,，]+[,，]?\s*/i, "")
           .trim();
         return [`জেলা: ${cleanDistrict}`, `থানা: ${cleanThana}`, extra].filter(Boolean).join(", ");
       });
@@ -3413,8 +3413,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         const thanaRaw = p.county && p.county !== districtRaw
           ? p.county
           : (p.city_district || p.municipality || p.town || p.city || p.locality);
-        const districtName = cleanAdminName(districtRaw, /\\s*(district|zila|জেলা)$/i);
-        const thanaName = cleanAdminName(thanaRaw, /\\s*(upazila|thana|উপজেলা|থানা)$/i);
+        const districtName = cleanAdminName(districtRaw, /\s*(district|zila|জেলা)$/i);
+        const thanaName = cleanAdminName(thanaRaw, /\s*(upazila|thana|উপজেলা|থানা)$/i);
         if (!districtName || !thanaName || districtName === thanaName) return [];
         return [{
           id: `${source}-${p.osm_type ?? "place"}-${p.osm_id ?? index}-${districtName}-${thanaName}`,
@@ -3491,9 +3491,9 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       // to match a meaningful word in the customer's address; reject ambiguous ties.
       const normalizePlace = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
         .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
-      const queryWords = new Set(normalizePlace(query).split(/\\s+/).filter((word) => word.length >= 3));
+      const queryWords = new Set(normalizePlace(query).split(/\s+/).filter((word) => word.length >= 3));
       const scored = unique.map((candidate) => {
-        const placeWords = normalizePlace(candidate.place).split(/\\s+/).filter((word) => word.length >= 3);
+        const placeWords = normalizePlace(candidate.place).split(/\s+/).filter((word) => word.length >= 3);
         const score = placeWords.reduce((total, word) => total + (queryWords.has(word) ? 1 : 0), 0);
         return { candidate, score };
       }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
