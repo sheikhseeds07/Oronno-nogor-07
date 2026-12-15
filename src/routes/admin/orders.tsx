@@ -3368,14 +3368,15 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
           .replace(/[ঃ:：-]/g, "").replace(/\\s+/g, " ").trim();
         const knownLocations = new Set([thana, district, cleanThana, cleanDistrict].filter(Boolean).map(normalize));
-        return current
+        const parts = current
           .split(/[,，،\\n]+/)
           .map((part) => part.trim())
           .filter(Boolean)
           .filter((part) => !/^(জেলা|থানা|উপজেলা)\\s*[:：ঃ-]/i.test(part))
           .filter((part) => !/(জেলা|থানা|উপজেলা)$/i.test(part))
-          .filter((part) => !knownLocations.has(normalize(part)))
-          .join(", ");
+          .filter((part) => !knownLocations.has(normalize(part)));
+        // Keep the resolved thana and district inside the address textarea.
+        return [...parts, cleanThana, cleanDistrict].filter(Boolean).join(", ");
       });
       setAddressFormatted(true);
       return true;
@@ -3917,7 +3918,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                   {addressLookupLoading ? "খুঁজছে" : addressFormatted ? "আগের ঠিকানা" : "জেলা–থানা সাজাই"}
                 </button>
               </div>
-              {(thana || district) && <div className="mt-1 text-[11px] font-semibold text-emerald-700">শনাক্ত: {thana || "থানা পাওয়া যায়নি"}{district ? ` · ${district} জেলা` : ""}</div>}
+
 
             </div>
             <div className="sm:col-span-3">
