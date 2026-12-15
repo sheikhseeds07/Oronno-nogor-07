@@ -55,7 +55,7 @@ export const resolveOrderAddress = createServerFn({ method: "POST" })
 const GEMINI_ADDRESS_INTEGRATION = "gemini_address_resolver";
 const addressGeminiSchema = z.object({
   api_key: z.string().trim().max(500),
-  model: z.string().trim().min(1).max(100).default("gemini-2.5-flash"),
+  model: z.string().trim().min(1).max(100).default("gemini-3.5-flash-lite"),
 });
 export const getGeminiAddressApiSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -65,7 +65,9 @@ export const getGeminiAddressApiSettings = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     const cfg = (data?.config ?? {}) as { api_key?: string; model?: string };
     const key = String(cfg.api_key ?? "");
-    return { configured: Boolean(key), maskedKey: key ? `${key.slice(0, 6)}••••••••${key.slice(-4)}` : "", model: String(cfg.model || "gemini-2.5-flash"), enabled: data?.is_active ?? false };
+    const savedModel = String(cfg.model || "gemini-3.5-flash-lite");
+    const model = /^(gemini-2\\.5|gemini-2\\.0)/.test(savedModel) ? "gemini-3.5-flash-lite" : savedModel;
+    return { configured: Boolean(key), maskedKey: key ? `${key.slice(0, 6)}••••••••${key.slice(-4)}` : "", model, enabled: data?.is_active ?? false };
   });
 export const saveGeminiAddressApiSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
