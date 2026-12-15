@@ -3392,7 +3392,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
       if (cached?.district && cached?.thana && cached.expiresAt > Date.now()) {
-        if (applyLocation(cached.thana, cached.district, "", "", cached.localityBangla || "", cached.localityEnglish || "")) return;
+        if (applyLocation(cached.thana, cached.district, cached.thanaEnglish || "", cached.districtEnglish || "", cached.localityBangla || "", cached.localityEnglish || "")) return;
       }
     } catch { /* Ignore malformed or unavailable browser cache. */ }
 
@@ -3413,6 +3413,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
             thana: aiResult.thana,
             localityBangla: aiResult.matchedLocalityBangla || "",
             localityEnglish: aiResult.matchedLocalityEnglish || "",
+            districtEnglish: aiResult.districtEnglish || "",
+            thanaEnglish: aiResult.thanaEnglish || "",
             expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
           }));
         } catch { /* Best-effort cache. */ }
