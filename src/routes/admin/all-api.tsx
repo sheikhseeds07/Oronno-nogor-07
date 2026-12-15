@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/personal-supabase/client";
 import { publishPublicSettingsCache } from "@/lib/admin-public-cache";
 import { toast } from "sonner";
-import { Save, CheckCircle2, XCircle, Plug, Loader2, Layers, Truck, Wallet, RefreshCw, MessageSquare, Send, Facebook, ArrowLeft, ChevronRight, ShieldCheck, Smartphone, Radio, Sparkles, KeyRound } from "lucide-react";
+import { Save, CheckCircle2, XCircle, Plug, Loader2, Layers, Truck, Wallet, RefreshCw, MessageSquare, Send, Facebook, ArrowLeft, ChevronRight, ShieldCheck, Smartphone, Radio, Sparkles } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchCourierHistory } from "@/lib/courier-history.functions";
 import { testCourierConnection, fetchSteadfastBalance } from "@/lib/courier-test.functions";
