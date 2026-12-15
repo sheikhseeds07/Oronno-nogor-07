@@ -66,7 +66,7 @@ export const getGeminiAddressApiSettings = createServerFn({ method: "POST" })
     const cfg = (data?.config ?? {}) as { api_key?: string; model?: string };
     const key = String(cfg.api_key ?? "");
     const savedModel = String(cfg.model || "gemini-3.5-flash-lite");
-    const model = /^(gemini-2\\.5|gemini-2\\.0)/.test(savedModel) ? "gemini-3.5-flash-lite" : savedModel;
+    const model = /^(gemini-2\.5|gemini-2\.0)/.test(savedModel) ? "gemini-3.5-flash-lite" : savedModel;
     return { configured: Boolean(key), maskedKey: key ? `${key.slice(0, 6)}••••••••${key.slice(-4)}` : "", model, enabled: data?.is_active ?? false };
   });
 export const saveGeminiAddressApiSettings = createServerFn({ method: "POST" })
