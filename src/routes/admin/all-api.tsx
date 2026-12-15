@@ -85,7 +85,7 @@ function GeminiAddressApiCard() {
   const saveSettings = useServerFn(saveGeminiAddressApiSettings);
   const testSettings = useServerFn(testGeminiAddressApi);
   const [apiKey, setApiKey] = useState("");
-  const [model, setModel] = useState("gemini-2.5-flash");
+  const [model, setModel] = useState("gemini-3.5-flash-lite");
   const [configured, setConfigured] = useState(false);
   const [maskedKey, setMaskedKey] = useState("");
   const [loading, setLoading] = useState(true);
@@ -138,9 +138,9 @@ function GeminiAddressApiCard() {
       <div className="grid gap-4">
         <Field label="Gemini API Key"><input type="password" autoComplete="new-password" value={apiKey} onChange={e => setApiKey(e.target.value)} placeholder={configured ? "নতুন API Key দিতে চাইলে এখানে দিন" : "AIza..."} className={inputClass + " font-mono"} /></Field>
         <Field label="Gemini Model"><select value={model} onChange={e => setModel(e.target.value)} className={inputClass + " font-mono"}>
-          <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-          <option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite</option>
-          <option value="gemini-2.0-flash">Gemini 2.0 Flash</option>
+          <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Recommended)</option>
+          <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
+          <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
         </select></Field>
       </div>
       <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-600">এই API Key Live Chat-এর Gemini Key থেকে আলাদা থাকবে। Key শুধু সার্ভারে সংরক্ষিত হবে; অর্ডারের ঠিকানা বিশ্লেষণ এই Key দিয়েই হবে।</p>
