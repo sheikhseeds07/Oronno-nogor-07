@@ -148,11 +148,32 @@ export async function generateGeminiWebReply(input: { incoming: string; history:
 const BANGLADESH_DISTRICTS = new Set(["Bandarban","Barguna","Barishal","Bhola","Bogura","Brahmanbaria","Chandpur","Chattogram","Chuadanga","Cox's Bazar","Cumilla","Dhaka","Dinajpur","Faridpur","Feni","Gaibandha","Gazipur","Gopalganj","Habiganj","Jamalpur","Jashore","Jhalokati","Jhenaidah","Joypurhat","Khagrachhari","Khulna","Kishoreganj","Kurigram","Kushtia","Lakshmipur","Lalmonirhat","Madaripur","Magura","Manikganj","Meherpur","Moulvibazar","Munshiganj","Mymensingh","Naogaon","Narail","Narayanganj","Narsingdi","Natore","Netrokona","Nilphamari","Noakhali","Pabna","Panchagarh","Patuakhali","Pirojpur","Rajbari","Rajshahi","Rangamati","Rangpur","Satkhira","Shariatpur","Sherpur","Sirajganj","Sunamganj","Sylhet","Tangail","Thakurgaon"].map((name) => name.toLocaleLowerCase()));
 
 /** Resolve Bangla/Banglish village and bazar addresses using the existing server-side Gemini key. */
+
+async function getAddressGeminiConfig() {
+  const { data, error } = await supabaseAdmin.from("integrations").select("config,is_active").eq("name", "gemini_address_resolver").maybeSingle();
+  if (error) throw new Error(error.message);
+  const cfg = (data?.config ?? {}) as { api_key?: string; model?: string };
+  const apiKey = String(cfg.api_key ?? "");
+  if (!data?.is_active || !apiKey) throw new Error("All API → Gemini AI থেকে API Key সংযুক্ত ও সেভ করুন");
+  return { apiKey, model: String(cfg.model || "gemini-2.5-flash"), expiresAt: Date.now() + 60_000 };
+}
+
+export async function testGeminiAddressConnection() {
+  const config = await getAddressGeminiConfig();
+  const response = await callGemini({
+    contents: [{ role: "user", parts: [{ text: "Reply with exactly: GEMINI_ADDRESS_API_OK" }] }],
+    generationConfig: { temperature: 0, maxOutputTokens: 20 },
+  }, config);
+  const answer = String((response?.candidates?.[0]?.content?.parts ?? []).find((p: any) => p.text)?.text || "").trim();
+  if (!answer) throw new Error("Gemini API থেকে কোনো উত্তর আসেনি");
+  return { ok: true, message: "Gemini API সংযোগ সফল — " + config.model + " (" + answer.slice(0, 60) + ")" };
+}
+
+/** Resolve Bangla/Banglish village and bazar addresses using the dedicated All API Gemini key. */
 export async function resolveBangladeshAddressWithGemini(address: string) {
   const query = address.trim();
   if (!query) return null;
-  const config = await getConfig();
-  if (!config.apiKey) throw new Error("Gemini API key সেট করা নেই");
+  const config = await getAddressGeminiConfig();
   const prompt = [
     "Identify the administrative location of this delivery address in Bangladesh.",
     "The address may contain only a village, bazar, union, post office, or local landmark, written in Bangla or Banglish.",
@@ -160,7 +181,7 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
     "Return canonical English district and upazila names. Upazila/thana must be the actual administrative upazila, not a police station unless it is also the upazila name.",
     "Only return HIGH confidence when the locality-to-upazila-to-district match is clear. If uncertain or ambiguous, return MEDIUM or LOW and leave district/upazila empty. Never invent a location.",
     "Customer address: " + query,
-  ].join("\n");
+  ].join("\\n");
   const response = await callGemini({
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: {
