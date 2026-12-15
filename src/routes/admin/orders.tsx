@@ -3325,6 +3325,88 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   }, [detail]);
 
 
+  const lookupBangladeshAddress = async () => {
+    const query = address.trim();
+    if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
+    setAddressLookupLoading(true);
+    setAddressCandidates([]);
+    const cacheKey = `bd-address-lookup-v1:${query.normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim()}`;
+    try {
+      let features: any[] | null = null;
+      try {
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (parsed?.expiresAt > Date.now() && Array.isArray(parsed.features)) features = parsed.features;
+        }
+      } catch { /* Ignore an unavailable or malformed local cache. */ }
+
+      if (!features) {
+        const params = new URLSearchParams({
+          q: `${query}, Bangladesh`,
+          limit: "8",
+          lang: "en",
+          countrycode: "BD",
+          bbox: "88.0,20.5,92.8,26.7",
+        });
+        const controller = new AbortController();
+        const timeout = window.setTimeout(() => controller.abort(), 9000);
+        let response: Response;
+        try {
+          response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
+            signal: controller.signal,
+            headers: { Accept: "application/json" },
+          });
+        } finally {
+          window.clearTimeout(timeout);
+        }
+        if (!response.ok) throw new Error(`লোকেশন সার্ভিস উত্তর দেয়নি (${response.status})`);
+        const payload = await response.json();
+        features = Array.isArray(payload?.features) ? payload.features : [];
+        try {
+          localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features }));
+        } catch { /* Cache is best-effort; lookup still works. */ }
+      }
+
+      const cleanAdminName = (value: unknown, suffix: RegExp) =>
+        String(value ?? "").replace(suffix, "").trim();
+      const candidates = (features ?? []).flatMap((feature: any, index: number) => {
+        const p = feature?.properties ?? {};
+        if (String(p.countrycode ?? "").toLowerCase() !== "bd" && !/bangladesh/i.test(String(p.country ?? ""))) return [];
+        const districtName = cleanAdminName(p.county || p.district, /\\s*(district|zila|জেলা)$/i);
+        const thanaName = cleanAdminName(p.city || p.locality, /\\s*(upazila|thana|উপজেলা|থানা)$/i);
+        if (!districtName || !thanaName) return [];
+        return [{
+          id: `${p.osm_type ?? "place"}-${p.osm_id ?? index}-${districtName}-${thanaName}`,
+          place: String(p.name ?? thanaName),
+          thana: thanaName,
+          district: districtName,
+          division: String(p.state ?? ""),
+        }];
+      });
+      const unique = candidates.filter((item, index, all) =>
+        all.findIndex((other) => other.thana === item.thana && other.district === item.district) === index,
+      );
+      if (!unique.length) {
+        toast.error("নিশ্চিত জেলা ও থানা পাওয়া যায়নি। ঠিকানায় ইউনিয়ন/উপজেলা/জেলার নাম যোগ করে আবার চেষ্টা করুন।");
+      } else {
+        setAddressCandidates(unique.slice(0, 5));
+        toast.success(`${unique.length} টি সম্ভাব্য লোকেশন পাওয়া গেছে — সঠিকটি নির্বাচন করুন`);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error && error.name === "AbortError" ? "লোকেশন খুঁজতে বেশি সময় লাগছে, আবার চেষ্টা করুন" : error instanceof Error ? error.message : "লোকেশন খুঁজে পাওয়া যায়নি");
+    } finally {
+      setAddressLookupLoading(false);
+    }
+  };
+
+  const chooseAddressCandidate = (candidate: { thana: string; district: string }) => {
+    setThana(candidate.thana);
+    setDistrict(candidate.district);
+    setAddressCandidates([]);
+    toast.success(`সম্ভাব্য থানা: ${candidate.thana} · জেলা: ${candidate.district} নির্বাচন করা হয়েছে। সেভ করলে যুক্ত হবে।`);
+  };
+
   const debouncedSearch = useDebouncedValue(search, 300);
   const { data: products } = useQuery({
     queryKey: ["open-order-products", debouncedSearch],
