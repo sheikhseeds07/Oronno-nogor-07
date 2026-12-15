@@ -54,13 +54,62 @@ Deno.serve(async (req) => {
   const action = String(body.action ?? "");
   const [{ data: roleRows, error: roleLookupError }, { data: permissionRow, error: permissionLookupError }] = await Promise.all([
     admin.from("user_roles").select("role").eq("user_id", callerId),
-    admin.from("employee_permissions").select("employees").eq("user_id", callerId).maybeSingle(),
+    admin.from("employee_permissions").select("employees,orders").eq("user_id", callerId).maybeSingle(),
   ]);
   if (roleLookupError || permissionLookupError) return json({ error: roleLookupError?.message || permissionLookupError?.message || "Authorization lookup failed" }, 500);
   const roles = (roleRows ?? []).map((r) => r.role);
   const isSuperAdmin = roles.includes("super_admin");
   const canManageEmployees = isSuperAdmin || permissionRow?.employees === true;
-  if (action === "employee_create" || action === "employee_update_role") {
+  if (action === "resolve_address") {
+    const address = String(body.address ?? "").trim();
+    if (address.length < 2 || address.length > 600) return json({ error: "ঠিকানাটি সঠিক নয়" }, 400);
+    const isAdmin = roles.some((r) => r === "super_admin" || r === "admin");
+    if (!isAdmin) {
+      const { data: employee, error: employeeError } = await admin.from("employees")
+        .select("user_id").eq("user_id", callerId).eq("is_active", true).maybeSingle();
+      if (employeeError) return json({ error: employeeError.message }, 500);
+      if (!employee || permissionRow?.orders !== true) return json({ error: "Orders permission required" }, 403);
+    }
+    const { data: integration, error: configError } = await admin.from("integrations")
+      .select("config,is_active").eq("name", "gemini_address_resolver").maybeSingle();
+    if (configError) return json({ error: "Gemini সেটিংস পড়া যায়নি: " + configError.message }, 500);
+    const config = (integration?.config ?? {}) as { api_key?: string; model?: string };
+    const apiKey = String(config.api_key ?? "");
+    if (!integration?.is_active || !apiKey) return json({ error: "All API → Gemini AI থেকে API Key সংযুক্ত ও সেভ করুন" }, 400);
+    const model = String(config.model || "gemini-2.5-flash");
+    const prompt = [
+      "বাংলাদেশের নিচের ডেলিভারি ঠিকানা থেকে জেলা ও উপজেলা/থানা শনাক্ত করুন।",
+      "district_bn ও upazila_bn অবশ্যই শুদ্ধ বাংলা নাম হবে। matched_locality_bn-এ শুধু ঠিকানার সবচেয়ে নির্দিষ্ট গ্রাম/বাজার/এলাকার নাম দিন; না জানলে খালি রাখুন।",
+      "একই শব্দ বা প্রশাসনিক নাম locality-তে পুনরাবৃত্তি করবেন না। নিশ্চিত না হলে confidence LOW দিন।",
+      "শুধু JSON দিন: {district, district_bn, upazila, upazila_bn, matched_locality, matched_locality_bn, confidence}.",
+      "ঠিকানা: " + address,
+    ].join("\\n");
+    let response: Response;
+    try {
+      response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(12000),
+        body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { maxOutputTokens: 160, temperature: 0 } }),
+      });
+    } catch (error) { return json({ error: error instanceof Error ? error.message : "Gemini সংযোগ ব্যর্থ" }, 502); }
+    const payload = await response.json().catch(() => null);
+    if (!response.ok) return json({ error: payload?.error?.message || `Gemini API ${response.status}` }, response.status >= 500 ? 502 : 400);
+    const raw = (payload?.candidates?.[0]?.content?.parts ?? []).find((p: any) => typeof p.text === "string")?.text;
+    if (!raw) return json({ ok: true, result: null });
+    const cleaned = String(raw).replace(/```(?:json)?/gi, "").trim();
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    let parsed: any;
+    try { parsed = JSON.parse(match?.[0] ?? cleaned); } catch { return json({ ok: true, result: null }); }
+    const district = String(parsed.district_bn ?? parsed.district_bangla ?? "").trim();
+    const thana = String(parsed.upazila_bn ?? parsed.thana_bn ?? "").trim();
+    const districtEnglish = String(parsed.district ?? parsed.district_name ?? "").trim();
+    const thanaEnglish = String(parsed.upazila ?? parsed.thana ?? parsed.upazila_name ?? "").trim();
+    const confidence = String(parsed.confidence ?? "").trim().toUpperCase();
+    if (confidence !== "HIGH" || !district || !thana) return json({ ok: true, result: null });
+    return json({ ok: true, result: { district, thana, districtEnglish, thanaEnglish,
+      matchedLocalityBangla: String(parsed.matched_locality_bn ?? "").trim(),
+      matchedLocalityEnglish: String(parsed.matched_locality ?? "").trim(), confidence: "HIGH" } });
+  } else if (action === "employee_create" || action === "employee_update_role") {
     if (!isSuperAdmin) return json({ error: "শুধু CEO এই কাজটি করতে পারবেন" }, 403);
   } else if (action === "employee_reset_password") {
     if (!canManageEmployees) return json({ error: "Employees permission required" }, 403);
