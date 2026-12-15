@@ -3337,7 +3337,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
     setAddressLookupLoading(true);
     setAddressCandidates([]);
-    const cacheKey = `bd-address-lookup-v1:${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
+    const cacheKey = `bd-address-lookup-v2:${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
     try {
       let features: any[] | null = null;
       try {
