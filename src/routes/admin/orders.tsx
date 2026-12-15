@@ -3374,8 +3374,10 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
           .filter(Boolean)
           .filter((part) => !/^(জেলা|থানা|উপজেলা)\\s*[:：ঃ-]/i.test(part))
           .filter((part) => !/(জেলা|থানা|উপজেলা)$/i.test(part))
-          .filter((part) => !knownLocations.has(normalize(part)))
-          .join(", ");
+          .filter((part) => !knownLocations.has(normalize(part)));
+        // Keep the resolved thana and district inside the address textarea,
+        // after the locality details, rather than showing a separate hint below.
+        return [...parts, cleanThana, cleanDistrict].filter(Boolean).join(", ");
       });
       setAddressFormatted(true);
       return true;
@@ -3917,7 +3919,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                   {addressLookupLoading ? "খুঁজছে" : addressFormatted ? "আগের ঠিকানা" : "জেলা–থানা সাজাই"}
                 </button>
               </div>
-              {(thana || district) && <div className="mt-1 text-[11px] font-semibold text-emerald-700">শনাক্ত: {thana || "থানা পাওয়া যায়নি"}{district ? ` · ${district} জেলা` : ""}</div>}
+
 
             </div>
             <div className="sm:col-span-3">
