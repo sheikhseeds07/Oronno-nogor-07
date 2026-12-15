@@ -3361,7 +3361,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     };
     const currentParts = stripLocation(address, [thana, district]);
     const query = currentParts.join(", ").trim();
-    if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
+    if (!query) { originalAddressRef.current = null; toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
 
     const applyLocation = (nextThana: string, nextDistrict: string) => {
       const cleanThana = nextThana.trim();
@@ -3908,7 +3908,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
             <div className="sm:col-span-3">
               <label className="text-xs font-semibold mb-1 block">Address</label>
               <div className="relative">
-                <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
+                <textarea rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setAddressFormatted(false); originalAddressRef.current = null; }} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
                 <button type="button" onClick={() => void lookupBangladeshAddress()} disabled={addressLookupLoading || (!address.trim() && !addressFormatted)} className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-extrabold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" title={addressFormatted ? "আগের ঠিকানায় ফিরে যান" : "ঠিকানা থেকে জেলা ও থানা/উপজেলা শনাক্ত করুন"}>
                   {addressLookupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
                   {addressLookupLoading ? "খুঁজছে" : addressFormatted ? "আগের ঠিকানা" : "জেলা–থানা সাজাই"}
