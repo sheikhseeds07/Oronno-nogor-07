@@ -183,7 +183,7 @@ async function callAddressGemini(contents: unknown[], config: { apiKey: string; 
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(3_500),
+          signal: AbortSignal.timeout(5_000),
           body: JSON.stringify({
             contents,
             generationConfig: { maxOutputTokens: 120, thinkingConfig: { thinkingLevel: "LOW" } },
