@@ -3354,15 +3354,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
     originalAddressRef.current = { address, thana, district };
 
-    // Verified local-name corrections: Jalpaitali village is in Ghumdhum,
-    // Naikhongchhari, Bandarban (not Ukhia/Cox's Bazar).
-    const normalizedAddress = query.normalize("NFKC").toLocaleLowerCase("bn");
-    const jalpaitaliAliases = ["জলপাইতলী", "জলপাইতলি", "জলপাইতলী", "jalpaitali", "jalpaitoli", "jolpaitali", "jolpaitoli"];
-    if (jalpaitaliAliases.some((alias) => normalizedAddress.includes(alias))) {
-      applyLocation("Naikhongchhari", "Bandarban");
-      return;
-    }
-
     const applyLocation = (nextThana: string, nextDistrict: string) => {
       const cleanThana = nextThana.trim();
       const cleanDistrict = nextDistrict.trim();
@@ -3378,6 +3369,14 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       setAddressFormatted(true);
       return true;
     };
+
+    // Verified local-name correction: Jalpaitali in Ghumdhum is Naikhongchhari, Bandarban.
+    const normalizedAddress = query.normalize("NFKC").toLocaleLowerCase("bn");
+    const jalpaitaliAliases = ["জলপাইতলী", "জলপাইতলি", "jalpaitali", "jalpaitoli", "jolpaitali", "jolpaitoli"];
+    if (jalpaitaliAliases.some((alias) => normalizedAddress.includes(alias))) {
+      applyLocation("Naikhongchhari", "Bandarban");
+      return;
+    }
 
     // Use the order's already-saved district/thana immediately when available.
     if ((thana || district) && applyLocation(thana, district)) return;
