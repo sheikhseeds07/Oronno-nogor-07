@@ -181,7 +181,7 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
     "Return canonical English district and upazila names. Upazila/thana must be the actual administrative upazila, not a police station unless it is also the upazila name.",
     "Only return HIGH confidence when the locality-to-upazila-to-district match is clear. If uncertain or ambiguous, return MEDIUM or LOW and leave district/upazila empty. Never invent a location.",
     "Customer address: " + query,
-  ].join("\\n");
+  ].join("\n");
   const response = await callGemini({
     contents: [{ role: "user", parts: [{ text: prompt }] }],
     generationConfig: {
