@@ -157,7 +157,7 @@ async function getAddressGeminiConfig() {
   const apiKey = String(cfg.api_key ?? "");
   if (!data?.is_active || !apiKey) throw new Error("All API → Gemini AI থেকে API Key সংযুক্ত ও সেভ করুন");
   const savedModel = String(cfg.model || ADDRESS_DEFAULT_MODEL);
-  const model = /^(gemini-2\\.5|gemini-2\\.0)/.test(savedModel) ? ADDRESS_DEFAULT_MODEL : savedModel;
+  const model = /^(gemini-2\.5|gemini-2\.0)/.test(savedModel) ? ADDRESS_DEFAULT_MODEL : savedModel;
   return { apiKey, model, expiresAt: Date.now() + 60_000 };
 }
 
