@@ -3351,9 +3351,9 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       if (!features) {
         // Search full address plus likely 2-3 word place-name phrases. Customer addresses
         // are often space-separated and may contain a village name buried in extra text.
-        const normalizedQuery = query.replace(/[\\t\\r]+/g, " ").replace(/\\s+/g, " ").trim();
-        const segments = normalizedQuery.split(/[,;\\n/|]+/).map((part) => part.trim()).filter((part) => part.length >= 2);
-        const words = normalizedQuery.split(/\\s+/).filter(Boolean);
+        const normalizedQuery = query.replace(/[\t\r]+/g, " ").replace(/\s+/g, " ").trim();
+        const segments = normalizedQuery.split(/[,;\n/|]+/).map((part) => part.trim()).filter((part) => part.length >= 2);
+        const words = normalizedQuery.split(/\s+/).filter(Boolean);
         const phrases: string[] = [];
         for (const size of [3, 2]) {
           for (let i = 0; i <= words.length - size; i++) phrases.push(words.slice(i, i + size).join(" "));
