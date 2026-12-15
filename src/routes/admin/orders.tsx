@@ -3363,12 +3363,18 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       setThana(cleanThana);
       setDistrict(cleanDistrict);
       setAddress((current) => {
-        // Preserve the customer's locality/landmark after Gemini's verified district and thana.
-        const extra = current.trim()
-          .replace(/^জেলা\s*[:：-]\s*[^,，]+[,，]?\s*/i, "")
-          .replace(/^থানা\s*[:：-]\s*[^,，]+[,，]?\s*/i, "")
-          .trim();
-        return [`জেলা: ${cleanDistrict}`, `থানা: ${cleanThana}`, extra].filter(Boolean).join(", ");
+        // Keep the address field for village/market/landmark only. District and thana
+        // are stored in their dedicated columns and rendered once by the order UI.
+        const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
+          .replace(/[ঃ:：-]/g, "").replace(/\\s+/g, " ").trim();
+        const oldLocations = new Set([thana, district].filter(Boolean).map(normalize));
+        return current
+          .split(/[,，،\\n]+/)
+          .map((part) => part.trim())
+          .filter(Boolean)
+          .filter((part) => !/^(জেলা|থানা|উপজেলা)\\s*[:：ঃ-]/i.test(part))
+          .filter((part) => !oldLocations.has(normalize(part)))
+          .join(", ");
       });
       setAddressFormatted(true);
       return true;
