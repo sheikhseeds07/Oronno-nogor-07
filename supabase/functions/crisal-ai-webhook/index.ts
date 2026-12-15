@@ -203,8 +203,8 @@ Deno.serve(async (req) => {
       .eq("id", true).maybeSingle();
     if (cfgError) return json({ error: "Worker configuration unavailable" }, 500);
     if (!cfg?.worker_token || workerToken !== cfg.worker_token) return json({ error: "Unauthorized" }, 401);
-    // Global paid-call kill switch: blocks automatic AND manually queued calls while paused.
-    if (cfg.calls_paused === true) return json({ ok: true, skipped: "calls_paused" });
+    // While paused, only orders created after the balance-failure cutoff are enqueued.
+    // No balance polling is used; the next new order is the recovery probe.
     if (!cfg.api_token) return json({ ok: true, skipped: "missing_api_token" });
 
     let enqueuedCount = 0;
@@ -263,17 +263,6 @@ Deno.serve(async (req) => {
 
     let sent = 0;
     const processItem = async (item: any) => {
-      const { data: livePause, error: livePauseError } = await admin.from("crisal_ai_webhook_config")
-        .select("calls_paused").eq("id", true).maybeSingle();
-      if (livePauseError || livePause?.calls_paused === true) {
-        await admin.from("crisal_ai_call_queue").update({
-          status: "skipped",
-          manual_override: true,
-          last_error: "Global Auto Call pause is active or could not be verified. Manual review required before any call.",
-          updated_at: new Date().toISOString(),
-        }).eq("id", item.id).in("status", ["pending", "retry", "sending"]);
-        return;
-      }
       const nextAttempt = Number(item.attempts || 0) + 1;
       if (batchOrdersError || batchProductsError) {
         await admin.from("crisal_ai_call_queue").update({
@@ -403,6 +392,11 @@ Deno.serve(async (req) => {
 
       const sessionId = String(responseBody.session_id ?? "").trim();
       if (response.ok && responseBody.ok === true && sessionId) {
+        if (cfg.calls_paused === true) {
+          const { error: autoResumeError } = await admin.from("crisal_ai_webhook_config")
+            .update({ calls_paused: false }).eq("id", true);
+          if (autoResumeError) console.error("crisal_balance_auto_resume_failed", autoResumeError.message);
+        }
         const { error: queueSaveError } = await admin.from("crisal_ai_call_queue").update({
           status: "queued", session_id: sessionId, last_error: null, updated_at: new Date().toISOString(),
         }).eq("id", item.id);
@@ -454,29 +448,25 @@ Deno.serve(async (req) => {
         }
       } else {
         const code = response.status;
-        const providerError = String(responseBody.message ?? responseBody.error ?? ("Crisal API HTTP " + code)).slice(0, 500);
-        const balanceFailure = code === 402 ||
-          /insufficient\s+balance|low\s+balance|balance\s+exhausted|not enough (credits|balance)|insufficient credits/i.test(providerError);
+        const errorParts = ["message", "error", "code", "status", "details", "hint"]
+          .map((key) => responseBody[key] == null ? "" : String(responseBody[key]))
+          .filter(Boolean);
+        const providerError = (errorParts.join(" | ") || ("Crisal API HTTP " + code)).slice(0, 500);
+        const balanceSignal = /insufficient[\s_-]*(balance|credits?)|(?:balance|credits?)[\s_-]*(exhausted|insufficient|low|empty)|low[\s_-]*balance|not enough[\s_-]*(credits?|balance)/i.test(providerError);
+        const balanceFailure = code === 402 && balanceSignal;
         if (balanceFailure) {
-          const pauseMessage = "Crisal balance exhausted. Global Auto Call paused; this and all waiting calls require manual review and re-queue after balance top-up.";
+          const pauseMessage = "Crisal balance/credit shortage confirmed. Auto Call paused until the next new-order attempt succeeds.";
+          const pauseAt = new Date().toISOString();
           const { error: pauseError } = await admin.from("crisal_ai_webhook_config")
-            .update({ calls_paused: true }).eq("id", true);
+            .update({ calls_paused: true, enabled_at: pauseAt }).eq("id", true);
           if (pauseError) console.error("crisal_balance_pause_config_failed", pauseError.message);
           const { error: queuePauseError } = await admin.from("crisal_ai_call_queue").update({
             status: "skipped",
-            manual_override: true,
             last_error: pauseMessage,
-            updated_at: new Date().toISOString(),
+            updated_at: pauseAt,
           }).in("status", ["pending", "retry", "sending"]);
           if (queuePauseError) console.error("crisal_balance_pause_queue_failed", queuePauseError.message);
-          const { error: oldFailureError } = await admin.from("crisal_ai_call_queue").update({
-            status: "skipped",
-            manual_override: true,
-            last_error: pauseMessage,
-            updated_at: new Date().toISOString(),
-          }).eq("status", "failed").or("last_error.ilike.%HTTP 402%,last_error.ilike.%Insufficient Balance%,last_error.ilike.%low balance%");
-          if (oldFailureError) console.error("crisal_balance_pause_old_failures_failed", oldFailureError.message);
-          console.warn("crisal_balance_guard_activated", JSON.stringify({ http_status: code }));
+          console.warn("crisal_balance_guard_activated", JSON.stringify({ http_status: code, provider_error: providerError }));
           return;
         }
         // Rate limiting can retry safely; all other errors require manual review.
@@ -649,13 +639,6 @@ Deno.serve(async (req) => {
     });
   }
 
-  if (action === "resume_calls") {
-    const { error: resumeError } = await admin.from("crisal_ai_webhook_config")
-      .update({ calls_paused: false }).eq("id", true);
-    if (resumeError) return json({ error: "Auto Call Pause খুলতে পারেনি" }, 500);
-    return json({ ok: true, calls_paused: false, requeued: 0 });
-  }
-
   if (action === "save_config") {
     const apiToken = typeof body.api_token === "string" ? body.api_token.trim() : "";
     const autoEnabled = body.auto_call_enabled === true;
@@ -765,7 +748,7 @@ Deno.serve(async (req) => {
     const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
       .select("auto_call_enabled,api_token,calls_paused").eq("id", true).maybeSingle();
     if (configError || !config) return json({ error: "Auto Call configuration unavailable" }, 500);
-    if (config.calls_paused === true) return json({ error: "Crisal ব্যালেন্স-সেফটি Pause চালু আছে। ব্যালেন্স যাচাই করে CEO-কে আগে Pause খুলতে হবে।" }, 409);
+    if (config.calls_paused === true) return json({ error: "Crisal ব্যালেন্স-সেফটি Pause চালু আছে। পরবর্তী নতুন অর্ডারের সফল কলের পর অটোভাবে চালু হবে; এখন ম্যানুয়াল কল দেওয়া যাবে না।" }, 409);
     if (!config.api_token) return json({ error: "ম্যানুয়াল বা অটো কলের আগে API Token সংরক্ষণ করতে হবে" }, 409);
     // Revalidate every selected ID at call time; stale/non-web or already
     // confirmed orders must never be manually queued from this screen.
