@@ -3397,6 +3397,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       );
       if (!unique.length) {
         toast.error("নিশ্চিত জেলা ও থানা পাওয়া যায়নি। ঠিকানায় ইউনিয়ন/উপজেলা/জেলার নাম যোগ করে আবার চেষ্টা করুন।");
+      } else if (unique.length === 1) {
+        chooseAddressCandidate(unique[0]);
       } else {
         setAddressCandidates(unique.slice(0, 5));
         toast.success(`${unique.length} টি সম্ভাব্য লোকেশন পাওয়া গেছে — সঠিকটি নির্বাচন করুন`);
@@ -3411,8 +3413,14 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const chooseAddressCandidate = (candidate: { thana: string; district: string }) => {
     setThana(candidate.thana);
     setDistrict(candidate.district);
+    setAddress((current) => {
+      const base = current.trim();
+      const parts = [candidate.thana, candidate.district].filter(Boolean);
+      const alreadyHas = parts.every((part) => base.toLocaleLowerCase().includes(part.toLocaleLowerCase()));
+      return alreadyHas ? base : [base, ...parts].filter(Boolean).join(", ");
+    });
     setAddressCandidates([]);
-    toast.success(`সম্ভাব্য থানা: ${candidate.thana} · জেলা: ${candidate.district} নির্বাচন করা হয়েছে। সেভ করলে যুক্ত হবে।`);
+    toast.success(`ঠিকানায় ${candidate.thana}, ${candidate.district} যোগ হয়েছে`);
   };
 
   const debouncedSearch = useDebouncedValue(search, 300);
@@ -3907,7 +3915,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
                 <textarea rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setAddressCandidates([]); }} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
                 <button type="button" onClick={() => void lookupBangladeshAddress()} disabled={addressLookupLoading || !address.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-extrabold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" title="ঠিকানা থেকে জেলা ও থানা/উপজেলা খুঁজুন">
                   {addressLookupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
-                  {addressLookupLoading ? "খুঁজছে" : "জেলা–থানা"}
+                  {addressLookupLoading ? "খুঁজছে" : "জেলা–থানা সাজাই"}
                 </button>
               </div>
               {(thana || district) && <div className="mt-1 text-[11px] font-semibold text-emerald-700">শনাক্ত: {thana || "থানা পাওয়া যায়নি"}{district ? ` · ${district} জেলা` : ""}</div>}
