@@ -3337,7 +3337,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
     setAddressLookupLoading(true);
     setAddressCandidates([]);
-    const cacheKey = `bd-address-lookup-v1:${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
+    const cacheKey = `bd-address-lookup-v2:${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
     try {
       let features: any[] | null = null;
       try {
@@ -3349,33 +3349,37 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       } catch { /* Ignore an unavailable or malformed local cache. */ }
 
       if (!features) {
-        const params = new URLSearchParams({
-          q: `${query}, Bangladesh`,
-          limit: "8",
-          lang: "en",
-          countrycode: "BD",
-          bbox: "88.0,20.5,92.8,26.7",
-        });
-        const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 9000);
-        let response: Response;
-        try {
-          response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, {
-            signal: controller.signal,
-            headers: { Accept: "application/json" },
+        // Search the complete address, then separately search delimited village/bazar/union names.
+        const queryParts = query.split(/[,;\n/|]+/).map((part) => part.trim()).filter((part) => part.length >= 2);
+        const searchQueries = [...new Set([query, ...queryParts])].slice(0, 5);
+        const found: any[] = [];
+        for (const searchQuery of searchQueries) {
+          const params = new URLSearchParams({
+            q: searchQuery + ", Bangladesh",
+            limit: "8",
+            lang: "en",
+            countrycode: "BD",
+            bbox: "88.0,20.5,92.8,26.7",
           });
-        } finally {
-          window.clearTimeout(timeout);
+          const controller = new AbortController();
+          const timeout = window.setTimeout(() => controller.abort(), 9000);
+          let response: Response;
+          try {
+            response = await fetch("https://photon.komoot.io/api/?" + params.toString(), {
+              signal: controller.signal,
+              headers: { Accept: "application/json" },
+            });
+          } finally {
+            window.clearTimeout(timeout);
+          }
+          if (!response.ok) throw new Error("লোকেশন সার্ভিস উত্তর দেয়নি (" + response.status + ")");
+          const payload = await response.json();
+          if (Array.isArray(payload?.features)) found.push(...payload.features);
         }
-        if (!response.ok) throw new Error(`লোকেশন সার্ভিস উত্তর দেয়নি (${response.status})`);
-        const payload = await response.json();
-        features = Array.isArray(payload?.features) ? payload.features : [];
-        if (features.length) {
-          try { localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features })); }
-          catch { /* Cache is best-effort; lookup still works. */ }
-        }
+        features = found;
+        try { localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features })); }
+        catch { /* Cache is best-effort; lookup still works. */ }
       }
-
       const cleanAdminName = (value: unknown, suffix: RegExp) =>
         String(value ?? "").replace(suffix, "").trim();
       const toCandidates = (items: any[], source: "photon" | "nominatim") => items.flatMap((item: any, index: number) => {
