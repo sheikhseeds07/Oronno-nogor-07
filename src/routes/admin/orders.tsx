@@ -3378,25 +3378,57 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
       const cleanAdminName = (value: unknown, suffix: RegExp) =>
         String(value ?? "").replace(suffix, "").trim();
-      const candidates = (features ?? []).flatMap((feature: any, index: number) => {
-        const p = feature?.properties ?? {};
-        if (String(p.countrycode ?? "").toLowerCase() !== "bd" && !/bangladesh/i.test(String(p.country ?? ""))) return [];
-        const districtName = cleanAdminName(p.county || p.district, /\s*(district|zila|জেলা)$/i);
-        const thanaName = cleanAdminName(p.city || p.locality, /\s*(upazila|thana|উপজেলা|থানা)$/i);
-        if (!districtName || !thanaName) return [];
+      const toCandidates = (items: any[], source: "photon" | "nominatim") => items.flatMap((item: any, index: number) => {
+        const p = source === "photon" ? (item?.properties ?? {}) : (item?.address ?? {});
+        const country = String(source === "photon" ? (p.countrycode ?? p.country ?? "") : (p.country_code ?? p.country ?? "")).toLowerCase();
+        if (country !== "bd" && !country.includes("bangladesh")) return [];
+        const districtRaw = p.state_district || p.district || p.county;
+        const thanaRaw = p.county && p.county !== districtRaw
+          ? p.county
+          : (p.city_district || p.municipality || p.town || p.city || p.locality);
+        const districtName = cleanAdminName(districtRaw, /\s*(district|zila|জেলা)$/i);
+        const thanaName = cleanAdminName(thanaRaw, /\s*(upazila|thana|উপজেলা|থানা)$/i);
+        if (!districtName || !thanaName || districtName === thanaName) return [];
         return [{
-          id: `${p.osm_type ?? "place"}-${p.osm_id ?? index}-${districtName}-${thanaName}`,
-          place: String(p.name ?? thanaName),
+          id: `${source}-${p.osm_type ?? "place"}-${p.osm_id ?? index}-${districtName}-${thanaName}`,
+          place: String(source === "photon" ? (p.name ?? thanaName) : (item?.display_name ?? thanaName)),
           thana: thanaName,
           district: districtName,
           division: String(p.state ?? ""),
         }];
       });
+      let candidates = toCandidates(features ?? [], "photon");
+      // Photon can return village/locality without Bangladesh's district/upazila hierarchy.
+      // Fall back to Nominatim address details for state_district and county.
+      if (!candidates.length) {
+        const fallbackParams = new URLSearchParams({
+          q: query,
+          format: "jsonv2",
+          addressdetails: "1",
+          country: "Bangladesh",
+          limit: "8",
+          "accept-language": "en",
+        });
+        const fallbackController = new AbortController();
+        const fallbackTimeout = window.setTimeout(() => fallbackController.abort(), 9000);
+        try {
+          const fallbackResponse = await fetch(`https://nominatim.openstreetmap.org/search?${fallbackParams.toString()}`, {
+            signal: fallbackController.signal,
+            headers: { Accept: "application/json" },
+          });
+          if (fallbackResponse.ok) {
+            const fallbackPayload = await fallbackResponse.json();
+            candidates = toCandidates(Array.isArray(fallbackPayload) ? fallbackPayload : [], "nominatim");
+          }
+        } finally {
+          window.clearTimeout(fallbackTimeout);
+        }
+      }
       const unique = candidates.filter((item, index, all) =>
         all.findIndex((other) => other.thana === item.thana && other.district === item.district) === index,
       );
       if (!unique.length) {
-        toast.error("নিশ্চিত জেলা ও থানা পাওয়া যায়নি। ঠিকানায় ইউনিয়ন/উপজেলা/জেলার নাম যোগ করে আবার চেষ্টা করুন।");
+        toast.error("এই নাম থেকে জেলা–থানা নিশ্চিত করা যায়নি। গ্রামের সঙ্গে বাজার/ইউনিয়ন বা কাছের বড় এলাকার নাম যোগ করে চেষ্টা করুন।");
       } else if (unique.length === 1) {
         chooseAddressCandidate(unique[0]);
       } else {
