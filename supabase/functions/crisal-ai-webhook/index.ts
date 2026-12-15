@@ -226,18 +226,10 @@ Deno.serve(async (req) => {
       updated_at: new Date().toISOString(),
     }).eq("status", "sending").lt("updated_at", new Date(Date.now() - 15 * 60000).toISOString());
 
-    // Provider explicitly confirms HTTP 402 means no call was placed. Keep those orders retryable
-    // so they are picked up automatically after the Crisal balance is replenished.
-    await admin.from("crisal_ai_call_queue").update({
-      status: "retry",
-      next_attempt_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    }).eq("status", "failed").or("last_error.ilike.%HTTP 402%,last_error.ilike.%Insufficient Balance%");
-
     const { data: dueRows, error: queueError } = await admin.from("crisal_ai_call_queue")
       .select("id,order_id,invoice_no,attempts,manual_override")
       .in("status", ["pending", "retry"]).lte("next_attempt_at", new Date().toISOString())
-      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(8);
+      .order("manual_override", { ascending: false }).order("status", { ascending: true }).order("next_attempt_at", { ascending: true }).limit(1);
     if (queueError) return json({ error: "Could not load call queue" }, 500);
 
     // Claim a bounded batch first, then load order and item data in two shared reads.
@@ -271,6 +263,17 @@ Deno.serve(async (req) => {
 
     let sent = 0;
     const processItem = async (item: any) => {
+      const { data: livePause, error: livePauseError } = await admin.from("crisal_ai_webhook_config")
+        .select("calls_paused").eq("id", true).maybeSingle();
+      if (livePauseError || livePause?.calls_paused === true) {
+        await admin.from("crisal_ai_call_queue").update({
+          status: "skipped",
+          manual_override: true,
+          last_error: "Global Auto Call pause is active or could not be verified. Manual review required before any call.",
+          updated_at: new Date().toISOString(),
+        }).eq("id", item.id).in("status", ["pending", "retry", "sending"]);
+        return;
+      }
       const nextAttempt = Number(item.attempts || 0) + 1;
       if (batchOrdersError || batchProductsError) {
         await admin.from("crisal_ai_call_queue").update({
@@ -451,21 +454,45 @@ Deno.serve(async (req) => {
         }
       } else {
         const code = response.status;
-        // 402 is an explicit no-call response; 429 is a rate-limit rejection.
-        // Retry these indefinitely at the configured interval so temporary balance/rate issues
-        // do not permanently drop an order. Other HTTP errors need human review.
-        const retryable = code === 402 || code === 429;
+        const providerError = String(responseBody.message ?? responseBody.error ?? ("Crisal API HTTP " + code)).slice(0, 500);
+        const balanceFailure = code === 402 ||
+          /insufficient\s+balance|low\s+balance|balance\s+exhausted|not enough (credits|balance)|insufficient credits/i.test(providerError);
+        if (balanceFailure) {
+          const pauseMessage = "Crisal balance exhausted. Global Auto Call paused; this and all waiting calls require manual review and re-queue after balance top-up.";
+          const { error: pauseError } = await admin.from("crisal_ai_webhook_config")
+            .update({ calls_paused: true }).eq("id", true);
+          if (pauseError) console.error("crisal_balance_pause_config_failed", pauseError.message);
+          const { error: queuePauseError } = await admin.from("crisal_ai_call_queue").update({
+            status: "skipped",
+            manual_override: true,
+            last_error: pauseMessage,
+            updated_at: new Date().toISOString(),
+          }).in("status", ["pending", "retry", "sending"]);
+          if (queuePauseError) console.error("crisal_balance_pause_queue_failed", queuePauseError.message);
+          const { error: oldFailureError } = await admin.from("crisal_ai_call_queue").update({
+            status: "skipped",
+            manual_override: true,
+            last_error: pauseMessage,
+            updated_at: new Date().toISOString(),
+          }).eq("status", "failed").or("last_error.ilike.%HTTP 402%,last_error.ilike.%Insufficient Balance%,last_error.ilike.%low balance%");
+          if (oldFailureError) console.error("crisal_balance_pause_old_failures_failed", oldFailureError.message);
+          console.warn("crisal_balance_guard_activated", JSON.stringify({ http_status: code }));
+          return;
+        }
+        // Rate limiting can retry safely; all other errors require manual review.
+        const retryable = code === 429;
         await admin.from("crisal_ai_call_queue").update({
           status: retryable ? "retry" : "failed",
           next_attempt_at: new Date(Date.now() + cfg.retry_interval_minutes * 60000).toISOString(),
-          last_error: String(responseBody.message ?? responseBody.error ?? ("Crisal API HTTP " + code)).slice(0, 500),
+          last_error: providerError,
           updated_at: new Date().toISOString(),
         }).eq("id", item.id);
       }
     };
-    // Eight concurrent calls is the initial safe ceiling; increase only after provider-side limits are confirmed.
-    await Promise.allSettled(claimedRows.map((item: any) => processItem(item)));
-    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent, processed: claimedRows.length, concurrency: 8 });
+    // Process one provider request per scheduler run. This prevents a low-balance response
+    // from racing with several already-started paid calls in the same batch.
+    for (const item of claimedRows) await processItem(item);
+    return json({ ok: true, enqueued: Number(enqueuedCount) || 0, sent, processed: claimedRows.length, concurrency: 1 });
   }
 
   // Admin-only dashboard requests.
@@ -604,7 +631,7 @@ Deno.serve(async (req) => {
   }
   if (action === "get_config") {
     const { data: config, error } = await admin.from("crisal_ai_webhook_config")
-      .select("webhook_token,api_token,auto_call_enabled,first_call_delay_minutes,max_attempts,retry_interval_minutes,courier_min_delivery_ratio,courier_min_parcel_count")
+      .select("webhook_token,api_token,auto_call_enabled,first_call_delay_minutes,max_attempts,retry_interval_minutes,courier_min_delivery_ratio,courier_min_parcel_count,calls_paused")
       .eq("id", true).maybeSingle();
     if (error || !config?.webhook_token) return json({ error: "Webhook is not configured" }, 500);
     return json({
@@ -618,7 +645,15 @@ Deno.serve(async (req) => {
       retry_interval_minutes: config.retry_interval_minutes,
       courier_min_delivery_ratio: config.courier_min_delivery_ratio ?? 80,
       courier_min_parcel_count: config.courier_min_parcel_count ?? 3,
+      calls_paused: config.calls_paused === true,
     });
+  }
+
+  if (action === "resume_calls") {
+    const { error: resumeError } = await admin.from("crisal_ai_webhook_config")
+      .update({ calls_paused: false }).eq("id", true);
+    if (resumeError) return json({ error: "Auto Call Pause খুলতে পারেনি" }, 500);
+    return json({ ok: true, calls_paused: false, requeued: 0 });
   }
 
   if (action === "save_config") {
@@ -728,8 +763,9 @@ Deno.serve(async (req) => {
       : [];
     if (!ids.length || ids.length > 200) return json({ error: "একবারে ১–২০০টি অর্ডার সিলেক্ট করুন" }, 422);
     const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
-      .select("auto_call_enabled,api_token").eq("id", true).maybeSingle();
+      .select("auto_call_enabled,api_token,calls_paused").eq("id", true).maybeSingle();
     if (configError || !config) return json({ error: "Auto Call configuration unavailable" }, 500);
+    if (config.calls_paused === true) return json({ error: "Crisal ব্যালেন্স-সেফটি Pause চালু আছে। ব্যালেন্স যাচাই করে CEO-কে আগে Pause খুলতে হবে।" }, 409);
     if (!config.api_token) return json({ error: "ম্যানুয়াল বা অটো কলের আগে API Token সংরক্ষণ করতে হবে" }, 409);
     // Revalidate every selected ID at call time; stale/non-web or already
     // confirmed orders must never be manually queued from this screen.
