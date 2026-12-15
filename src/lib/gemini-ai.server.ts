@@ -143,3 +143,43 @@ export async function generateGeminiWebReply(input: { incoming: string; history:
   }
   throw new Error("AI response loop exceeded");
 }
+
+
+const BANGLADESH_DISTRICTS = new Set(["Bandarban","Barguna","Barishal","Bhola","Bogura","Brahmanbaria","Chandpur","Chattogram","Chuadanga","Cox's Bazar","Cumilla","Dhaka","Dinajpur","Faridpur","Feni","Gaibandha","Gazipur","Gopalganj","Habiganj","Jamalpur","Jashore","Jhalokati","Jhenaidah","Joypurhat","Khagrachhari","Khulna","Kishoreganj","Kurigram","Kushtia","Lakshmipur","Lalmonirhat","Madaripur","Magura","Manikganj","Meherpur","Moulvibazar","Munshiganj","Mymensingh","Naogaon","Narail","Narayanganj","Narsingdi","Natore","Netrokona","Nilphamari","Noakhali","Pabna","Panchagarh","Patuakhali","Pirojpur","Rajbari","Rajshahi","Rangamati","Rangpur","Satkhira","Shariatpur","Sherpur","Sirajganj","Sunamganj","Sylhet","Tangail","Thakurgaon"].map((name) => name.toLocaleLowerCase()));
+
+/** Resolve Bangla/Banglish village and bazar addresses using the existing server-side Gemini key. */
+export async function resolveBangladeshAddressWithGemini(address: string) {
+  const query = address.trim();
+  if (!query) return null;
+  const config = await getConfig();
+  if (!config.apiKey) throw new Error("Gemini API key সেট করা নেই");
+  const prompt = [
+    "Identify the administrative location of this delivery address in Bangladesh.",
+    "The address may contain only a village, bazar, union, post office, or local landmark, written in Bangla or Banglish.",
+    "Use Bangladesh geographic knowledge to map the locality to the correct upazila/thana and district. Consider union and neighboring places; do not choose the first similarly named result.",
+    "Return canonical English district and upazila names. Upazila/thana must be the actual administrative upazila, not a police station unless it is also the upazila name.",
+    "Only return HIGH confidence when the locality-to-upazila-to-district match is clear. If uncertain or ambiguous, return MEDIUM or LOW and leave district/upazila empty. Never invent a location.",
+    "Customer address: " + query,
+  ].join("\n");
+  const response = await callGemini({
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.1, maxOutputTokens: 220, responseMimeType: "application/json",
+      responseSchema: { type: "OBJECT", properties: {
+        district: { type: "STRING", description: "Canonical English Bangladesh district name, or empty when uncertain." },
+        upazila: { type: "STRING", description: "Canonical English upazila/thana name, or empty when uncertain." },
+        division: { type: "STRING" },
+        confidence: { type: "STRING", enum: ["HIGH", "MEDIUM", "LOW"] },
+        matched_locality: { type: "STRING" },
+      }, required: ["district", "upazila", "division", "confidence", "matched_locality"] },
+    },
+  }, config);
+  const responseText = (response?.candidates?.[0]?.content?.parts ?? []).find((part: any) => typeof part.text === "string")?.text;
+  if (!responseText) return null;
+  let result: any;
+  try { result = JSON.parse(responseText); } catch { return null; }
+  const district = String(result.district ?? "").trim();
+  const thana = String(result.upazila ?? "").trim();
+  if (String(result.confidence).toUpperCase() !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(district.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
+  return { district, thana, division: String(result.division ?? "").trim(), matchedLocality: String(result.matched_locality ?? "").trim(), confidence: "HIGH" as const };
+}

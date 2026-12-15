@@ -3,6 +3,7 @@ import { assertIsAdmin } from "@/lib/_admin-guard.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
+import { resolveBangladeshAddressWithGemini } from "@/lib/gemini-ai.server";
 
 async function isAdmin(userId: string) {
   try { await assertIsAdmin(userId); return true; } catch { return false; }
@@ -40,4 +41,12 @@ export const testGeminiSettings = createServerFn({ method: "POST" })
     const result = await generateGeminiWebReply({ incoming: "হ্যালো, তোমরা কী কী বীজ বিক্রি করো?", history: [] });
     if (!result.text) throw new Error("Gemini থেকে উত্তর আসেনি");
     return { ok: true, sample: result.text.slice(0, 300) };
+  });
+
+export const resolveOrderAddress = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ address: z.string().trim().min(2).max(600) }).parse(input))
+  .handler(async ({ data, context }) => {
+    if (!(await isAdmin(context.userId))) throw new Error("Unauthorized");
+    return await resolveBangladeshAddressWithGemini(data.address);
   });
