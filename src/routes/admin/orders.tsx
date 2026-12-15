@@ -3375,7 +3375,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     };
 
     // Reuse previously verified results instantly for the same locality.
-    const cacheKey = `sheikhseeds:verified-address:${query.normalize("NFKC").toLocaleLowerCase("bn").replace(/\\s+/g, " ").trim()}`;
+    const cacheKey = `sheikhseeds:verified-address:${query.normalize("NFKC").toLocaleLowerCase("bn").replace(/\s+/g, " ").trim()}`;
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
       if (cached?.district && cached?.thana && cached.expiresAt > Date.now()) {
@@ -3388,7 +3388,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     let timeoutId: number | undefined;
     try {
       const timeout = new Promise<never>((_, reject) => {
-        timeoutId = window.setTimeout(() => reject(new Error("ঠিকানা শনাক্ত করতে ১ সেকেন্ডের বেশি লাগছে। একই ঠিকানা আগে সফল হলে পরেরবার সঙ্গে সঙ্গে বসবে।")), 900);
+        timeoutId = window.setTimeout(() => reject(new Error("ঠিকানা শনাক্ত করতে বেশি সময় লাগছে। একটু পরে আবার চেষ্টা করুন।")), 12000);
       });
       const aiResult = await Promise.race([
         resolveAddressWithGemini({ data: { address: query } }),
