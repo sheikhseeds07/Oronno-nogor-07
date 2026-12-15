@@ -265,7 +265,7 @@ Deno.serve(async (req) => {
     const orderIds = [...new Set(claimedRows.map((item: any) => item.order_id))];
     const [{ data: batchOrders, error: batchOrdersError }, { data: batchProducts, error: batchProductsError }] = await Promise.all([
       admin.from("orders")
-        .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,source,status")
+        .select("id,invoice_no,customer_name,customer_phone,customer_address,thana,district,delivery_fee,source,status,originated_from_import,originated_from_incomplete")
         .in("id", orderIds),
       admin.from("order_items")
         .select("order_id,product_name,quantity,price")
@@ -292,7 +292,8 @@ Deno.serve(async (req) => {
         return;
       }
       const order = orderById.get(item.order_id) as any;
-      if (!order || (!item.manual_override && (order.source !== "web" || order.status !== "web_pending"))) {
+      const autoEligible = order && order.originated_from_import !== true && order.originated_from_incomplete !== true && ((order.source === "web" && order.status === "web_pending") || (order.source === "manual" && order.status === "pending"));
+      if (!order || (!item.manual_override && !autoEligible)) {
         await admin.from("crisal_ai_call_queue").update({ status: "skipped", last_error: "Order no longer eligible (status/source changed)", updated_at: new Date().toISOString() }).eq("id", item.id);
         return;
       }
