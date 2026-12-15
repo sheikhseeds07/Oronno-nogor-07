@@ -60,7 +60,12 @@ export const resolveOrderAddress = createServerFn({ method: "POST" })
       if (error) throw new Error(error.message);
       if (!employee) throw new Error("Unauthorized");
     }
-    return await resolveBangladeshAddressWithGemini(data.address);
+    const { data: bridgeData, error } = await context.supabase.functions.invoke("admin-bridge", {
+      body: { action: "resolve_address", address: data.address },
+    });
+    if (error) throw new Error(error.message || "Gemini ঠিকানা সেবা পাওয়া যায়নি");
+    if (!bridgeData?.ok) throw new Error(bridgeData?.error || "ঠিকানা শনাক্ত করা যায়নি");
+    return bridgeData.result ?? null;
   });
 
  

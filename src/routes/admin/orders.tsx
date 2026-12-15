@@ -3357,7 +3357,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       let cleaned = value;
       for (const item of known) {
         const escaped = item.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
-        cleaned = cleaned.replace(new RegExp("(^|[,،，\\s])" + escaped + "(?=$|[,،，\\s])", "giu"), " ");
+        cleaned = cleaned.replace(new RegExp("(^|[,،，\s])" + escaped + "(?=$|[,،，\s])", "giu"), " ");
       }
       return cleaned.split(/[,，،\n]+/)
         .map((part) => part.replace(/^(জেলা|থানা|উপজেলা|district|thana|upazila)\s*[.ঃ:：-]?\s*/i, "").trim())
@@ -3377,13 +3377,35 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       setThana(cleanThana);
       setDistrict(cleanDistrict);
       setAddressFormatted(true);
-      setAddress((current) => {
-        const parts = stripLocation(current, [thana, district, oldThana, oldDistrict, cleanThana, cleanDistrict, localityEnglish]);
-        const locality = localityBangla.trim() ? [...parts, localityBangla.trim()] : parts;
-        const uniqueParts = locality.filter((part, index, all) =>
-          all.findIndex((candidate) => normalize(candidate) === normalize(part)) === index
+      setAddress(() => {
+        const localitySource = (localityBangla.trim() || query.split(/[,،，\n]+/)[0] || "").trim();
+        const localityParts = stripLocation(localitySource, [thana, district, oldThana, oldDistrict, cleanThana, cleanDistrict, localityEnglish]);
+        const usedWords = new Set(
+          (cleanDistrict + " " + cleanThana).split(/\s+/).map(normalize).filter(Boolean)
         );
-        return [...uniqueParts, "জেলা. " + cleanDistrict, "থানা. " + cleanThana].join(", ");
+        const seenLocality = new Set<string>();
+        const locality = (localityParts[0] || "").split(/\s+/).filter((word) => {
+          const key = normalize(word.replace(/[.,،؛:]+$/g, ""));
+          if (!key || usedWords.has(key) || seenLocality.has(key)) return false;
+          seenLocality.add(key);
+          return true;
+        }).join(" ");
+        const districtWords = cleanDistrict.split(/\s+/).filter(Boolean);
+        const districtSeen = new Set<string>();
+        const districtFinal = districtWords.filter((word) => {
+          const key = normalize(word);
+          if (!key || districtSeen.has(key)) return false;
+          districtSeen.add(key);
+          return true;
+        }).join(" ");
+        const thanaSeen = new Set(districtSeen);
+        const thanaFinal = cleanThana.split(/\s+/).filter((word) => {
+          const key = normalize(word);
+          if (!key || thanaSeen.has(key)) return false;
+          thanaSeen.add(key);
+          return true;
+        }).join(" ");
+        return [locality, "জেলা. " + districtFinal, "থানা. " + thanaFinal].filter(Boolean).join(", ");
       });
       return true;
     };
