@@ -4,6 +4,15 @@ import { LIVE_SUPABASE_PUBLISHABLE_KEY, LIVE_SUPABASE_URL } from "@/integrations
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
 const ADDRESS_DEFAULT_MODEL = "gemini-3.8-flash";
+
+// Keep resolver credentials and verified locations warm in each Worker isolate.
+let addressConfigCache: { apiKey: string; model: string; expiresAt: number } | null = null;
+const addressResultCache = new Map<string, { result: { district: string; thana: string; division: string; matchedLocality: string; confidence: "HIGH" }; expiresAt: number }>();
+const addressInFlight = new Map<string, Promise<{ district: string; thana: string; division: string; matchedLocality: string; confidence: "HIGH" } | null>>();
+const ADDRESS_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+function normalizeAddressKey(value: string) {
+  return value.normalize("NFKC").toLocaleLowerCase("bn").replace(/[\\s,，.。-]+/g, " ").trim();
+}
 type Msg = { role: "user" | "model"; parts: any[] };
 type MediaInput = { mediaType: string; data: string; name?: string };
 type ProductResult = { id: string; name: string; price: number; sale_price: number | null; stock: number; slug: string; short_description: string | null; images: string[] | null };
@@ -151,14 +160,14 @@ const BANGLADESH_DISTRICTS = new Set(["Bandarban","Barguna","Barishal","Bhola","
 /** Resolve Bangla/Banglish village and bazar addresses using the existing server-side Gemini key. */
 
 async function getAddressGeminiConfig() {
+  if (addressConfigCache && addressConfigCache.expiresAt > Date.now()) return addressConfigCache;
   const { data, error } = await supabaseAdmin.from("integrations").select("config,is_active").eq("name", "gemini_address_resolver").maybeSingle();
   if (error) throw new Error(error.message);
   const cfg = (data?.config ?? {}) as { api_key?: string; model?: string };
   const apiKey = String(cfg.api_key ?? "");
   if (!data?.is_active || !apiKey) throw new Error("All API → Gemini AI থেকে API Key সংযুক্ত ও সেভ করুন");
-  const savedModel = String(cfg.model || ADDRESS_DEFAULT_MODEL);
-  const model = savedModel === ADDRESS_DEFAULT_MODEL ? savedModel : ADDRESS_DEFAULT_MODEL;
-  return { apiKey, model, expiresAt: Date.now() + 60_000 };
+  addressConfigCache = { apiKey, model: ADDRESS_DEFAULT_MODEL, expiresAt: Date.now() + 5 * 60_000 };
+  return addressConfigCache;
 }
 
 export async function testGeminiAddressConnection() {
@@ -177,34 +186,46 @@ export async function testGeminiAddressConnection() {
 export async function resolveBangladeshAddressWithGemini(address: string) {
   const query = address.trim();
   if (!query) return null;
-  const config = await getAddressGeminiConfig();
-  const prompt = [
-    "Identify the administrative location of this delivery address in Bangladesh.",
-    "The address may contain only a village, bazar, union, post office, or local landmark, written in Bangla or Banglish.",
-    "Use Bangladesh geographic knowledge to map the locality to the correct upazila/thana and district. Consider union and neighboring places; do not choose the first similarly named result.",
-    "Return canonical English district and upazila names. Upazila/thana must be the actual administrative upazila, not a police station unless it is also the upazila name.",
-    "Only return HIGH confidence when the locality-to-upazila-to-district match is clear. If uncertain or ambiguous, return MEDIUM or LOW and leave district/upazila empty. Never invent a location.",
-    "Customer address: " + query,
-  ].join("\n");
-  const response = await callGemini({
-    contents: [{ role: "user", parts: [{ text: prompt }] }],
-    generationConfig: {
-      temperature: 0.1, maxOutputTokens: 220, responseMimeType: "application/json",
-      responseSchema: { type: "OBJECT", properties: {
-        district: { type: "STRING", description: "Canonical English Bangladesh district name, or empty when uncertain." },
-        upazila: { type: "STRING", description: "Canonical English upazila/thana name, or empty when uncertain." },
-        division: { type: "STRING" },
-        confidence: { type: "STRING", enum: ["HIGH", "MEDIUM", "LOW"] },
-        matched_locality: { type: "STRING" },
-      }, required: ["district", "upazila", "division", "confidence", "matched_locality"] },
-    },
-  }, config);
-  const responseText = (response?.candidates?.[0]?.content?.parts ?? []).find((part: any) => typeof part.text === "string")?.text;
-  if (!responseText) return null;
-  let result: any;
-  try { result = JSON.parse(responseText); } catch { return null; }
-  const district = String(result.district ?? "").trim();
-  const thana = String(result.upazila ?? "").trim();
-  if (String(result.confidence).toUpperCase() !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(district.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
-  return { district, thana, division: String(result.division ?? "").trim(), matchedLocality: String(result.matched_locality ?? "").trim(), confidence: "HIGH" as const };
+  const key = normalizeAddressKey(query);
+  const cached = addressResultCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.result;
+  const pending = addressInFlight.get(key);
+  if (pending) return pending;
+
+  const task = (async () => {
+    const config = await getAddressGeminiConfig();
+    const prompt = [
+      "বাংলাদেশের নিচের ডেলিভারি ঠিকানা থেকে সঠিক জেলা ও উপজেলা/থানা শনাক্ত করুন। ঠিকানাটি বাংলা বা Banglish-এ গ্রাম, বাজার, ইউনিয়ন, পোস্ট অফিস বা ল্যান্ডমার্ক হতে পারে।",
+      "স্থানীয় নামের সঙ্গে ইউনিয়ন, পাশের এলাকা ও প্রশাসনিক সীমানা মিলিয়ে দেখুন; একই নামের প্রথম ফল বেছে নেবেন না।",
+      "জেলা ও উপজেলার প্রচলিত English নাম দিন। নিশ্চিত না হলে confidence MEDIUM/LOW এবং district/upazila ফাঁকা দিন। অনুমান করবেন না।",
+      "শুধু স্পষ্টভাবে মিলে গেলে HIGH দিন। JSON ছাড়া অন্য কিছু লিখবেন না।",
+      "ঠিকানা: " + query,
+    ].join("\n");
+    const response = await callGemini({
+      contents: [{ role: "user", parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0, maxOutputTokens: 120, responseMimeType: "application/json",
+        responseSchema: { type: "OBJECT", properties: {
+          district: { type: "STRING" }, upazila: { type: "STRING" }, division: { type: "STRING" },
+          confidence: { type: "STRING", enum: ["HIGH", "MEDIUM", "LOW"] }, matched_locality: { type: "STRING" },
+        }, required: ["district", "upazila", "division", "confidence", "matched_locality"] },
+      },
+    }, config);
+    const responseText = (response?.candidates?.[0]?.content?.parts ?? []).find((part: any) => typeof part.text === "string")?.text;
+    if (!responseText) return null;
+    let result: any;
+    try { result = JSON.parse(responseText); } catch { return null; }
+    const district = String(result.district ?? "").trim();
+    const thana = String(result.upazila ?? "").trim();
+    if (String(result.confidence).toUpperCase() !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(district.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
+    const verified = { district, thana, division: String(result.division ?? "").trim(), matchedLocality: String(result.matched_locality ?? "").trim(), confidence: "HIGH" as const };
+    addressResultCache.set(key, { result: verified, expiresAt: Date.now() + ADDRESS_CACHE_TTL_MS });
+    if (addressResultCache.size > 1000) {
+      const oldestKey = addressResultCache.keys().next().value;
+      if (oldestKey) addressResultCache.delete(oldestKey);
+    }
+    return verified;
+  })();
+  addressInFlight.set(key, task);
+  try { return await task; } finally { addressInFlight.delete(key); }
 }
