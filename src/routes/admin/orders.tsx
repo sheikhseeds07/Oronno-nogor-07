@@ -3351,19 +3351,26 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     }
     originalAddressRef.current = { address, thana, district };
     const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
-      .replace(/[ঃ:：-]/g, "").replace(/\s+/g, " ").trim();
+      .replace(/[ঃ:：.\-]/g, "").replace(/\\s+/g, " ").trim();
     const stripLocation = (value: string, locations: string[]) => {
-      const known = new Set(locations.filter(Boolean).map(normalize));
-      return value.split(/[,，،\n]+/).map((part) => part.trim()).filter(Boolean)
-        .filter((part) => !/^(জেলা|থানা|উপজেলা)\s*[:：ঃ-]/i.test(part))
-        .filter((part) => !known.has(normalize(part)))
-        .filter((part) => !/(জেলা|থানা|উপজেলা)$/i.test(part));
+      const known = locations.filter(Boolean).map((item) => item.trim()).filter(Boolean);
+      let cleaned = value;
+      for (const item of known) {
+        const escaped = item.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
+        cleaned = cleaned.replace(new RegExp("(^|[,،，\\s])" + escaped + "(?=$|[,،，\\s])", "giu"), " ");
+      }
+      return cleaned.split(/[,，،\\n]+/)
+        .map((part) => part.replace(/^(জেলা|থানা|উপজেলা|district|thana|upazila)\\s*[.ঃ:：-]?\\s*/i, "").trim())
+        .filter(Boolean)
+        .filter((part) => !known.some((item) => normalize(part) === normalize(item)))
+        .filter((part) => !/^(জেলা|থানা|উপজেলা|district|thana|upazila)$/i.test(part))
+        .filter((part, index, all) => all.findIndex((candidate) => normalize(candidate) === normalize(part)) === index);
     };
     const currentParts = stripLocation(address, [thana, district]);
     const query = currentParts.join(", ").trim();
     if (!query) { originalAddressRef.current = null; toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
 
-    const applyLocation = (nextThana: string, nextDistrict: string) => {
+    const applyLocation = (nextThana: string, nextDistrict: string, oldThana = "", oldDistrict = "", localityBangla = "") => {
       const cleanThana = nextThana.trim();
       const cleanDistrict = nextDistrict.trim();
       if (!cleanThana || !cleanDistrict) return false;
@@ -3371,11 +3378,14 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       setDistrict(cleanDistrict);
       setAddressFormatted(true);
       setAddress((current) => {
-        const parts = stripLocation(current, [thana, district, cleanThana, cleanDistrict]);
-        const finalParts = [...parts, cleanThana, cleanDistrict];
-        return finalParts.filter(Boolean).filter((part, index, all) =>
+        const parts = stripLocation(current, [thana, district, oldThana, oldDistrict, cleanThana, cleanDistrict]);
+        const locality = localityBangla.trim() && parts.length
+          ? parts.map((part) => part).filter((part) => normalize(part) !== normalize(localityBangla)).concat(localityBangla)
+          : parts;
+        const uniqueParts = locality.filter((part, index, all) =>
           all.findIndex((candidate) => normalize(candidate) === normalize(part)) === index
-        ).join(", ");
+        );
+        return [...uniqueParts, `জেলা. ${cleanDistrict}`, `থানা. ${cleanThana}`].join(", ");
       });
       return true;
     };
@@ -3384,7 +3394,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     try {
       const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
       if (cached?.district && cached?.thana && cached.expiresAt > Date.now()) {
-        if (applyLocation(cached.thana, cached.district)) return;
+        if (applyLocation(cached.thana, cached.district, "", "", cached.localityBangla || "")) return;
       }
     } catch { /* Ignore malformed or unavailable browser cache. */ }
 
@@ -3398,11 +3408,12 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         resolveAddressWithGemini({ data: { address: query } }),
         timeout,
       ]);
-      if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district)) {
+      if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district, aiResult.thanaEnglish || "", aiResult.districtEnglish || "", aiResult.matchedLocalityBangla || "")) {
         try {
           localStorage.setItem(cacheKey, JSON.stringify({
             district: aiResult.district,
             thana: aiResult.thana,
+            localityBangla: aiResult.matchedLocalityBangla || "",
             expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
           }));
         } catch { /* Best-effort cache. */ }
