@@ -170,6 +170,37 @@ async function getAddressGeminiConfig() {
   return addressConfigCache;
 }
 
+// Address resolution uses a short fallback chain so temporary model overload
+// does not make the admin retry manually. Keep each attempt bounded by the UI's
+// 12-second request timeout and retry only transient capacity/server failures.
+async function callAddressGemini(contents: unknown[], config: { apiKey: string; model: string }) {
+  const models = [...new Set([config.model, "gemini-3.5-flash", "gemini-3.5-flash-lite"])];
+  let lastError = "Gemini API temporarily unavailable";
+  for (const model of models) {
+    try {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(config.apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: AbortSignal.timeout(3_500),
+          body: JSON.stringify({
+            contents,
+            generationConfig: { maxOutputTokens: 120, thinkingConfig: { thinkingLevel: "LOW" } },
+          }),
+        },
+      );
+      const json: any = await response.json().catch(() => null);
+      if (response.ok) return json;
+      lastError = json?.error?.message || `Gemini API ${response.status}`;
+      if (![408, 429, 500, 502, 503, 504].includes(response.status)) break;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    }
+  }
+  throw new Error(lastError);
+}
+
 export async function testGeminiAddressConnection() {
   const config = await getAddressGeminiConfig();
   const response = await callGemini({
@@ -201,15 +232,10 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
       "শুধু স্পষ্টভাবে মিলে গেলে HIGH দিন। JSON ছাড়া অন্য কিছু লিখবেন না।",
       "ঠিকানা: " + query,
     ].join("\n");
-    const response = await callGemini({
-      contents: [{ role: "user", parts: [{ text: prompt }] }],
-      // Gemini 3.8 Flash can become very slow when responseSchema is supplied.
-      // A compact JSON-only prompt plus LOW thinking keeps this extraction fast.
-      generationConfig: {
-        maxOutputTokens: 120,
-        thinkingConfig: { thinkingLevel: "LOW" },
-      },
-    }, config);
+    const response = await callAddressGemini(
+      [{ role: "user", parts: [{ text: prompt }] }],
+      config,
+    );
     const responseText = (response?.candidates?.[0]?.content?.parts ?? []).find((part: any) => typeof part.text === "string")?.text;
     if (!responseText) return null;
     let result: any;
