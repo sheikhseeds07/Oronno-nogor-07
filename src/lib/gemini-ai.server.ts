@@ -239,10 +239,15 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
     const responseText = (response?.candidates?.[0]?.content?.parts ?? []).find((part: any) => typeof part.text === "string")?.text;
     if (!responseText) return null;
     let result: any;
-    try { result = JSON.parse(responseText); } catch { return null; }
-    const district = String(result.district ?? "").trim();
-    const thana = String(result.upazila ?? "").trim();
-    if (String(result.confidence).toUpperCase() !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(district.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
+    // Gemini may wrap valid JSON in Markdown fences or add a short preamble.
+    // Extract the first JSON object instead of treating formatting as a failed lookup.
+    const cleaned = responseText.replace(/\`\`\`(?:json)?/gi, "").trim();
+    const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+    try { result = JSON.parse(jsonMatch?.[0] ?? cleaned); } catch { return null; }
+    const district = String(result.district ?? result.district_name ?? result.zila ?? "").trim();
+    const thana = String(result.upazila ?? result.thana ?? result.upazila_name ?? result.police_station ?? "").trim();
+    const confidence = String(result.confidence ?? result.certainty ?? "").trim().toUpperCase();
+    if (confidence !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(district.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
     const verified = { district, thana, division: String(result.division ?? "").trim(), matchedLocality: String(result.matched_locality ?? "").trim(), confidence: "HIGH" as const };
     addressResultCache.set(key, { result: verified, expiresAt: Date.now() + ADDRESS_CACHE_TTL_MS });
     if (addressResultCache.size > 1000) {
