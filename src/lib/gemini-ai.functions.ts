@@ -47,7 +47,19 @@ export const resolveOrderAddress = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ address: z.string().trim().min(2).max(600) }).parse(input))
   .handler(async ({ data, context }) => {
-    if (!(await isAdmin(context.userId))) throw new Error("Unauthorized");
+    // Address formatting is an order-detail utility, so allow active staff
+    // members as well as admins. Keep API-key/settings management admin-only.
+    const admin = await isAdmin(context.userId);
+    if (!admin) {
+      const { data: employee, error } = await supabaseAdmin
+        .from("employees")
+        .select("user_id")
+        .eq("user_id", context.userId)
+        .eq("is_active", true)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!employee) throw new Error("Unauthorized");
+    }
     return await resolveBangladeshAddressWithGemini(data.address);
   });
 
