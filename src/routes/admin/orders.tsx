@@ -1097,8 +1097,7 @@ function OrdersTable({
     if (!confirmWindow("এই অর্ডার ডিলিট করবেন?")) return;
     try {
       await deleteOrdersFn({ data: { ids: [id] } });
-      toast.success("ডিলিট হয়েছে");
-      setDupModal((prev) => prev ? { ...prev, rows: prev.rows.filter((r) => r.id !== id) } : prev);
+      toast.success("ডিলিট হয়েছে");      setDupModal((prev) => prev ? { ...prev, rows: prev.rows.filter((r) => r.id !== id) } : prev);
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ব্যর্থ");
@@ -2197,8 +2196,7 @@ function AmountSelectPopover({
             <input
               type="number"
               min={1}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              value={amount}              onChange={(e) => setAmount(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") apply(); }}
               placeholder="যেমেন ৩০০"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-7 pr-3 text-sm font-bold text-slate-800 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/25"
@@ -3297,8 +3295,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         if (Array.isArray(rows) && rows.length) return rows as any[];
       } catch {
         /* fall back to the direct read below */
-      }
-      const last9 = lookupPhoneDigits.slice(-9);
+      }      const last9 = lookupPhoneDigits.slice(-9);
       const filters = [
         ...phoneVariants(lookupPhone || lookupPhoneDigits).map((v) => `customer_phone.eq.${v}`),
         `customer_phone.ilike.%${last9}`,
@@ -3337,7 +3334,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
     setAddressLookupLoading(true);
     setAddressCandidates([]);
-    const cacheKey = `bd-address-lookup-v2:${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
+    // v3 intentionally bypasses old empty-result cache entries from earlier broken lookups.
+    const cacheKey = `bd-address-lookup-v3:${query.normalize("NFKC").toLowerCase().replace(/\s+/g, " ").trim()}`;
     try {
       let features: any[] | null = null;
       try {
@@ -3355,23 +3353,32 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         const segments = normalizedQuery.split(/[,;\n/|]+/).map((part) => part.trim()).filter((part) => part.length >= 2);
         const words = normalizedQuery.split(/\s+/).filter(Boolean);
         const phrases: string[] = [];
+        // Search from the end too: village/bazar names are commonly written last.
         for (const size of [3, 2]) {
-          for (let i = 0; i <= words.length - size; i++) phrases.push(words.slice(i, i + size).join(" "));
+          for (let i = words.length - size; i >= 0; i--) phrases.push(words.slice(i, i + size).join(" "));
         }
-        const searchQueries = [...new Set([normalizedQuery, ...segments, ...phrases])].filter((part) => part.length >= 2).slice(0, 7);
-        const found: any[] = [];
-        for (const searchQuery of searchQueries) {
+        const singleWords = [...words].reverse().filter((word) => word.length >= 2);
+        const searchQueries = [...new Set([normalizedQuery, ...segments, ...phrases, ...singleWords])]
+          .filter((part) => part.length >= 2)
+          .slice(0, 10);
+        // Run the small, bounded Photon lookups together so a long address does not
+        // hide its final village/bazar token behind the first few words.
+        const batches = await Promise.all(searchQueries.map(async (searchQuery) => {
           const params = new URLSearchParams({ q: searchQuery + ", Bangladesh", limit: "8", lang: "en", countrycode: "BD", bbox: "88.0,20.5,92.8,26.7" });
           const controller = new AbortController();
-          const timeout = window.setTimeout(() => controller.abort(), 9000);
-          let response: Response;
+          const timeout = window.setTimeout(() => controller.abort(), 7000);
           try {
-            response = await fetch("https://photon.komoot.io/api/?" + params.toString(), { signal: controller.signal, headers: { Accept: "application/json" } });
-          } finally { window.clearTimeout(timeout); }
-          if (!response.ok) throw new Error("লোকেশন সার্ভিস উত্তর দেয়নি (" + response.status + ")");
-          const payload = await response.json();
-          if (Array.isArray(payload?.features)) found.push(...payload.features);
-        }
+            const response = await fetch("https://photon.komoot.io/api/?" + params.toString(), { signal: controller.signal, headers: { Accept: "application/json" } });
+            if (!response.ok) return [];
+            const payload = await response.json();
+            return Array.isArray(payload?.features) ? payload.features : [];
+          } catch {
+            return [];
+          } finally {
+            window.clearTimeout(timeout);
+          }
+        }));
+        const found: any[] = batches.flat();
         // Keep only Bangladesh results and deduplicate repeated OSM features before caching.
         const seenFeatures = new Set<string>();
         features = found.filter((feature) => {
@@ -3383,8 +3390,11 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
           seenFeatures.add(key);
           return true;
         });
-        try { localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features })); }
-        catch { /* Cache is best-effort; lookup still works. */ }
+        // Never persist empty results: transient API failures must not poison this address for 30 days.
+        if (features.length > 0) {
+          try { localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features })); }
+          catch { /* Cache is best-effort; lookup still works. */ }
+        }
       }
       const cleanAdminName = (value: unknown, suffix: RegExp) =>
         String(value ?? "").replace(suffix, "").trim();
