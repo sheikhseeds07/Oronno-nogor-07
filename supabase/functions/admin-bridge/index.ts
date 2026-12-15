@@ -83,7 +83,7 @@ Deno.serve(async (req) => {
       "একই শব্দ বা প্রশাসনিক নাম locality-তে পুনরাবৃত্তি করবেন না। নিশ্চিত না হলে confidence LOW দিন।",
       "শুধু JSON দিন: {district, district_bn, upazila, upazila_bn, matched_locality, matched_locality_bn, confidence}.",
       "ঠিকানা: " + address,
-    ].join("\\n");
+    ].join("\n");
     let response: Response;
     try {
       response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
