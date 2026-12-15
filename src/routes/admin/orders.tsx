@@ -1097,7 +1097,8 @@ function OrdersTable({
     if (!confirmWindow("এই অর্ডার ডিলিট করবেন?")) return;
     try {
       await deleteOrdersFn({ data: { ids: [id] } });
-      toast.success("ডিলিট হয়েছে");      setDupModal((prev) => prev ? { ...prev, rows: prev.rows.filter((r) => r.id !== id) } : prev);
+      toast.success("ডিলিট হয়েছে");
+      setDupModal((prev) => prev ? { ...prev, rows: prev.rows.filter((r) => r.id !== id) } : prev);
       qc.invalidateQueries({ queryKey: ["admin-orders"] });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "ব্যর্থ");
@@ -2196,7 +2197,8 @@ function AmountSelectPopover({
             <input
               type="number"
               min={1}
-              value={amount}              onChange={(e) => setAmount(e.target.value)}
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") apply(); }}
               placeholder="যেমেন ৩০০"
               className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-7 pr-3 text-sm font-bold text-slate-800 focus:border-brand focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand/25"
@@ -3295,7 +3297,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         if (Array.isArray(rows) && rows.length) return rows as any[];
       } catch {
         /* fall back to the direct read below */
-      }      const last9 = lookupPhoneDigits.slice(-9);
+      }
+      const last9 = lookupPhoneDigits.slice(-9);
       const filters = [
         ...phoneVariants(lookupPhone || lookupPhoneDigits).map((v) => `customer_phone.eq.${v}`),
         `customer_phone.ilike.%${last9}`,
