@@ -79,9 +79,10 @@ Deno.serve(async (req) => {
       .select("config,is_active").eq("name", "gemini_address_resolver").maybeSingle();
     if (configError) return json({ error: "Gemini সেটিংস পড়া যায়নি: " + configError.message }, 500);
     const config = (integration?.config ?? {}) as { api_key?: string; model?: string };
-    const apiKey = String(config.api_key ?? "");
+    const apiKey = String(config.api_key ?? "").trim();
     if (!integration?.is_active || !apiKey) return json({ error: "All API → Gemini AI থেকে API Key সংযুক্ত ও সেভ করুন" }, 400);
-    const model = String(config.model || "gemini-2.5-flash");
+    // Accept both plain model IDs and values copied with the "models/" prefix.
+    const model = String(config.model || "gemini-2.5-flash").trim().replace(/^models\\//, "");
     const prompt = [
       "বাংলাদেশের নিচের ডেলিভারি ঠিকানা থেকে জেলা ও উপজেলা/থানা শনাক্ত করুন।",
       "district_bn ও upazila_bn অবশ্যই শুদ্ধ বাংলা নাম হবে। matched_locality_bn-এ শুধু ঠিকানার সবচেয়ে নির্দিষ্ট গ্রাম/বাজার/এলাকার নাম দিন; না জানলে খালি রাখুন।",
@@ -98,7 +99,24 @@ Deno.serve(async (req) => {
       });
     } catch (error) { return json({ error: error instanceof Error ? error.message : "Gemini সংযোগ ব্যর্থ" }, 502); }
     const payload = await response.json().catch(() => null);
-    if (!response.ok) return json({ error: payload?.error?.message || `Gemini API ${response.status}` }, response.status >= 500 ? 502 : 400);
+    if (!response.ok) {
+      const providerMessage = String(payload?.error?.message || "");
+      const providerStatus = String(payload?.error?.status || "");
+      const providerCode = Number(payload?.error?.code || response.status);
+      let message = providerMessage || `Gemini API request failed (${response.status})`;
+      if (/API_KEY_INVALID|invalid api key|api key not valid/i.test(providerMessage)) {
+        message = "Gemini API Key Google-এর কাছে গ্রহণযোগ্য নয়। All API থেকে সঠিক API Key আবার Save করুন।";
+      } else if (/model.*(not found|unsupported)|unknown model/i.test(providerMessage)) {
+        message = "Gemini model পাওয়া যায়নি: " + model + "। All API থেকে gemini-2.5-flash নির্বাচন করে Save করুন।";
+      } else if (response.status === 429) {
+        message = "Gemini API quota শেষ বা rate limit হয়েছে। Google AI Studio-তে quota পরীক্ষা করুন।";
+      } else if (response.status >= 500) {
+        message = "Google Gemini সাময়িকভাবে unavailable। কিছুক্ষণ পরে আবার চেষ্টা করুন।";
+      }
+      // Return a normal function response so supabase.functions.invoke exposes
+      // the actionable provider message instead of the generic non-2xx error.
+      return json({ ok: false, error: message, providerCode, providerStatus }, 200);
+    }
     const raw = (payload?.candidates?.[0]?.content?.parts ?? []).find((p: any) => typeof p.text === "string")?.text;
     if (!raw) return json({ ok: true, result: null });
     const cleaned = String(raw).replace(/```(?:json)?/gi, "").trim();
