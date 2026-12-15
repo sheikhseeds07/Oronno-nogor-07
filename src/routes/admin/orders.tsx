@@ -3349,34 +3349,40 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       } catch { /* Ignore an unavailable or malformed local cache. */ }
 
       if (!features) {
-        // Search the complete address, then separately search delimited village/bazar/union names.
-        const queryParts = query.split(/[,;\n/|]+/).map((part) => part.trim()).filter((part) => part.length >= 2);
-        const searchQueries = [...new Set([query, ...queryParts])].slice(0, 5);
+        // Search full address plus likely 2-3 word place-name phrases. Customer addresses
+        // are often space-separated and may contain a village name buried in extra text.
+        const normalizedQuery = query.replace(/[\\t\\r]+/g, " ").replace(/\\s+/g, " ").trim();
+        const segments = normalizedQuery.split(/[,;\\n/|]+/).map((part) => part.trim()).filter((part) => part.length >= 2);
+        const words = normalizedQuery.split(/\\s+/).filter(Boolean);
+        const phrases: string[] = [];
+        for (const size of [3, 2]) {
+          for (let i = 0; i <= words.length - size; i++) phrases.push(words.slice(i, i + size).join(" "));
+        }
+        const searchQueries = [...new Set([normalizedQuery, ...segments, ...phrases])].filter((part) => part.length >= 2).slice(0, 7);
         const found: any[] = [];
         for (const searchQuery of searchQueries) {
-          const params = new URLSearchParams({
-            q: searchQuery + ", Bangladesh",
-            limit: "8",
-            lang: "en",
-            countrycode: "BD",
-            bbox: "88.0,20.5,92.8,26.7",
-          });
+          const params = new URLSearchParams({ q: searchQuery + ", Bangladesh", limit: "8", lang: "en", countrycode: "BD", bbox: "88.0,20.5,92.8,26.7" });
           const controller = new AbortController();
           const timeout = window.setTimeout(() => controller.abort(), 9000);
           let response: Response;
           try {
-            response = await fetch("https://photon.komoot.io/api/?" + params.toString(), {
-              signal: controller.signal,
-              headers: { Accept: "application/json" },
-            });
-          } finally {
-            window.clearTimeout(timeout);
-          }
+            response = await fetch("https://photon.komoot.io/api/?" + params.toString(), { signal: controller.signal, headers: { Accept: "application/json" } });
+          } finally { window.clearTimeout(timeout); }
           if (!response.ok) throw new Error("লোকেশন সার্ভিস উত্তর দেয়নি (" + response.status + ")");
           const payload = await response.json();
           if (Array.isArray(payload?.features)) found.push(...payload.features);
         }
-        features = found;
+        // Keep only Bangladesh results and deduplicate repeated OSM features before caching.
+        const seenFeatures = new Set<string>();
+        features = found.filter((feature) => {
+          const p = feature?.properties ?? {};
+          const country = String(p.countrycode ?? p.country ?? "").toLowerCase();
+          if (country !== "bd" && !country.includes("bangladesh")) return false;
+          const key = String(p.osm_type ?? "") + ":" + String(p.osm_id ?? "") + ":" + String(p.name ?? "");
+          if (seenFeatures.has(key)) return false;
+          seenFeatures.add(key);
+          return true;
+        });
         try { localStorage.setItem(cacheKey, JSON.stringify({ expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, features })); }
         catch { /* Cache is best-effort; lookup still works. */ }
       }
@@ -3426,6 +3432,48 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
           }
         } finally {
           window.clearTimeout(fallbackTimeout);
+        }
+      }
+      // A village result may have coordinates but no district/upazila fields.
+      // Reverse-geocode the best Bangladesh place result once to recover its admin hierarchy.
+      if (!candidates.length) {
+        const placeFeature = (features ?? []).find((feature: any) => {
+          const coordinates = feature?.geometry?.coordinates;
+          return Array.isArray(coordinates) && coordinates.length >= 2 &&
+            Number.isFinite(Number(coordinates[0])) && Number.isFinite(Number(coordinates[1]));
+        });
+        if (placeFeature) {
+          const [lon, lat] = placeFeature.geometry.coordinates;
+          const reverseParams = new URLSearchParams({
+            lat: String(lat),
+            lon: String(lon),
+            format: "jsonv2",
+            addressdetails: "1",
+            zoom: "12",
+            "accept-language": "en",
+          });
+          const reverseController = new AbortController();
+          const reverseTimeout = window.setTimeout(() => reverseController.abort(), 9000);
+          try {
+            const reverseResponse = await fetch(`https://nominatim.openstreetmap.org/reverse?${reverseParams.toString()}`, {
+              signal: reverseController.signal,
+              headers: { Accept: "application/json" },
+            });
+            if (reverseResponse.ok) {
+              const reversePayload = await reverseResponse.json();
+              if (reversePayload?.address) {
+                candidates = toCandidates([reversePayload], "nominatim");
+                if (candidates.length) {
+                  candidates = candidates.map((candidate) => ({
+                    ...candidate,
+                    place: String(placeFeature?.properties?.name ?? candidate.place),
+                  }));
+                }
+              }
+            }
+          } finally {
+            window.clearTimeout(reverseTimeout);
+          }
         }
       }
       const unique = candidates.filter((item, index, all) =>
