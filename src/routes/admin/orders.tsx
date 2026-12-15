@@ -3368,15 +3368,14 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
         const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
           .replace(/[ঃ:：-]/g, "").replace(/\\s+/g, " ").trim();
         const knownLocations = new Set([thana, district, cleanThana, cleanDistrict].filter(Boolean).map(normalize));
-        return current
+        const parts = current
           .split(/[,，،\\n]+/)
           .map((part) => part.trim())
           .filter(Boolean)
           .filter((part) => !/^(জেলা|থানা|উপজেলা)\\s*[:：ঃ-]/i.test(part))
           .filter((part) => !/(জেলা|থানা|উপজেলা)$/i.test(part))
           .filter((part) => !knownLocations.has(normalize(part)));
-        // Keep the resolved thana and district inside the address textarea,
-        // after the locality details, rather than showing a separate hint below.
+        // Keep the resolved thana and district inside the address textarea.
         return [...parts, cleanThana, cleanDistrict].filter(Boolean).join(", ");
       });
       setAddressFormatted(true);
