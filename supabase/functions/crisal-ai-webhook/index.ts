@@ -299,7 +299,7 @@ Deno.serve(async (req) => {
 
       if (!item.manual_override) {
       const courierMinRatio = Math.max(0, Math.min(100, Number(cfg.courier_min_delivery_ratio ?? 80)));
-      const courierMinParcels = Math.max(0, Math.min(100, Number(cfg.courier_min_parcel_count ?? 3)));
+      const courierMinParcels = Math.max(0, Number(cfg.courier_min_parcel_count ?? 3));
       let courierHistory: Record<string, unknown> = {};
       try {
         const historyResponse = await fetch(supabaseUrl + "/functions/v1/courier-history-bridge", {
@@ -638,11 +638,12 @@ Deno.serve(async (req) => {
     const retry = Number(body.retry_interval_minutes);
     const courierMinRatio = Number(body.courier_min_delivery_ratio ?? 80);
     const courierMinParcels = Number(body.courier_min_parcel_count ?? 3);
-    if (!Number.isInteger(delay) || delay < 0 || delay > 60 ||
-        !Number.isInteger(attempts) || attempts < 1 || attempts > 5 ||
-        !Number.isInteger(retry) || retry < 1 || retry > 120 ||
-        !Number.isInteger(courierMinRatio) || courierMinRatio < 0 || courierMinRatio > 100 ||
-        !Number.isInteger(courierMinParcels) || courierMinParcels < 0 || courierMinParcels > 100) {
+    const maxDbInteger = 2147483647;
+    if (!Number.isSafeInteger(delay) || delay < 0 || delay > maxDbInteger ||
+        !Number.isSafeInteger(attempts) || attempts < 1 || attempts > maxDbInteger ||
+        !Number.isSafeInteger(retry) || retry < 1 || retry > maxDbInteger ||
+        !Number.isSafeInteger(courierMinRatio) || courierMinRatio < 0 || courierMinRatio > 100 ||
+        !Number.isSafeInteger(courierMinParcels) || courierMinParcels < 0 || courierMinParcels > maxDbInteger) {
       return json({ error: "Invalid call settings" }, 422);
     }
     const { data: current, error: readError } = await admin.from("crisal_ai_webhook_config")
