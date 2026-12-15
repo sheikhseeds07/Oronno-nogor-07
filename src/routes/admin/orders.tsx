@@ -3372,17 +3372,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       return true;
     };
 
-    // Verified local-name correction: Jalpaitali in Ghumdhum is Naikhongchhari, Bandarban.
-    const normalizedAddress = query.normalize("NFKC").toLocaleLowerCase("bn");
-    const jalpaitaliAliases = ["জলপাইতলী", "জলপাইতলি", "jalpaitali", "jalpaitoli", "jolpaitali", "jolpaitoli"];
-    if (jalpaitaliAliases.some((alias) => normalizedAddress.includes(alias))) {
-      applyLocation("Naikhongchhari", "Bandarban");
-      return;
-    }
-
-    // Use the order's already-saved district/thana immediately when available.
-    if ((thana || district) && applyLocation(thana, district)) return;
-
+    // Always ask the dedicated Gemini address resolver first on every explicit click.
+    // Existing order fields and local aliases must not bypass the customer's requested AI lookup.
     setAddressLookupLoading(true);
     const cacheKey = `bd-address-lookup-v4:${query.normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim()}`;
     try {
