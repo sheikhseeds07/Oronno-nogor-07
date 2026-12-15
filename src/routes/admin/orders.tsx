@@ -3320,7 +3320,7 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     setName(detail.customer_name);
     setPhoneVal(detail.customer_phone);
     setAlternativePhoneVal(detail.alternative_phone ?? "");
-    setAddress([detail.customer_address, detail.thana, detail.district].filter(Boolean).join(", "));
+    setAddress(detail.customer_address ?? "");
     setThana(detail.thana ?? "");
     setDistrict(detail.district ?? "");
     setAddressCandidates([]);
