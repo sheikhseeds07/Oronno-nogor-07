@@ -50,3 +50,42 @@ export const resolveOrderAddress = createServerFn({ method: "POST" })
     if (!(await isAdmin(context.userId))) throw new Error("Unauthorized");
     return await resolveBangladeshAddressWithGemini(data.address);
   });
+
+ 
+const GEMINI_ADDRESS_INTEGRATION = "gemini_address_resolver";
+const addressGeminiSchema = z.object({
+  api_key: z.string().trim().max(500),
+  model: z.string().trim().min(1).max(100).default("gemini-2.5-flash"),
+});
+export const getGeminiAddressApiSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (!(await isAdmin(context.userId))) throw new Error("Unauthorized");
+    const { data, error } = await supabaseAdmin.from("integrations").select("config,is_active").eq("name", GEMINI_ADDRESS_INTEGRATION).maybeSingle();
+    if (error) throw new Error(error.message);
+    const cfg = (data?.config ?? {}) as { api_key?: string; model?: string };
+    const key = String(cfg.api_key ?? "");
+    return { configured: Boolean(key), maskedKey: key ? `${key.slice(0, 6)}••••••••${key.slice(-4)}` : "", model: String(cfg.model || "gemini-2.5-flash"), enabled: data?.is_active ?? false };
+  });
+export const saveGeminiAddressApiSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => addressGeminiSchema.parse(input))
+  .handler(async ({ data, context }) => {
+    if (!(await isAdmin(context.userId))) throw new Error("Unauthorized");
+    const { data: oldRow, error: readError } = await supabaseAdmin.from("integrations").select("config").eq("name", GEMINI_ADDRESS_INTEGRATION).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    const oldCfg = (oldRow?.config ?? {}) as { api_key?: string };
+    const apiKey = data.api_key || String(oldCfg.api_key || "");
+    if (!apiKey) throw new Error("Gemini API Key দিন");
+    const config = { api_key: apiKey, model: data.model };
+    const { error } = await supabaseAdmin.from("integrations").upsert({ name: GEMINI_ADDRESS_INTEGRATION, is_active: true, config, updated_at: new Date().toISOString() }, { onConflict: "name" });
+    if (error) throw new Error(error.message);
+    return { configured: true, maskedKey: `${apiKey.slice(0, 6)}••••••••${apiKey.slice(-4)}`, model: data.model };
+  });
+export const testGeminiAddressApi = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    if (!(await isAdmin(context.userId))) throw new Error("Unauthorized");
+    const { testGeminiAddressConnection } = await import("@/lib/gemini-ai.server");
+    return await testGeminiAddressConnection();
+  });
