@@ -13,7 +13,7 @@ import logoUrl from "@/assets/logo.jpg";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { BlockCustomerButton } from "@/components/admin/CustomerBlockList";
-import { Search, Plus, Globe, Facebook, Music2, ListOrdered, Trash2, CheckCircle2, Phone, MessageCircle, ExternalLink, Send, Printer, Copy, X, Loader2, AlertCircle, ShoppingCart, Check, ArrowRightLeft, ArrowUpDown, SlidersHorizontal, Headphones, FileText } from "lucide-react";
+import { Search, Plus, Globe, Facebook, Music2, ListOrdered, Trash2, CheckCircle2, Phone, MessageCircle, ExternalLink, Send, Printer, Copy, X, Loader2, AlertCircle, ShoppingCart, Check, ArrowRightLeft, ArrowUpDown, SlidersHorizontal, Headphones, FileText, MapPin } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchCourierHistory } from "@/lib/courier-history.functions";
@@ -3036,6 +3036,10 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const [phoneVal, setPhoneVal] = useState("");
   const [alternativePhoneVal, setAlternativePhoneVal] = useState("");
   const [address, setAddress] = useState("");
+  const [thana, setThana] = useState("");
+  const [district, setDistrict] = useState("");
+  const [addressLookupLoading, setAddressLookupLoading] = useState(false);
+  const [addressCandidates, setAddressCandidates] = useState<Array<{ id: string; place: string; thana: string; district: string; division: string }>>([]);
   const [shippingNote, setShippingNote] = useState("");
   const [discount, setDiscount] = useState(0);
   const [advance, setAdvance] = useState(0);
@@ -3317,6 +3321,9 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     setPhoneVal(detail.customer_phone);
     setAlternativePhoneVal(detail.alternative_phone ?? "");
     setAddress([detail.customer_address, detail.thana, detail.district].filter(Boolean).join(", "));
+    setThana(detail.thana ?? "");
+    setDistrict(detail.district ?? "");
+    setAddressCandidates([]);
     setShippingNote(detail.notes ?? "");
     setDiscount(Number(detail.discount) || 0);
     setDeliveryCharge(Number(detail.delivery_fee) || 0);
@@ -3559,8 +3566,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
           customer_phone: phoneVal,
           alternative_phone: alternativePhoneVal.trim() || null,
           customer_address: address,
-          thana: detail.thana,
-          district: detail.district,
+          thana: thana || null,
+          district: district || null,
           notes: shippingNote,
           subtotal,
           delivery_fee: deliveryCharge,
@@ -3896,7 +3903,21 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
             </div>
             <div className="sm:col-span-3">
               <label className="text-xs font-semibold mb-1 block">Address</label>
-              <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm bg-blue-50/40" />
+              <div className="relative">
+                <textarea rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setAddressCandidates([]); }} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
+                <button type="button" onClick={() => void lookupBangladeshAddress()} disabled={addressLookupLoading || !address.trim()} className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-extrabold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" title="ঠিকানা থেকে জেলা ও থানা/উপজেলা খুঁজুন">
+                  {addressLookupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
+                  {addressLookupLoading ? "খুঁজছে" : "জেলা–থানা"}
+                </button>
+              </div>
+              {(thana || district) && <div className="mt-1 text-[11px] font-semibold text-emerald-700">শনাক্ত: {thana || "থানা পাওয়া যায়নি"}{district ? ` · ${district} জেলা` : ""}</div>}
+              {addressCandidates.length > 0 && <div className="mt-2 space-y-1 rounded-lg border border-emerald-200 bg-white p-2">
+                <div className="px-1 pb-1 text-[10px] font-bold text-slate-500">সঠিক লোকেশনটি নির্বাচন করুন</div>
+                {addressCandidates.map((candidate) => <button key={candidate.id} type="button" onClick={() => chooseAddressCandidate(candidate)} className="flex w-full items-center justify-between gap-3 rounded-md border border-slate-100 px-2.5 py-2 text-left text-xs transition hover:border-emerald-300 hover:bg-emerald-50">
+                  <span className="min-w-0"><span className="block font-bold text-slate-800">{candidate.thana}, {candidate.district}</span><span className="block truncate text-[10px] text-slate-500">{candidate.place}{candidate.division ? ` · ${candidate.division}` : ""}</span></span>
+                  <Check className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                </button>)}
+              </div>}
             </div>
             <div className="sm:col-span-3">
               <label className="text-xs font-semibold mb-1 block">কাস্টমারের ঐচ্ছিক নোট</label>
