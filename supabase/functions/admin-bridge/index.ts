@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     const apiKey = String(config.api_key ?? "").trim();
     if (!integration?.is_active || !apiKey) return json({ error: "All API → Gemini AI থেকে API Key সংযুক্ত ও সেভ করুন" }, 400);
     // Accept both plain model IDs and values copied with the "models/" prefix.
-    const model = String(config.model || "gemini-2.5-flash").trim().replace(/^models\\//, "");
+        const model = String(config.model || "gemini-2.5-flash").trim().replace(/^models\//, "");
     const prompt = [
       "বাংলাদেশের নিচের ডেলিভারি ঠিকানা থেকে জেলা ও উপজেলা/থানা শনাক্ত করুন।",
       "district_bn ও upazila_bn অবশ্যই শুদ্ধ বাংলা নাম হবে। matched_locality_bn-এ শুধু ঠিকানার সবচেয়ে নির্দিষ্ট গ্রাম/বাজার/এলাকার নাম দিন; না জানলে খালি রাখুন।",
