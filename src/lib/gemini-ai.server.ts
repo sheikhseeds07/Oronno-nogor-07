@@ -203,12 +203,11 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
     ].join("\n");
     const response = await callGemini({
       contents: [{ role: "user", parts: [{ text: prompt }] }],
+      // Gemini 3.8 Flash can become very slow when responseSchema is supplied.
+      // A compact JSON-only prompt plus LOW thinking keeps this extraction fast.
       generationConfig: {
-        temperature: 0, maxOutputTokens: 120, responseMimeType: "application/json",
-        responseSchema: { type: "OBJECT", properties: {
-          district: { type: "STRING" }, upazila: { type: "STRING" }, division: { type: "STRING" },
-          confidence: { type: "STRING", enum: ["HIGH", "MEDIUM", "LOW"] }, matched_locality: { type: "STRING" },
-        }, required: ["district", "upazila", "division", "confidence", "matched_locality"] },
+        maxOutputTokens: 120,
+        thinkingConfig: { thinkingLevel: "LOW" },
       },
     }, config);
     const responseText = (response?.candidates?.[0]?.content?.parts ?? []).find((part: any) => typeof part.text === "string")?.text;
