@@ -3362,63 +3362,27 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       if (!cleanThana && !cleanDistrict) return false;
       setThana(cleanThana);
       setDistrict(cleanDistrict);
-      const parts = [cleanThana, cleanDistrict].filter(Boolean);
       setAddress((current) => {
-        const base = current.trim();
-        const missing = parts.filter((part) => !base.toLocaleLowerCase().includes(part.toLocaleLowerCase()));
-        return missing.length ? [base, ...missing].filter(Boolean).join(", ") : base;
+        // Preserve the customer's locality/landmark after Gemini's verified district and thana.
+        const extra = current.trim()
+          .replace(/^জেলা\\s*[:：-]\\s*[^,，]+[,，]?\\s*/i, "")
+          .replace(/^থানা\\s*[:：-]\\s*[^,，]+[,，]?\\s*/i, "")
+          .trim();
+        return [`জেলা: ${cleanDistrict}`, `থানা: ${cleanThana}`, extra].filter(Boolean).join(", ");
       });
       setAddressFormatted(true);
       return true;
     };
 
-    // Always ask the dedicated Gemini address resolver first on every explicit click.
-    // Existing order fields and local aliases must not bypass the customer's requested AI lookup.
+    // Gemini is the only source allowed to populate district/thana.
+    // Do not auto-apply a potentially incorrect map-geocoder result.
     setAddressLookupLoading(true);
-    const cacheKey = `bd-address-lookup-v4:${query.normalize("NFKC").toLowerCase().replace(/\\s+/g, " ").trim()}`;
     try {
-      // Gemini understands rural Bangla/Banglish village and bazar names better than map geocoders.
-      // The API key remains server-side and only high-confidence, valid Bangladesh districts are applied.
-      try {
-        const aiResult = await resolveAddressWithGemini({ data: { address: query } });
-        if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district)) return;
-      } catch (aiError) {
-        console.warn("Gemini address lookup unavailable; falling back to map lookup", aiError);
-      }
-
-      let features: any[] | null = null;
-      try {
-        const cached = localStorage.getItem(cacheKey);
-        if (cached) {
-          const parsed = JSON.parse(cached);
-          if (parsed?.expiresAt > Date.now() && Array.isArray(parsed.features)) features = parsed.features;
-        }
-      } catch { /* Ignore unavailable or malformed cache. */ }
-
-      if (!features) {
-        const normalizedQuery = query.replace(/[\\t\\r]+/g, " ").replace(/\\s+/g, " ").trim();
-        const segments = normalizedQuery.split(/[,;\\n/|]+/).map((part) => part.trim()).filter((part) => part.length >= 2);
-        const words = normalizedQuery.split(/\\s+/).filter(Boolean);
-        const phrases: string[] = [];
-        for (const size of [3, 2]) {
-          for (let i = words.length - size; i >= 0; i--) phrases.push(words.slice(i, i + size).join(" "));
-        }
-        const singleWords = [...words].reverse().filter((word) => word.length >= 2);
-        const searchQueries = [...new Set([normalizedQuery, ...segments, ...phrases, ...singleWords])]
-          .filter((part) => part.length >= 2)
-          .slice(0, 10);
-        const batches = await Promise.all(searchQueries.map(async (searchQuery) => {
-          const params = new URLSearchParams({ q: searchQuery + ", Bangladesh", limit: "8", lang: "en", countrycode: "BD", bbox: "88.0,20.5,92.8,26.7" });
-          const controller = new AbortController();
-          const timeout = window.setTimeout(() => controller.abort(), 7000);
-          try {
-            const response = await fetch("https://photon.komoot.io/api/?" + params.toString(), { signal: controller.signal, headers: { Accept: "application/json" } });
-            if (!response.ok) return [];
-            const payload = await response.json();
-            return Array.isArray(payload?.features) ? payload.features : [];
-          } catch {
-            return [];
-          } finally {
+      const aiResult = await resolveAddressWithGemini({ data: { address: query } });
+      if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district)) return;
+      originalAddressRef.current = null;
+      toast.error("Gemini এই ঠিকানার জেলা–থানা নিশ্চিত করতে পারেনি। ভুল তথ্য বসানো হয়নি।");
+    } finally {
             window.clearTimeout(timeout);
           }
         }));
