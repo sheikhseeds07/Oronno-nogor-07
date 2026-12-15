@@ -157,29 +157,24 @@ Deno.serve(async (req) => {
       const { data: settings } = await admin.from("crisal_ai_webhook_config")
         .select("max_attempts,retry_interval_minutes").eq("id", true).maybeSingle();
       const disposition = String(callDisposition ?? "").trim().toLowerCase().replace(/[ -]/g, "_");
-      const isNoAnswer = ["no_answer", "unanswered", "busy"].includes(disposition);
       const callDuration = Number(payload.duration_sec ?? 0);
-      const normalizedPostCallStatus = String(postCallStatus ?? "").trim().toLowerCase();
-      // A customer_ended call with no confirmation/result is an incomplete conversation,
-      // regardless of whether it lasted 2 seconds or 16 seconds. Retry it instead of
-      // silently marking the order completed; max_attempts still prevents endless calls.
-      const isUnresolvedCustomerEndedCall = outcome === "called" &&
-        disposition === "customer_ended" && callDuration > 0 &&
-        ["no_result", "needs_attention", "queued"].includes(normalizedPostCallStatus);
-      // A provider-confirmed failed call with zero duration and no disposition did not produce a conversation.
-      // Never retry ambiguous outbound API timeouts because Crisal may already have accepted them.
-      const isConfirmedCallFailure = outcome === "failed" &&
-        callDuration === 0 && !disposition;
-      // Zero-duration provider failures are held for review: automatic retries can waste paid credits
-      // and the provider diagnostic must be checked before another outbound attempt.
-      const shouldRetry = outcome === "to_retry" || isNoAnswer || isUnresolvedCustomerEndedCall;
+      const normalizedError = String(payload.error_reason ?? "").trim().toLowerCase();
+      // Retry only calls that clearly never reached a conversation:
+      // no-answer/busy dispositions, or an explicit zero-duration provider call failure.
+      const isNoAnswer = outcome === "failed" && ["no_answer", "unanswered", "busy"].includes(disposition);
+      const isProviderCallFailure = outcome === "failed" && callDuration === 0 &&
+        !disposition && ["call failed", "call_failure", "provider call failed"].includes(normalizedError);
+      const shouldRetry = isNoAnswer || isProviderCallFailure;
+      const retryReason = isNoAnswer
+        ? "Customer did not answer / number busy; retry scheduled"
+        : "Provider call failed before connection; retry scheduled";
       const maxAttempts = Number(settings?.max_attempts ?? 3);
       const retryMinutes = Number(settings?.retry_interval_minutes ?? 15);
       if (shouldRetry && queueRow.attempts < maxAttempts) {
         await admin.from("crisal_ai_call_queue").update({
           status: "retry",
           next_attempt_at: new Date(Date.now() + retryMinutes * 60000).toISOString(),
-          last_error: isUnresolvedCustomerEndedCall ? "Call ended without confirmation/result; retry scheduled after configured interval" : payload.error_reason == null ? (isNoAnswer ? "Customer did not answer; retry scheduled" : "Provider requested retry") : String(payload.error_reason).slice(0, 500),
+          last_error: retryReason,
           session_id: null,
           updated_at: new Date().toISOString(),
         }).eq("id", queueRow.id);
@@ -187,17 +182,12 @@ Deno.serve(async (req) => {
         if (isNoAnswer && queueRow.attempts >= maxAttempts) {
           await admin.from("crisal_ai_call_events").update({ post_call_status: "no_answer" }).eq("session_id", sessionId);
         }
-        if (isUnresolvedCustomerEndedCall) {
-          await admin.from("crisal_ai_call_events").update({ post_call_status: "needs_attention" }).eq("session_id", sessionId);
-        }
         await admin.from("crisal_ai_call_queue").update({
           status: outcome === "called" ? "completed" : "failed",
           updated_at: new Date().toISOString(),
-          last_error: isUnresolvedCustomerEndedCall
-            ? "Call ended without confirmation/result; maximum retry attempts reached"
-            : isNoAnswer && queueRow.attempts >= maxAttempts
-              ? "Customer did not answer after maximum call attempts"
-              : payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
+          last_error: shouldRetry && queueRow.attempts >= maxAttempts
+            ? (isNoAnswer ? "Customer did not answer after maximum call attempts" : "Provider call failed after maximum call attempts")
+            : payload.error_reason == null ? null : String(payload.error_reason).slice(0, 500),
         }).eq("id", queueRow.id);
       }
     }
