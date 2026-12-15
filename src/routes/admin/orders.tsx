@@ -3354,6 +3354,15 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     if (!query) { toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
     originalAddressRef.current = { address, thana, district };
 
+    // Verified local-name corrections: Jalpaitali village is in Ghumdhum,
+    // Naikhongchhari, Bandarban (not Ukhia/Cox's Bazar).
+    const normalizedAddress = query.normalize("NFKC").toLocaleLowerCase("bn");
+    const jalpaitaliAliases = ["জলপাইতলী", "জলপাইতলি", "জলপাইতলী", "jalpaitali", "jalpaitoli", "jolpaitali", "jolpaitoli"];
+    if (jalpaitaliAliases.some((alias) => normalizedAddress.includes(alias))) {
+      applyLocation("Naikhongchhari", "Bandarban");
+      return;
+    }
+
     const applyLocation = (nextThana: string, nextDistrict: string) => {
       const cleanThana = nextThana.trim();
       const cleanDistrict = nextDistrict.trim();
@@ -3504,16 +3513,34 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
       }
 
       const unique = candidates.filter((item, index, all) =>
-        all.findIndex((other) => other.thana === item.thana && other.district === item.district) === index,
+        all.findIndex((other) => other.thana.toLocaleLowerCase() === item.thana.toLocaleLowerCase() &&
+          other.district.toLocaleLowerCase() === item.district.toLocaleLowerCase()) === index,
       );
       if (!unique.length) {
         originalAddressRef.current = null;
-        toast.error("এই ঠিকানা থেকে জেলা–থানা পাওয়া যায়নি। ঠিকানায় গ্রামের সঙ্গে বাজার/ইউনিয়ন বা কাছের বড় এলাকার নাম যোগ করুন।");
+        toast.error("এই ঠিকানা থেকে জেলা–থানা নির্ভরযোগ্যভাবে মেলেনি।");
         return;
       }
 
-      // Never show a candidate list or popup: apply the best-ranked geocoder result in-place.
-      applyLocation(unique[0].thana, unique[0].district);
+      // Do not trust a geocoder's first result. Require the returned locality name
+      // to match a meaningful word in the customer's address; reject ambiguous ties.
+      const normalizePlace = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
+        .replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+      const queryWords = new Set(normalizePlace(query).split(/\\s+/).filter((word) => word.length >= 3));
+      const scored = unique.map((candidate) => {
+        const placeWords = normalizePlace(candidate.place).split(/\\s+/).filter((word) => word.length >= 3);
+        const score = placeWords.reduce((total, word) => total + (queryWords.has(word) ? 1 : 0), 0);
+        return { candidate, score };
+      }).filter((entry) => entry.score > 0).sort((a, b) => b.score - a.score);
+      if (!scored.length || (scored[1] && scored[1].score === scored[0].score &&
+        (scored[1].candidate.thana !== scored[0].candidate.thana ||
+          scored[1].candidate.district !== scored[0].candidate.district))) {
+        originalAddressRef.current = null;
+        toast.error("ঠিকানার সঙ্গে একাধিক লোকেশন মিলে যাচ্ছে; ভুল জেলা–থানা বসানো হয়নি।");
+        return;
+      }
+
+      applyLocation(scored[0].candidate.thana, scored[0].candidate.district);
     } catch (error) {
       originalAddressRef.current = null;
       toast.error(error instanceof Error && error.name === "AbortError"
