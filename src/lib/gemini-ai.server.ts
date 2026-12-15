@@ -3,7 +3,7 @@ import { normalizeDeliveryRules, type DeliveryRule } from "@/lib/delivery-rules"
 import { LIVE_SUPABASE_PUBLISHABLE_KEY, LIVE_SUPABASE_URL } from "@/integrations/supabase/public-env";
 
 const DEFAULT_MODEL = "gemini-3.5-flash-lite";
-const ADDRESS_DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const ADDRESS_DEFAULT_MODEL = "gemini-3.8-flash";
 type Msg = { role: "user" | "model"; parts: any[] };
 type MediaInput = { mediaType: string; data: string; name?: string };
 type ProductResult = { id: string; name: string; price: number; sale_price: number | null; stock: number; slug: string; short_description: string | null; images: string[] | null };
@@ -157,13 +157,14 @@ async function getAddressGeminiConfig() {
   const apiKey = String(cfg.api_key ?? "");
   if (!data?.is_active || !apiKey) throw new Error("All API → Gemini AI থেকে API Key সংযুক্ত ও সেভ করুন");
   const savedModel = String(cfg.model || ADDRESS_DEFAULT_MODEL);
-  const model = /^(gemini-2\.5|gemini-2\.0)/.test(savedModel) ? ADDRESS_DEFAULT_MODEL : savedModel;
+  const model = savedModel === ADDRESS_DEFAULT_MODEL ? savedModel : ADDRESS_DEFAULT_MODEL;
   return { apiKey, model, expiresAt: Date.now() + 60_000 };
 }
 
 export async function testGeminiAddressConnection() {
   const config = await getAddressGeminiConfig();
   const response = await callGemini({
+    model: config.model,
     contents: [{ role: "user", parts: [{ text: "Reply with exactly: GEMINI_ADDRESS_API_OK" }] }],
     generationConfig: { temperature: 0, maxOutputTokens: 20 },
   }, config);
