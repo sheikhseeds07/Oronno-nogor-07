@@ -251,7 +251,7 @@ export async function resolveBangladeshAddressWithGemini(address: string) {
     const thana = thanaBangla;
     const confidence = String(result.confidence ?? result.certainty ?? "").trim().toUpperCase();
     if (confidence !== "HIGH" || !thana || !BANGLADESH_DISTRICTS.has(districtEnglish.toLocaleLowerCase()) || thana.toLocaleLowerCase() === district.toLocaleLowerCase()) return null;
-    const verified = { district, thana, districtEnglish, thanaEnglish: String(result.upazila ?? result.thana ?? result.upazila_name ?? result.police_station ?? "").trim(), matchedLocalityBangla: String(result.matched_locality_bn ?? "").trim(), division: String(result.division ?? "").trim(), confidence: "HIGH" as const };
+    const verified = { district, thana, districtEnglish, thanaEnglish: String(result.upazila ?? result.thana ?? result.upazila_name ?? result.police_station ?? "").trim(), matchedLocalityBangla: String(result.matched_locality_bn ?? "").trim(), matchedLocalityEnglish: String(result.matched_locality ?? "").trim(), division: String(result.division ?? "").trim(), confidence: "HIGH" as const };
     addressResultCache.set(key, { result: verified, expiresAt: Date.now() + ADDRESS_CACHE_TTL_MS });
     if (addressResultCache.size > 1000) {
       const oldestKey = addressResultCache.keys().next().value;
