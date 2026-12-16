@@ -127,9 +127,11 @@ export function flushFbqQueue() {
   const sentIds = new Set(readSentIds());
 
   queue.forEach((item) => {
-    // Purchase is eligible for Meta only when the server-confirmed order source
-    // is Facebook Ads. Drop legacy/unknown/organic/direct/TikTok queue entries.
-    if (item.event === "Purchase" && item.marketingSource !== "facebook_ads") return;
+    // Purchase is server-authoritative through CAPI. Never replay a persisted
+    // browser Purchase: old sessions may contain synthetic/stale event IDs that
+    // cannot be safely deduplicated against the order UUID. Drop every queued
+    // Purchase; only a live checkout may send the browser copy immediately. 
+    if (item.event === "Purchase") return;
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
@@ -168,7 +170,9 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
     if (fbq) {
       if (sendBrowser(item, fbq)) markSent(id);
       else enqueue(item);
-    } else {
+    } else if (event !== "Purchase") {
+      // Do not persist Purchase for a later page-load replay. The server CAPI
+      // dispatch remains authoritative when the browser Pixel is not ready.
       enqueue(item);
     }
   }
