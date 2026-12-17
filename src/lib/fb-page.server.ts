@@ -57,10 +57,18 @@ let cache: { value: FbPageConfig | null; at: number } | null = null;
 let tokenRefresh: Promise<string | null> | null = null;
 
 /** Platform-level Meta app (set once as secrets) so users never touch App ID/Secret. */
-export function platformFbApp(): { app_id: string; app_secret: string } | null {
-  const app_id = process.env["FB_APP_ID"];
-  const app_secret = process.env["FB_APP_SECRET"];
-  return app_id && app_secret ? { app_id, app_secret } : null;
+export async function platformFbApp(): Promise<{ app_id: string; app_secret: string } | null> {
+  const envAppId = process.env["FB_APP_ID"];
+  const envAppSecret = process.env["FB_APP_SECRET"];
+  if (envAppId && envAppSecret) return { app_id: envAppId, app_secret: envAppSecret };
+  // Existing Meta app credentials are stored server-side in the admin-only integration row.
+  const { data, error } = await supabaseAdmin.from("integrations").select("config").eq("name", "facebook_page").maybeSingle();
+  if (error) {
+    logger.warn("[fb] platform app credentials lookup failed:", error.message);
+    return null;
+  }
+  const config = (data?.config ?? {}) as { app_id?: string; app_secret?: string };
+  return config.app_id && config.app_secret ? { app_id: config.app_id, app_secret: config.app_secret } : null;
 }
 
 /** One stable production callback prevents changing preview domains from breaking Meta OAuth. */
@@ -120,7 +128,7 @@ export async function loadFbPageConfig(force = false): Promise<FbPageConfig | nu
     .eq("name", "facebook_page")
     .maybeSingle();
   const cfg = (data?.config as Partial<FbPageConfig> | null) || null;
-  const platform = platformFbApp();
+  const platform = await platformFbApp();
   const value =
     cfg || platform
       ? {
@@ -138,7 +146,7 @@ export async function loadFbPageConfig(force = false): Promise<FbPageConfig | nu
 export async function inspectFbToken(
   token: string,
 ): Promise<{ expires_at: string | null; valid: boolean; type: string } | null> {
-  const app = platformFbApp();
+  const app = await platformFbApp();
   if (!app) return null;
   const res = await fetch(
     `${GRAPH}/debug_token?input_token=${encodeURIComponent(token)}&access_token=${encodeURIComponent(
@@ -163,7 +171,7 @@ export async function inspectFbToken(
  * app credentials are missing or Meta refuses the exchange.
  */
 export async function extendFbToken(token: string): Promise<string> {
-  const app = platformFbApp();
+  const app = await platformFbApp();
   if (!app) return token;
   const res = await fetch(
     `${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${encodeURIComponent(
