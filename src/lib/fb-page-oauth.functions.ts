@@ -259,6 +259,85 @@ export const connectFacebookPageWithToken = createServerFn({ method: "POST" })
     };
   });
 
+export const diagnoseAndRepairFacebookWebhook = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { config, appId, appSecret } = await adminConfig(context.userId);
+    const pageId = String(config.page_id || "");
+    const pageToken = String(config.page_access_token || "");
+    const verifyToken = String(config.verify_token || "");
+    if (!pageId || !pageToken || !verifyToken) throw new Error("Facebook Page token বা Verify Token server config-এ নেই।");
+
+    const appAccessToken = `${appId}|${appSecret}`;
+    const callbackUrl = "https://oronnonogor.com/api/public/fb-webhook";
+    const required = ["messages", "messaging_postbacks"];
+    const readPage = async () => {
+      const url = new URL(`${GRAPH}/${encodeURIComponent(pageId)}/subscribed_apps`);
+      url.searchParams.set("access_token", pageToken);
+      const response = await fetch(url);
+      const json = await response.json() as { data?: Array<{ id?: string; name?: string; subscribed_fields?: string[] }>; error?: { message?: string; code?: number } };
+      if (!response.ok) throw new Error(`Page subscription read failed [${response.status}]: ${json.error?.message || "Meta API error"}`);
+      const app = (json.data ?? []).find((item) => item.id === appId);
+      return { subscribed: Boolean(app), fields: app?.subscribed_fields ?? [] };
+    };
+    const readApp = async () => {
+      const url = new URL(`${GRAPH}/${encodeURIComponent(appId)}/subscriptions`);
+      url.searchParams.set("access_token", appAccessToken);
+      const response = await fetch(url);
+      const json = await response.json() as { data?: Array<{ object?: string; callback_url?: string; active?: boolean; fields?: Array<{ name?: string } | string> }>; error?: { message?: string; code?: number } };
+      if (!response.ok) throw new Error(`App subscription read failed [${response.status}]: ${json.error?.message || "Meta API error"}`);
+      const page = (json.data ?? []).find((item) => item.object === "page");
+      const fields = (page?.fields ?? []).map((field) => typeof field === "string" ? field : String(field.name || ""));
+      return { active: Boolean(page?.active), callbackUrl: page?.callback_url ?? "", fields };
+    };
+    const hasRequired = (fields: string[]) => required.every((field) => fields.includes(field));
+
+    let pageStatus = await readPage();
+    let appStatus = await readApp();
+    const repaired: string[] = [];
+
+    if (!appStatus.active || appStatus.callbackUrl !== callbackUrl || !hasRequired(appStatus.fields)) {
+      const body = new URLSearchParams({
+        object: "page",
+        callback_url: callbackUrl,
+        fields: required.join(","),
+        verify_token: verifyToken,
+        include_values: "true",
+        access_token: appAccessToken,
+      });
+      const response = await fetch(`${GRAPH}/${encodeURIComponent(appId)}/subscriptions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
+      });
+      const json = await response.json() as { success?: boolean; error?: { message?: string } };
+      if (!response.ok || json.success === false) throw new Error(`App webhook repair failed [${response.status}]: ${json.error?.message || "Meta rejected subscription; verify token/callback"}`);
+      repaired.push("app");
+    }
+
+    if (!pageStatus.subscribed || !hasRequired(pageStatus.fields)) {
+      const url = new URL(`${GRAPH}/${encodeURIComponent(pageId)}/subscribed_apps`);
+      url.searchParams.set("access_token", pageToken);
+      const response = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ subscribed_fields: required.join(",") }),
+      });
+      const json = await response.json() as { success?: boolean; error?: { message?: string } };
+      if (!response.ok || json.success === false) throw new Error(`Page webhook repair failed [${response.status}]: ${json.error?.message || "Meta rejected Page subscription"}`);
+      repaired.push("page");
+    }
+
+    pageStatus = await readPage();
+    appStatus = await readApp();
+    return {
+      ok: appStatus.active && appStatus.callbackUrl === callbackUrl && hasRequired(appStatus.fields) && pageStatus.subscribed && hasRequired(pageStatus.fields),
+      repaired,
+      app: { active: appStatus.active, callbackMatches: appStatus.callbackUrl === callbackUrl, fields: appStatus.fields },
+      page: { subscribed: pageStatus.subscribed, fields: pageStatus.fields },
+    };
+  });
+
 export const getFacebookPageConnection = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
