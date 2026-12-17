@@ -6,7 +6,7 @@ import { useAuth, type Permissions } from "@/lib/auth";
 import { supabase } from "@/lib/personal-supabase/client";
 import { writePublicSettingsCache } from "@/lib/public-settings-cache";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
-import { LayoutDashboard, Package, ShoppingBag, Users, FolderTree, Image as ImageIcon, Settings, Globe, UserCog, LogOut, Repeat2, Menu, X, Layers, FileSpreadsheet, PanelLeftClose, PanelLeftOpen, ChevronRight, Sparkles, Leaf, Headset, GitBranch, PhoneCall } from "lucide-react";
+import { LayoutDashboard, Package, ShoppingBag, Users, FolderTree, Image as ImageIcon, Settings, Globe, UserCog, LogOut, Repeat2, Menu, X, Layers, FileSpreadsheet, PanelLeftClose, PanelLeftOpen, ChevronRight, Sparkles, Leaf, Headset, GitBranch, PhoneCall, MessageCircle } from "lucide-react";
 import { NewOrderNotifier } from "@/components/admin/NewOrderNotifier";
 import { AdminOrderStability } from "@/components/admin/AdminOrderStability";
 import { PresswayyCard } from "@/components/admin/PresswayyCard";
@@ -28,6 +28,7 @@ const NAV: NavItem[] = [
   { to: "/admin/all-api", label: "All APIs", icon: Layers, perm: "all_api", tone: "from-indigo-400 to-violet-600" },
   { to: "/admin/customer-care", label: "Customer Care", icon: Headset, perm: "customer_care", tone: "from-emerald-400 to-teal-600" },
   { to: "/admin/ai-auto-call", label: "AI Auto Call System", icon: PhoneCall, perm: "settings", superAdminOnly: true, tone: "from-green-400 to-emerald-600" },
+  { to: "/admin/ai-message-automation", label: "AI Message Automation", icon: MessageCircle, perm: "settings", superAdminOnly: true, tone: "from-sky-400 to-cyan-600" },
   { to: "/admin/settings", label: "Settings", icon: Settings, perm: "settings", tone: "from-slate-300 to-slate-500" },
 ];
 
@@ -53,6 +54,7 @@ const ROUTE_PERMS: { prefix: string; perm: keyof Permissions }[] = [
   { prefix: "/admin/employees", perm: "employees" },
   { prefix: "/admin/all-api", perm: "all_api" },
   { prefix: "/admin/customer-care", perm: "customer_care" },
+  { prefix: "/admin/ai-message-automation", perm: "settings" },
   { prefix: "/admin/integrations", perm: "all_api" },
   { prefix: "/admin/meta-ad-account", perm: "all_api" },
   { prefix: "/admin/courier", perm: "all_api" },
