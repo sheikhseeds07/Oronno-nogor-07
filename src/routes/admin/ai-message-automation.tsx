@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminLayout } from "@/components/admin/AdminLayout";
+import { SafeImage } from "@/components/SafeImage";
 import { Facebook, MessageCircle, GraduationCap, ShoppingBag, Sparkles, Loader2, CheckCircle2, RefreshCw } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -108,7 +109,7 @@ function AiMessageAutomationPage() {
             {connectedPage ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Connected</span> : <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">Not connected</span>}
           </div>
           {connectedPage && <div className="mb-4 flex items-center gap-3 rounded-xl border border-emerald-100 bg-emerald-50/50 p-3">
-            {connectedPage.picture ? <img src={connectedPage.picture} alt="" className="h-11 w-11 rounded-full object-cover" /> : <div className="rounded-full bg-sky-100 p-3 text-sky-700"><Facebook className="h-5 w-5" /></div>}
+            {connectedPage.picture ? <SafeImage src={connectedPage.picture} alt="" className="h-11 w-11 rounded-full object-cover" /> : <div className="rounded-full bg-sky-100 p-3 text-sky-700"><Facebook className="h-5 w-5" /></div>}
             <div><p className="font-bold text-slate-900">{connectedPage.name}</p><p className="text-xs text-slate-500">Page ID: {connectedPage.id}</p></div>
           </div>}
           <p className="mb-4 text-sm leading-6 text-slate-600">Connect-এ ক্লিক করলে Facebook Login খুলবে। অনুমতি দেওয়ার পর আপনার অ্যাকাউন্টে যেসব Page পরিচালনার অনুমতি আছে সেগুলোর তালিকা আসবে। কোনো Access Token বা Secret হাতে দিতে হবে না।</p>
@@ -122,7 +123,7 @@ function AiMessageAutomationPage() {
             <div className="space-y-2">
               {pages.map((page) => <label key={page.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${selectedPage === page.id ? "border-sky-400 bg-white" : "border-slate-200 bg-white"}`}>
                 <input type="radio" name="fb-page" checked={selectedPage === page.id} onChange={() => setSelectedPage(page.id)} className="h-4 w-4 accent-sky-600" />
-                {page.picture ? <img src={page.picture} alt="" className="h-9 w-9 rounded-full object-cover" /> : <Facebook className="h-8 w-8 text-sky-600" />}
+                {page.picture ? <SafeImage src={page.picture} alt="" className="h-9 w-9 rounded-full object-cover" /> : <Facebook className="h-8 w-8 text-sky-600" />}
                 <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-800">{page.name}</span><span className="block text-xs text-slate-400">{page.id}</span></span>
               </label>)}
             </div>
