@@ -5,6 +5,32 @@ import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 import { assertIsSuperAdmin } from "@/lib/_admin-guard.server";
 const GRAPH = "https://graph.facebook.com/v27.0";
+const TARGET_META_APP_ID = "2285540558972707";
+
+export const saveMetaMessageAiAppSecret = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input) => z.object({ appSecret: z.string().trim().min(20).max(256) }).parse(input))
+  .handler(async ({ data, context }) => {
+    const { config } = await adminConfig(context.userId);
+    const appAccessToken = `${TARGET_META_APP_ID}|${data.appSecret.trim()}`;
+    const verifyUrl = new URL(`https://graph.facebook.com/v27.0/${TARGET_META_APP_ID}`);
+    verifyUrl.searchParams.set("fields", "id,name");
+    verifyUrl.searchParams.set("access_token", appAccessToken);
+    const response = await fetch(verifyUrl);
+    const result = await response.json() as { id?: string; name?: string; error?: { message?: string } };
+    if (!response.ok || result.id !== TARGET_META_APP_ID) {
+      throw new Error(result.error?.message || "এই App Secret Sheikh Seeds Message AI অ্যাপের নয় বা সঠিক নয়।");
+    }
+    await saveConfig({
+      ...config,
+      app_id: TARGET_META_APP_ID,
+      app_secret: data.appSecret.trim(),
+      app_name: result.name || "Sheikh Seeds Message AI",
+      app_credentials_checked_at: new Date().toISOString(),
+    });
+    return { saved: true, appId: TARGET_META_APP_ID, appName: result.name || "Sheikh Seeds Message AI" };
+  });
+
 const ROW = "facebook_page";
 const SCOPES = [
   "pages_show_list",
