@@ -60,6 +60,8 @@ let tokenRefresh: Promise<string | null> | null = null;
 export async function platformFbApp(): Promise<{ app_id: string; app_secret: string } | null> {
   const envAppId = process.env["FB_APP_ID"];
   const envAppSecret = process.env["FB_APP_SECRET"];
+  // Use environment credentials only as a complete pair. Mixing one env value
+  // with one database value creates an invalid Meta app access-token signature.
   if (envAppId && envAppSecret) return { app_id: envAppId, app_secret: envAppSecret };
   // Existing Meta app credentials are stored server-side in the admin-only integration row.
   const { data, error } = await supabaseAdmin.from("integrations").select("config").eq("name", "facebook_page").maybeSingle();
