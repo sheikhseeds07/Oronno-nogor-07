@@ -38,7 +38,7 @@ async function fetchManagedPages(userToken: string) {
 
 
 
-const GRAPH = "https://graph.facebook.com/v21.0";
+const GRAPH = "https://graph.facebook.com/v27.0";
 const ROW = "facebook_page";
 const SCOPES = [
   "pages_show_list",
@@ -85,7 +85,7 @@ export const startFacebookPageOAuth = createServerFn({ method: "POST" })
     await ensureMetaAppDomains(appId, appSecret);
     const state = randomBytes(32).toString("hex");
     await saveConfig({ ...config, oauth_state: state, oauth_state_created_at: new Date().toISOString() });
-    const url = new URL("https://www.facebook.com/v21.0/dialog/oauth");
+    const url = new URL("https://www.facebook.com/v27.0/dialog/oauth");
     url.searchParams.set("client_id", appId);
     url.searchParams.set("redirect_uri", redirectUri);
     url.searchParams.set("state", state);
