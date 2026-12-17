@@ -26,7 +26,6 @@ import { Route as AdminIndexRouteImport } from './routes/admin/index'
 import { Route as AdminAllApiRouteImport } from './routes/admin/all-api'
 import { Route as AdminCustomerCareRouteImport } from './routes/admin/customer-care'
 import { Route as AdminAiAutoCallRouteImport } from './routes/admin/ai-auto-call'
-import { Route as AdminAiMessageAutomationRouteImport } from './routes/admin/ai-message-automation'
 import { Route as AdminBannersRouteImport } from './routes/admin/banners'
 import { Route as AdminCategoriesRouteImport } from './routes/admin/categories'
 import { Route as AdminCourierRouteImport } from './routes/admin/courier'
@@ -148,11 +147,6 @@ const AdminCustomerCareRoute = AdminCustomerCareRouteImport.update({
 const AdminAiAutoCallRoute = AdminAiAutoCallRouteImport.update({
   id: '/admin/ai-auto-call',
   path: '/admin/ai-auto-call',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminAiMessageAutomationRoute = AdminAiMessageAutomationRouteImport.update({
-  id: '/admin/ai-message-automation',
-  path: '/admin/ai-message-automation',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminBannersRoute = AdminBannersRouteImport.update({
@@ -358,7 +352,6 @@ export interface FileRoutesByFullPath {
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
-  '/admin/ai-message-automation': typeof AdminAiMessageAutomationRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -415,7 +408,6 @@ export interface FileRoutesByTo {
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
-  '/admin/ai-message-automation': typeof AdminAiMessageAutomationRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -473,7 +465,6 @@ export interface FileRoutesById {
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
-  '/admin/ai-message-automation': typeof AdminAiMessageAutomationRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -531,7 +522,6 @@ export interface FileRouteTypes {
     | '/admin/all-api'
     | '/admin/customer-care'
     | '/admin/ai-auto-call'
-    | '/admin/ai-message-automation'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -587,7 +577,6 @@ export interface FileRouteTypes {
     | '/admin/all-api'
     | '/admin/customer-care'
     | '/admin/ai-auto-call'
-    | '/admin/ai-message-automation'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -643,7 +632,6 @@ export interface FileRouteTypes {
     | '/admin/all-api'
     | '/admin/customer-care'
     | '/admin/ai-auto-call'
-    | '/admin/ai-message-automation'
     | '/admin/banners'
     | '/admin/categories'
     | '/admin/courier'
@@ -699,7 +687,6 @@ export interface RootRouteChildren {
   ShopRoute: typeof ShopRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   AdminAllApiRoute: typeof AdminAllApiRoute
-  AdminAiMessageAutomationRoute: typeof AdminAiMessageAutomationRoute
   AdminBannersRoute: typeof AdminBannersRoute
   AdminCategoriesRoute: typeof AdminCategoriesRoute
   AdminCourierRoute: typeof AdminCourierRoute
@@ -852,13 +839,6 @@ declare module '@tanstack/react-router' {
       path: '/admin/ai-auto-call'
       fullPath: '/admin/ai-auto-call'
       preLoaderRoute: typeof AdminAiAutoCallRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/ai-message-automation': {
-      id: '/admin/ai-message-automation'
-      path: '/admin/ai-message-automation'
-      fullPath: '/admin/ai-message-automation'
-      preLoaderRoute: typeof AdminAiMessageAutomationRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/banners': {
@@ -1140,7 +1120,6 @@ const rootRouteChildren: RootRouteChildren = {
   AdminAllApiRoute: AdminAllApiRoute,
   AdminCustomerCareRoute: AdminCustomerCareRoute,
   AdminAiAutoCallRoute: AdminAiAutoCallRoute,
-  AdminAiMessageAutomationRoute: AdminAiMessageAutomationRoute,
   AdminBannersRoute: AdminBannersRoute,
   AdminCategoriesRoute: AdminCategoriesRoute,
   AdminCourierRoute: AdminCourierRoute,
