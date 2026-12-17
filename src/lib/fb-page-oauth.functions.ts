@@ -63,8 +63,13 @@ async function adminConfig(userId: string) {
   const { data, error } = await supabaseAdmin.from("integrations").select("config,is_active").eq("name", ROW).maybeSingle();
   if (error) throw new Error(error.message);
   const config = (data?.config ?? {}) as FbConfig;
-  const appId = String(process.env["FB_APP_ID"] || config.app_id || "");
-  const appSecret = String(process.env["FB_APP_SECRET"] || config.app_secret || "");
+  // Never mix an environment App ID with a database App Secret (or vice versa).
+  // Meta signs app access tokens with this exact credential pair.
+  const envAppId = String(process.env["FB_APP_ID"] || "");
+  const envAppSecret = String(process.env["FB_APP_SECRET"] || "");
+  const useEnvironmentPair = Boolean(envAppId && envAppSecret);
+  const appId = useEnvironmentPair ? envAppId : String(config.app_id || "");
+  const appSecret = useEnvironmentPair ? envAppSecret : String(config.app_secret || "");
   if (!appId || !appSecret) throw new Error("Meta App configuration is missing on the server.");
   const redirectUri = String(config.oauth_redirect_uri || "https://oronnonogor.com/admin/fb-callback");
   return { config, appId, appSecret, redirectUri, active: data?.is_active ?? true };
