@@ -4,40 +4,6 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 import { assertIsSuperAdmin } from "@/lib/_admin-guard.server";
-async function ensureMetaAppDomains(appId: string, appSecret: string) {
-  const appToken = `${appId}|${appSecret}`;
-  const endpoint = new URL(`${GRAPH}/${encodeURIComponent(appId)}`);
-  endpoint.searchParams.set("fields", "app_domains");
-  endpoint.searchParams.set("access_token", appToken);
-  const read = await fetch(endpoint);
-  const readJson = await read.json() as { app_domains?: string[]; error?: { message?: string } };
-  if (!read.ok) throw new Error(readJson.error?.message || "Meta App Domains যাচাই করা যায়নি। Meta App Dashboard-এ sheikhseeds.com ও oronnonogor.com যোগ করুন।");
-  const required = ["sheikhseeds.com", "oronnonogor.com"];
-  const domains = Array.from(new Set([...(readJson.app_domains ?? []), ...required]));
-  if (required.every((domain) => (readJson.app_domains ?? []).includes(domain))) return;
-  const body = new URLSearchParams({ app_domains: JSON.stringify(domains), access_token: appToken });
-  const update = await fetch(`${GRAPH}/${encodeURIComponent(appId)}`, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
-  const updateJson = await update.json() as { success?: boolean; error?: { message?: string } };
-  if (!update.ok || updateJson.success === false) throw new Error(updateJson.error?.message || "Meta App Domains স্বয়ংক্রিয়ভাবে যোগ করা যায়নি। Meta App Dashboard-এ sheikhseeds.com ও oronnonogor.com যোগ করুন।");
-}
-async function fetchManagedPages(userToken: string) {
-  const pages: Array<{ id: string; name: string; access_token: string; picture?: { data?: { url?: string } } }> = [];
-  let next: string | null = `${GRAPH}/me/accounts?fields=id,name,access_token,picture&limit=100&access_token=${encodeURIComponent(userToken)}`;
-  let count = 0;
-  while (next && count < 20) {
-    const response = await fetch(next);
-    const json = await response.json() as { data?: typeof pages; paging?: { next?: string }; error?: { message?: string } };
-    if (!response.ok) throw new Error(json.error?.message || "Facebook Page list could not be loaded.");
-    pages.push(...(json.data ?? []));
-    const candidate = json.paging?.next ?? null;
-    next = candidate && new URL(candidate).origin === "https://graph.facebook.com" ? candidate : null;
-    count++;
-  }
-  return pages;
-}
-
-
-
 const GRAPH = "https://graph.facebook.com/v27.0";
 const ROW = "facebook_page";
 const SCOPES = [
@@ -87,7 +53,6 @@ export const startFacebookPageOAuth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { config, appId, appSecret, redirectUri } = await adminConfig(context.userId);
-    await ensureMetaAppDomains(appId, appSecret);
     const state = randomBytes(32).toString("hex");
     await saveConfig({ ...config, oauth_state: state, oauth_state_created_at: new Date().toISOString() });
     const url = new URL("https://www.facebook.com/v27.0/dialog/oauth");
