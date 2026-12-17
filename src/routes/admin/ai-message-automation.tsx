@@ -16,7 +16,20 @@ function AiMessageAutomationPage() {
   const exchangeOAuth = useServerFn(exchangeFacebookPageOAuth);
   const completeOAuth = useServerFn(completeFacebookPageOAuth);
   const getConnection = useServerFn(getFacebookPageConnection);
-  const [section, setSection] = useState<Section>("home");
+  const [section, setSectionState] = useState<Section>(() => {
+    if (typeof window === "undefined") return "home";
+    const saved = window.location.hash.replace(/^#/, "");
+    return (["facebook", "messages", "training", "orders"].includes(saved) ? saved : "home") as Section;
+  });
+  const setSection = (next: Section) => {
+    setSectionState(next);
+    if (typeof window !== "undefined") {
+      const url = new URL(window.location.href);
+      if (next === "home") url.hash = "";
+      else url.hash = next;
+      window.history.replaceState(window.history.state, "", url);
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [connecting, setConnecting] = useState(false);
   const [saving, setSaving] = useState(false);
