@@ -19,6 +19,18 @@ type ProductResult = { id: string; name: string; price: number; sale_price: numb
 
 const CONFIG_TTL_MS = 5 * 60_000;
 let configCache: { apiKey: string; model: string; expiresAt: number } | null = null;
+let messengerConfigCache: { apiKey: string; model: string; expiresAt: number } | null = null;
+
+async function getMessengerGeminiConfig() {
+  if (messengerConfigCache && messengerConfigCache.expiresAt > Date.now()) return messengerConfigCache;
+  const { data, error } = await supabaseAdmin.from("integrations").select("config,is_active").eq("name", "gemini_address_resolver").maybeSingle();
+  if (error) throw new Error(error.message);
+  const settings = (data?.config ?? {}) as { api_key?: string; model?: string };
+  const apiKey = String(settings.api_key ?? "");
+  if (!data?.is_active || !apiKey) throw new Error("All APIs-এর Gemini AI সংযুক্ত বা চালু নেই।");
+  messengerConfigCache = { apiKey, model: String(settings.model || DEFAULT_MODEL), expiresAt: Date.now() + CONFIG_TTL_MS };
+  return messengerConfigCache;
+}
 let shopCache: {
   value: { name: string; phone: string; address: string; tagline: string; rules: DeliveryRule[] };
   expiresAt: number;
@@ -103,8 +115,17 @@ async function searchProducts(query: string) {
   return fallback ?? [];
 }
 
-export async function generateGeminiWebReply(input: { incoming: string; history: { direction: string; text: string | null }[]; attachments?: MediaInput[] }) {
-  const [config, shop] = await Promise.all([getConfig(), shopContext()]);
+export async function generateGeminiWebReply(input: {
+  incoming: string;
+  history: { direction: string; text: string | null }[];
+  attachments?: MediaInput[];
+  api?: "website" | "messenger";
+  systemPrompt?: string;
+}) {
+  const [config, shop] = await Promise.all([
+    input.api === "messenger" ? getMessengerGeminiConfig() : getConfig(),
+    shopContext(),
+  ]);
   const { model } = config;
   const history = input.history.slice(-6).filter((m) => m.text);
   let messages: Msg[] = history.map((m) => ({ role: m.direction === "in" ? "user" : "model", parts: [{ text: m.text ?? "" }] }));
@@ -113,9 +134,12 @@ export async function generateGeminiWebReply(input: { incoming: string; history:
   for (const attachment of input.attachments ?? []) userParts.push({ inlineData: { mimeType: attachment.mediaType, data: attachment.data } });
   messages.push({ role: "user", parts: userParts });
   const combined = [...history.map((m) => m.text || ""), input.incoming].join(" ").toLowerCase();
-  const system = `আপনি ${shop.name}-এর ওয়েবসাইটের তথ্য সহকারী ও কৃষি সহকারী। উত্তর হবে সরাসরি, সহজ বাংলা, সাধারণত ১-৩টি ছোট বাক্য। অপ্রয়োজনীয় ভূমিকা/পুনরাবৃত্তি নয়। ছবি দেখে রোগ নিশ্চিত দাবি করবেন না; সম্ভাবনা ও নিরাপদ করণীয় বলবেন। ব্যবসা: ${shop.tagline}; ফোন: ${shop.phone}; ঠিকানা: ${shop.address || "ফোনে যোগাযোগ করতে বলুন"}। দাম/স্টক অনুমান নয়—প্রয়োজনে search_products ব্যবহার করুন। Delivery rules: ${JSON.stringify(shop.rules)}। COD ও ডেলিভারি সম্পর্কিত তথ্য জানাতে পারবেন।
+  const baseSystem = input.api === "messenger"
+    ? `আপনি ${shop.name}-এর Facebook Messenger সহকারী। সহজ, স্বাভাবিক বাংলায় ১-৩টি ছোট বাক্যে উত্তর দিন। পণ্যের দাম/স্টক অনুমান করবেন না; প্রয়োজনে search_products ব্যবহার করুন। Messenger-এ product card নেই, তাই পণ্যের নাম, দাম ও স্টক সরাসরি উত্তরে দিন। কোনো অর্ডার নেবেন, তৈরি করবেন বা সম্পন্ন হয়েছে বলবেন না। ব্যবসা: ${shop.tagline}; ফোন: ${shop.phone}; ঠিকানা: ${shop.address || "ফোনে যোগাযোগ করতে বলুন"}। Delivery rules: ${JSON.stringify(shop.rules)}.`
+    : `আপনি ${shop.name}-এর ওয়েবসাইটের তথ্য সহকারী ও কৃষি সহকারী। উত্তর হবে সরাসরি, সহজ বাংলা, সাধারণত ১-৩টি ছোট বাক্য। অপ্রয়োজনীয় ভূমিকা/পুনরাবৃত্তি নয়। ছবি দেখে রোগ নিশ্চিত দাবি করবেন না; সম্ভাবনা ও নিরাপদ করণীয় বলবেন। ব্যবসা: ${shop.tagline}; ফোন: ${shop.phone}; ঠিকানা: ${shop.address || "ফোনে যোগাযোগ করতে বলুন"}। দাম/স্টক অনুমান নয়—প্রয়োজনে search_products ব্যবহার করুন। Delivery rules: ${JSON.stringify(shop.rules)}। COD ও ডেলিভারি সম্পর্কিত তথ্য জানাতে পারবেন।
 
 কঠোর নিয়ম: এই chat-এর ভেতরে কোনো অর্ডার নেবেন না এবং অর্ডার তৈরি/কনফার্ম করবেন না। কাস্টমারের নাম, ফোন নম্বর বা পূর্ণ ঠিকানা নিয়ে checkout করবেন না। কাস্টমার অর্ডার করতে চাইলে সংশ্লিষ্ট পণ্যের product card দেখান এবং বলুন card-এ ক্লিক করে সাইট থেকেই অর্ডার করতে পারবেন। কাস্টমার কোনো নির্দিষ্ট পণ্য/বীজ/সার/কীটনাশক/টুল সম্পর্কে জানতে চাইলে আগে search_products দিয়ে পণ্য খুঁজে product card দেখান, তারপর সংক্ষেপে প্রয়োজনীয় তথ্য দিন। কোনো অর্ডার সম্পন্ন হয়েছে এমন দাবি করবেন না।`;
+  const system = `${baseSystem}${input.systemPrompt ? `\n\nঅতিরিক্ত নির্দেশনা:\n${input.systemPrompt}` : ""}`;
   // Only product search is exposed. Checkout stays on the normal website product page.
   const declarations: any[] = [{
     name: "search_products",
