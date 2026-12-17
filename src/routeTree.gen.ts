@@ -352,7 +352,6 @@ export interface FileRoutesByFullPath {
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
-  '/admin/ai-message-automation': typeof AdminAiMessageAutomationRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -409,7 +408,6 @@ export interface FileRoutesByTo {
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
-  '/admin/ai-message-automation': typeof AdminAiMessageAutomationRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
@@ -467,7 +465,6 @@ export interface FileRoutesById {
   '/admin/all-api': typeof AdminAllApiRoute
   '/admin/customer-care': typeof AdminCustomerCareRoute
   '/admin/ai-auto-call': typeof AdminAiAutoCallRoute
-  '/admin/ai-message-automation': typeof AdminAiMessageAutomationRoute
   '/admin/banners': typeof AdminBannersRoute
   '/admin/categories': typeof AdminCategoriesRoute
   '/admin/courier': typeof AdminCourierRoute
