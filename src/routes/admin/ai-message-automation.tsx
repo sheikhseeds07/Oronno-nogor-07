@@ -31,7 +31,7 @@ function AiMessageAutomationPage() {
 
   useEffect(() => {
     const onMessage = async (event: MessageEvent) => {
-      if (!["https://oronnonogor.com", "https://www.oronnonogor.com"].includes(event.origin)) return;
+      if (!["https://oronnonogor.com", "https://www.oronnonogor.com", "https://sheikhseeds.com", "https://www.sheikhseeds.com"].includes(event.origin)) return;
       const data = event.data as { type?: string; code?: string; state?: string; error?: string } | null;
       if (data?.type !== "fb-oauth") return;
       if (data.error) {
