@@ -28,6 +28,8 @@ function FbCallback() {
       const allowedOpeners = [
         "https://oronnonogor.com",
         "https://www.oronnonogor.com",
+        "https://sheikhseeds.com",
+        "https://www.sheikhseeds.com",
         "https://warm-db-link.lovable.app",
         "https://id-preview--7827bf31-180a-4633-8399-005e33b3075c.lovable.app",
         "https://7827bf31-180a-4633-8399-005e33b3075c.lovableproject.com",
