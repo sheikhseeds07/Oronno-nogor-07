@@ -1,7 +1,8 @@
 import { logger } from "@/lib/logger";
 // Server-only webhook payload handling: persist messages and comments for staff.
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
-import { type FbPageConfig, fetchProfileName } from "@/lib/fb-page.server";
+import { buildTrainingPrompt, sendMessengerText, type FbPageConfig, fetchProfileName } from "@/lib/fb-page.server";
+import { generateGeminiWebReply } from "@/lib/gemini-ai.server";
 
 
 type Conversation = {
@@ -96,6 +97,43 @@ async function handleMessagingEvent(cfg: FbPageConfig, event: Record<string, any
     })
     .eq("id", conv.id);
 
+  // Use the existing Gemini key configured in All APIs for Messenger replies.
+  if (!cfg.ai_enabled || conv.ai_enabled === false || !text?.trim()) return;
+  try {
+    const { data: recent } = await supabaseAdmin.from("fb_messages")
+      .select("direction,text,mid")
+      .eq("conversation_id", conv.id)
+      .order("created_at", { ascending: false })
+      .limit(8);
+    const history = (recent ?? [])
+      .filter((row) => row.mid !== message.mid && row.text)
+      .slice(0, 6)
+      .reverse()
+      .map((row) => ({ direction: row.direction, text: row.text }));
+    const result = await generateGeminiWebReply({
+      incoming: text,
+      history,
+      api: "messenger",
+      systemPrompt: [
+        buildTrainingPrompt(cfg),
+        "আপনি Facebook Messenger-এ উত্তর দিচ্ছেন। ছোট, স্বাভাবিক ও সহায়ক বাংলায় উত্তর দিন। Product card নেই; পণ্যের নাম, দাম ও স্টক থাকলে সরাসরি লিখুন। Messenger-এ কোনো অর্ডার তৈরি বা নিশ্চিত করবেন না।",
+      ].filter(Boolean).join("\n\n"),
+    });
+    const productDetails = (result.products ?? []).slice(0, 5).map((product) => {
+      const price = product.sale_price ?? product.price;
+      return `• ${product.name} — ৳${price} (${product.stock > 0 ? "স্টকে আছে" : "স্টক শেষ"})`;
+    });
+    const reply = [result.text, ...productDetails].filter(Boolean).join("\n");
+    if (!reply.trim()) throw new Error("Gemini কোনো উত্তর দেয়নি");
+    await sendMessengerText(cfg, psid, reply);
+    await logMessage({ conversation_id: conv.id, direction: "out", text: reply, sent_by: "ai" });
+    await supabaseAdmin.from("fb_conversations").update({
+      last_message_at: new Date().toISOString(),
+      last_message_text: reply.slice(0, 500),
+    }).eq("id", conv.id);
+  } catch (err) {
+    logger.error("[fb-inbox] Gemini Messenger auto-reply failed", err);
+  }
 }
 
 async function handleFeedChange(cfg: FbPageConfig, value: Record<string, any>) {
