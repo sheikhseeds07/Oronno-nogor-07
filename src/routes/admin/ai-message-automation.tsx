@@ -17,7 +17,8 @@ function AiMessageAutomationPage() {
   const completeOAuth = useServerFn(completeFacebookPageOAuth);
   const getConnection = useServerFn(getFacebookPageConnection);
   const connectWithToken = useServerFn(connectFacebookPageWithToken);
-  const saveAppSecret = useServerFn(saveMetaMessageAiAppSecret);\n  const diagnoseWebhook = useServerFn(diagnoseAndRepairFacebookWebhook);
+  const saveAppSecret = useServerFn(saveMetaMessageAiAppSecret);
+  const diagnoseWebhook = useServerFn(diagnoseAndRepairFacebookWebhook);
   const [section, setSectionState] = useState<Section>(() => {
     if (typeof window === "undefined") return "home";
     const saved = window.location.hash.replace(/^#/, "");
@@ -43,7 +44,9 @@ function AiMessageAutomationPage() {
   const [appSecret, setAppSecret] = useState("");
   const [appSecretSaving, setAppSecretSaving] = useState(false);
   const [appConfigured, setAppConfigured] = useState(false);
-  const [connectionChecks, setConnectionChecks] = useState<{ permissions?: Record<string, boolean>; webhookSubscribed?: boolean } | null>(null);\n  const [webhookFixing, setWebhookFixing] = useState(false);\n  const [webhookReport, setWebhookReport] = useState<{ ok: boolean; repaired: string[]; app: { active: boolean; callbackMatches: boolean; fields: string[] }; page: { subscribed: boolean; fields: string[] } } | null>(null);
+  const [connectionChecks, setConnectionChecks] = useState<{ permissions?: Record<string, boolean>; webhookSubscribed?: boolean } | null>(null);
+  const [webhookFixing, setWebhookFixing] = useState(false);
+  const [webhookReport, setWebhookReport] = useState<{ ok: boolean; repaired: string[]; app: { active: boolean; callbackMatches: boolean; fields: string[] }; page: { subscribed: boolean; fields: string[] } } | null>(null);
 
   useEffect(() => {
     getConnection({})
