@@ -12,7 +12,13 @@ export const Route = createFileRoute("/api/public/fb-webhook")({
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge") ?? "";
         // The public Supabase publishable key cannot read the admin-only integrations row under RLS.
-        const expectedToken = process.env.FB_WEBHOOK_VERIFY_TOKEN;
+        // Read the actual Cloudflare Worker binding exposed by src/server.ts.
+        // process.env is not guaranteed to contain Worker secrets in this Nitro runtime.
+        const workerEnv = (globalThis as typeof globalThis & {
+          __ORONNO_CF_ENV?: { FB_WEBHOOK_VERIFY_TOKEN?: string };
+        }).__ORONNO_CF_ENV;
+        const expectedToken =
+          workerEnv?.FB_WEBHOOK_VERIFY_TOKEN ?? process.env.FB_WEBHOOK_VERIFY_TOKEN;
         if (mode === "subscribe" && expectedToken && token === expectedToken && challenge) {
           return new Response(challenge, {
             status: 200,
