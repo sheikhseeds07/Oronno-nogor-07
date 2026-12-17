@@ -1,11 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { AdminLayout } from "@/components/admin/AdminLayout";
 import { SafeImage } from "@/components/SafeImage";
-import { Facebook, MessageCircle, GraduationCap, ShoppingBag, Sparkles, Loader2, CheckCircle2, ArrowLeft, Bot, ChevronRight } from "lucide-react";
+import { Facebook, MessageCircle, GraduationCap, ShoppingBag, Sparkles, Loader2, CheckCircle2, ArrowLeft, Bot, ChevronRight, Wrench } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { startFacebookPageOAuth, exchangeFacebookPageOAuth, completeFacebookPageOAuth, getFacebookPageConnection, connectFacebookPageWithToken, saveMetaMessageAiAppSecret } from "@/lib/fb-page-oauth.functions";
+import { startFacebookPageOAuth, exchangeFacebookPageOAuth, completeFacebookPageOAuth, getFacebookPageConnection, connectFacebookPageWithToken, saveMetaMessageAiAppSecret, diagnoseAndRepairFacebookWebhook } from "@/lib/fb-page-oauth.functions";
 
 type FbPage = { id: string; name: string; picture: string | null };
 type Section = "home" | "facebook" | "messages" | "training" | "orders";
@@ -18,6 +18,7 @@ function AiMessageAutomationPage() {
   const getConnection = useServerFn(getFacebookPageConnection);
   const connectWithToken = useServerFn(connectFacebookPageWithToken);
   const saveAppSecret = useServerFn(saveMetaMessageAiAppSecret);
+  const diagnoseWebhook = useServerFn(diagnoseAndRepairFacebookWebhook);
   const [section, setSectionState] = useState<Section>(() => {
     if (typeof window === "undefined") return "home";
     const saved = window.location.hash.replace(/^#/, "");
@@ -44,6 +45,8 @@ function AiMessageAutomationPage() {
   const [appSecretSaving, setAppSecretSaving] = useState(false);
   const [appConfigured, setAppConfigured] = useState(false);
   const [connectionChecks, setConnectionChecks] = useState<{ permissions?: Record<string, boolean>; webhookSubscribed?: boolean } | null>(null);
+  const [webhookFixing, setWebhookFixing] = useState(false);
+  const [webhookReport, setWebhookReport] = useState<{ ok: boolean; repaired: string[]; app: { active: boolean; callbackMatches: boolean; fields: string[] }; page: { subscribed: boolean; fields: string[] } } | null>(null);
 
   useEffect(() => {
     getConnection({})
@@ -86,6 +89,18 @@ function AiMessageAutomationPage() {
       setConnecting(false);
       toast.error(e instanceof Error ? e.message : "Facebook connect শুরু করা যায়নি");
     }
+  };
+
+  const runWebhookRepair = async () => {
+    setWebhookFixing(true);
+    try {
+      const result = await diagnoseWebhook({});
+      setWebhookReport(result);
+      if (result.ok) toast.success(result.repaired.length ? "Meta Webhook পরীক্ষা করে প্রয়োজনীয় সংযোগ ঠিক করা হয়েছে।" : "Meta App ও Page Webhook ঠিক আছে।");
+      else toast.error("Webhook-এর কিছু সেটিং এখনো ঠিক হয়নি। নিচের ফলাফল দেখুন।");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Webhook পরীক্ষা করা যায়নি");
+    } finally { setWebhookFixing(false); }
   };
 
   const submitAppSecret = async () => {
@@ -187,6 +202,17 @@ function AiMessageAutomationPage() {
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Connect & Save
               </button>
             </div>
+            {connectedPage && <div className="space-y-2 rounded-lg border border-sky-100 bg-sky-50/40 p-3">
+              <button onClick={runWebhookRepair} disabled={webhookFixing || saving || loading} className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3.5 py-2.5 text-xs font-bold text-white disabled:opacity-50">
+                {webhookFixing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Wrench className="h-4 w-4" />}
+                Webhook পরীক্ষা ও ঠিক করুন
+              </button>
+              {webhookReport && <div className="space-y-1 text-[11px]">
+                <p className={webhookReport.ok ? "font-bold text-emerald-700" : "font-bold text-rose-700"}>{webhookReport.ok ? "App ও Page—দুই Webhook-ই সক্রিয়" : "Webhook সম্পূর্ণ ঠিক হয়নি"}</p>
+                <p className="text-slate-600">App: {webhookReport.app.active && webhookReport.app.callbackMatches ? "সক্রিয়" : "সমস্যা"} · Page: {webhookReport.page.subscribed ? "সংযুক্ত" : "সংযুক্ত নয়"}</p>
+                {webhookReport.repaired.length > 0 && <p className="text-emerald-700">স্বয়ংক্রিয়ভাবে ঠিক করা হয়েছে: {webhookReport.repaired.join(", ")}</p>}
+              </div>}
+            </div>}
             {connectionChecks && <div className="space-y-1 rounded-lg border border-slate-200 p-3">
               <p className="text-xs font-bold text-slate-800">Connection & Permission Status</p>
               {Object.entries(connectionChecks.permissions ?? {}).map(([name, granted]) => <div key={name} className="flex items-center justify-between gap-2 text-[11px]"><span className="text-slate-600">{name}</span><span className={granted ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"}>{granted ? "Granted" : "Missing"}</span></div>)}
