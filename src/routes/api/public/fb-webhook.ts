@@ -1,6 +1,6 @@
 import { logger } from "@/lib/logger";
 // Facebook Messenger + Page comment webhook.
-// Public route: Meta calls it. Security = verify_token (GET) + X-Hub-Signature-256 (POST).
+// GET verification uses a dedicated Worker secret; POST uses Meta's app signature.
 import { createFileRoute } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/api/public/fb-webhook")({
@@ -11,31 +11,17 @@ export const Route = createFileRoute("/api/public/fb-webhook")({
         const mode = url.searchParams.get("hub.mode");
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge") ?? "";
-        try {
-          // Webhook verification must not depend on Page connection state,
-          // AI enablement, App credentials, or the fb-page config cache.
-          const { supabaseAdmin } = await import("@/lib/personal-supabase/client.server");
-          const { data, error } = await supabaseAdmin
-            .from("integrations")
-            .select("config")
-            .eq("name", "facebook_page")
-            .maybeSingle();
-          if (error) {
-            logger.error("[fb-webhook] verify config lookup failed:", error.message);
-            return new Response("Verification configuration unavailable", { status: 503 });
-          }
-          const config = (data?.config ?? {}) as { verify_token?: string };
-          if (mode === "subscribe" && config.verify_token && token === config.verify_token && challenge) {
-            return new Response(challenge, {
-              status: 200,
-              headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
-            });
-          }
-          return new Response("Forbidden", { status: 403 });
-        } catch (err) {
-          logger.error("[fb-webhook] verify handler failed:", err);
-          return new Response("Verification failed", { status: 500 });
+        // Do not query integrations with the publishable Supabase key here:
+        // that key is subject to RLS and cannot read the admin-only config row.
+        const expectedToken = process.env.FB_WEBHOOK_VERIFY_TOKEN;
+        if (mode === "subscribe" && expectedToken && token === expectedToken && challenge) {
+          return new Response(challenge, {
+            status: 200,
+            headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+          });
         }
+        logger.error("[fb-webhook] verification rejected: secret missing or token mismatch");
+        return new Response("Forbidden", { status: 403 });
       },
 
       POST: async ({ request }) => {
