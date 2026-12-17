@@ -5,7 +5,7 @@ import { Facebook, MessageCircle, GraduationCap, ShoppingBag, Sparkles, Loader2,
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { startFacebookPageOAuth, exchangeFacebookPageOAuth, completeFacebookPageOAuth, getFacebookPageConnection } from "@/lib/fb-page-oauth.functions";
+import { startFacebookPageOAuth, exchangeFacebookPageOAuth, completeFacebookPageOAuth, getFacebookPageConnection, connectFacebookPageWithToken } from "@/lib/fb-page-oauth.functions";
 
 type FbPage = { id: string; name: string; picture: string | null };
 type Section = "home" | "facebook" | "messages" | "training" | "orders";
@@ -16,6 +16,7 @@ function AiMessageAutomationPage() {
   const exchangeOAuth = useServerFn(exchangeFacebookPageOAuth);
   const completeOAuth = useServerFn(completeFacebookPageOAuth);
   const getConnection = useServerFn(getFacebookPageConnection);
+  const connectWithToken = useServerFn(connectFacebookPageWithToken);
   const [section, setSectionState] = useState<Section>(() => {
     if (typeof window === "undefined") return "home";
     const saved = window.location.hash.replace(/^#/, "");
@@ -36,10 +37,12 @@ function AiMessageAutomationPage() {
   const [pages, setPages] = useState<FbPage[]>([]);
   const [selectedPage, setSelectedPage] = useState("");
   const [connectedPage, setConnectedPage] = useState<FbPage | null>(null);
+  const [pageAccessToken, setPageAccessToken] = useState("");
+  const [connectionChecks, setConnectionChecks] = useState<{ permissions?: Record<string, boolean>; webhookSubscribed?: boolean } | null>(null);
 
   useEffect(() => {
     getConnection({})
-      .then((r) => setConnectedPage(r.connected ? r.page : null))
+      .then((r) => { setConnectedPage(r.connected ? r.page : null); setConnectionChecks({ permissions: r.permissions, webhookSubscribed: r.webhookSubscribed }); })
       .catch((e) => toast.error(e instanceof Error ? e.message : "Connection status could not be loaded"))
       .finally(() => setLoading(false));
   }, []);
@@ -78,6 +81,21 @@ function AiMessageAutomationPage() {
       setConnecting(false);
       toast.error(e instanceof Error ? e.message : "Facebook connect শুরু করা যায়নি");
     }
+  };
+
+  const submitManualToken = async () => {
+    if (!pageAccessToken.trim()) return toast.error("Page Access Token পেস্ট করুন");
+    setSaving(true);
+    try {
+      const result = await connectWithToken({ data: { pageAccessToken: pageAccessToken.trim() } });
+      setConnectedPage(result.page);
+      setConnectionChecks({ permissions: result.permissions, webhookSubscribed: result.webhookSubscribed });
+      setPageAccessToken("");
+      toast.success(result.page.name + " Page Connected হয়েছে");
+      if (!result.webhookSubscribed) toast.error(result.webhookError || "Webhook subscription সম্পূর্ণ হয়নি");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Page token যাচাই করা যায়নি");
+    } finally { setSaving(false); }
   };
 
   const submitPage = async () => {
@@ -141,11 +159,26 @@ function AiMessageAutomationPage() {
               {connectedPage.picture ? <SafeImage src={connectedPage.picture} alt="" className="h-10 w-10 rounded-full object-cover" /> : <Facebook className="h-8 w-8 text-sky-600" />}
               <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{connectedPage.name}</p><p className="text-[11px] text-slate-500">Page ID: {connectedPage.id}</p></div>
             </div>}
-            <p className="text-xs leading-5 text-slate-500">Facebook Login করে অনুমতি দিন। আপনার অ্যাকাউন্টের পরিচালনাযোগ্য সব Page এখানে দেখাবে—কোনো Token বা Secret দিতে হবে না।</p>
-            <button onClick={connectFacebook} disabled={connecting || loading || saving} className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50">
-              {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Facebook className="h-4 w-4" />}
-              {connectedPage ? "অন্য Page Connect করুন" : "Facebook Connect"}
-            </button>
+            <div className="space-y-2 rounded-lg border border-sky-100 bg-sky-50/40 p-3">
+              <label htmlFor="fb-page-access-token" className="block text-xs font-bold text-slate-800">Page Access Token</label>
+              <textarea id="fb-page-access-token" value={pageAccessToken} onChange={(e) => setPageAccessToken(e.target.value)} rows={3} autoComplete="off" spellCheck={false} placeholder="এখানে Page Access Token পেস্ট করুন" className="w-full rounded-lg border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 outline-none focus:border-sky-400" />
+              <p className="text-[10px] leading-4 text-slate-500">Token শুধু সার্ভারে যাচাই ও সংরক্ষণ হবে; পেজের নাম ও Permission যাচাই না হলে Save হবে না। Token কাউকে পাঠাবেন না।</p>
+              <button onClick={submitManualToken} disabled={!pageAccessToken.trim() || saving || loading} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2.5 text-xs font-bold text-white disabled:opacity-50">
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Connect & Save
+              </button>
+            </div>
+            {connectionChecks && <div className="space-y-1 rounded-lg border border-slate-200 p-3">
+              <p className="text-xs font-bold text-slate-800">Connection & Permission Status</p>
+              {Object.entries(connectionChecks.permissions ?? {}).map(([name, granted]) => <div key={name} className="flex items-center justify-between gap-2 text-[11px]"><span className="text-slate-600">{name}</span><span className={granted ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"}>{granted ? "Granted" : "Missing"}</span></div>)}
+              <div className="flex items-center justify-between text-[11px]"><span className="text-slate-600">Messenger Webhook</span><span className={connectionChecks.webhookSubscribed ? "font-semibold text-emerald-700" : "font-semibold text-rose-600"}>{connectionChecks.webhookSubscribed ? "Subscribed" : "Not subscribed"}</span></div>
+            </div>}
+            <details className="rounded-lg border border-slate-200 p-3">
+              <summary className="cursor-pointer text-xs font-semibold text-slate-600">অথবা Facebook Login দিয়ে Connect করুন</summary>
+              <button onClick={connectFacebook} disabled={connecting || loading || saving} className="mt-3 inline-flex items-center gap-2 rounded-lg bg-sky-600 px-3.5 py-2.5 text-xs font-bold text-white hover:bg-sky-700 disabled:opacity-50">
+                {connecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Facebook className="h-4 w-4" />}
+                Facebook Connect
+              </button>
+            </details>
             {pages.length > 0 && <div className="space-y-2 border-t border-slate-100 pt-3">
               <div className="flex items-center justify-between"><h3 className="text-xs font-bold text-slate-800">আপনার Facebook Pages</h3><span className="text-[10px] text-slate-400">{pages.length} টি Page</span></div>
               {connectedPage && <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] text-amber-800">Submit করলে বর্তমান সক্রিয় Page-এর জায়গায় নতুন Page যুক্ত হবে।</p>}
