@@ -117,6 +117,7 @@ function AiMessageAutomationPage() {
             {connectedPage ? "অন্য Page Connect করুন" : "Connect Facebook"}
           </button>
           {pages.length > 0 && <div className="mt-5 rounded-xl border border-sky-100 bg-sky-50/50 p-4">
+            {connectedPage && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">বর্তমানে একটি Page সংযুক্ত আছে। নতুন Page Submit করলে বর্তমান Page-এর জায়গায় সেটি সক্রিয় হবে। বর্তমান সিস্টেমে এক সময়ে একটি Page চালু রাখা যায়।</p>}
             <h3 className="mb-3 font-bold text-slate-900">আপনার Facebook Pages</h3>
             <div className="space-y-2">
               {pages.map((page) => <label key={page.id} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${selectedPage === page.id ? "border-sky-400 bg-white" : "border-slate-200 bg-white"}`}>
