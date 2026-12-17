@@ -55,14 +55,17 @@ function AiMessageAutomationPage() {
 
   const connectFacebook = async () => {
     setConnecting(true);
+    const popup = window.open("about:blank", "facebook-page-connect", "popup=yes,width=640,height=760");
+    if (!popup) {
+      setConnecting(false);
+      toast.error("Popup blocked হয়েছে। Browser popup permission চালু করে আবার চেষ্টা করুন।");
+      return;
+    }
     try {
       const result = await startOAuth({});
-      const popup = window.open(result.url, "facebook-page-connect", "popup=yes,width=640,height=760");
-      if (!popup) {
-        setConnecting(false);
-        toast.error("Popup blocked হয়েছে। Browser popup permission চালু করে আবার চেষ্টা করুন।");
-      }
+      popup.location.href = result.url;
     } catch (e) {
+      popup.close();
       setConnecting(false);
       toast.error(e instanceof Error ? e.message : "Facebook connect শুরু করা যায়নি");
     }
