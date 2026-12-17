@@ -169,18 +169,10 @@ export const connectFacebookPageWithToken = createServerFn({ method: "POST" })
   .inputValidator((input) => z.object({ pageAccessToken: z.string().trim().min(30).max(4096) }).parse(input))
   .handler(async ({ data, context }) => {
     const { config, appId, appSecret } = await adminConfig(context.userId);
-    const token = data.pageAccessToken.trim();
-    const profileUrl = new URL(`${GRAPH}/me`);
-    profileUrl.searchParams.set("fields", "id,name,picture");
-    profileUrl.searchParams.set("access_token", token);
-    const profileResponse = await fetch(profileUrl);
-    const profile = await profileResponse.json() as { id?: string; name?: string; picture?: { data?: { url?: string } }; error?: { message?: string } };
-    if (!profileResponse.ok || !profile.id || !profile.name) {
-      throw new Error(profile.error?.message || "এই Token দিয়ে Facebook Page শনাক্ত করা যায়নি। Page Access Token দিন।");
-    }
+    const suppliedToken = data.pageAccessToken.trim();
 
     const debugUrl = new URL(`${GRAPH}/debug_token`);
-    debugUrl.searchParams.set("input_token", token);
+    debugUrl.searchParams.set("input_token", suppliedToken);
     debugUrl.searchParams.set("access_token", `${appId}|${appSecret}`);
     const debugResponse = await fetch(debugUrl);
     const debug = await debugResponse.json() as { data?: { is_valid?: boolean; type?: string; app_id?: string; scopes?: string[]; granular_scopes?: Array<{ scope: string }> }; error?: { message?: string } };
@@ -188,15 +180,51 @@ export const connectFacebookPageWithToken = createServerFn({ method: "POST" })
       throw new Error(debug.error?.message || "Token অবৈধ, মেয়াদোত্তীর্ণ, অথবা এই Meta App-এর সঙ্গে মেলে না।");
     }
     if (debug.data.app_id && debug.data.app_id !== appId) {
-      throw new Error("Token অন্য Meta App দিয়ে তৈরি। এই সাইটে ব্যবহৃত App-এর Token দিন।");
+      throw new Error("Token অন্য Meta App দিয়ে তৈরি। Sheikh Seeds Message AI অ্যাপের Token দিন।");
     }
 
     const granted = new Set([...(debug.data.scopes ?? []), ...(debug.data.granular_scopes ?? []).map((item) => item.scope)]);
     const required = ["pages_messaging", "pages_manage_metadata", "pages_read_engagement", "pages_manage_engagement", "pages_read_user_content"];
     const permissions = Object.fromEntries(required.map((permission) => [permission, granted.has(permission)]));
-    const subscribeUrl = new URL(`${GRAPH}/${encodeURIComponent(profile.id)}/subscribed_apps`);
+
+    // Accept either a Page token or a User token. For User tokens, resolve the
+    // actual managed Page and its Page token instead of saving the user's profile.
+    const profileUrl = new URL(`${GRAPH}/me`);
+    profileUrl.searchParams.set("fields", "id,name,picture");
+    profileUrl.searchParams.set("access_token", suppliedToken);
+    const profileResponse = await fetch(profileUrl);
+    const profile = await profileResponse.json() as { id?: string; name?: string; picture?: { data?: { url?: string } }; error?: { message?: string } };
+    if (!profileResponse.ok || !profile.id) {
+      throw new Error(profile.error?.message || "এই Token দিয়ে Facebook account শনাক্ত করা যায়নি।");
+    }
+
+    let page: { id: string; name: string; access_token: string; picture?: { data?: { url?: string } } } | undefined;
+    let pageToken = suppliedToken;
+    let pageProfile = profile;
+    const pagesResponse = await fetch(new URL(`${GRAPH}/me/accounts?fields=id,name,picture,access_token&limit=100&access_token=${encodeURIComponent(suppliedToken)}`));
+    const pagesJson = await pagesResponse.json() as { data?: Array<{ id: string; name: string; access_token?: string; picture?: { data?: { url?: string } } }>; error?: { message?: string } };
+    if (pagesResponse.ok && pagesJson.data?.length) {
+      const available = pagesJson.data.filter((item) => item.id && item.name && item.access_token);
+      if (available.length !== 1) {
+        throw new Error(available.length
+          ? "এই User Token-এ একাধিক Page পাওয়া গেছে। সঠিক Page বেছে নিতে নিচের Facebook Connect অপশন ব্যবহার করুন।"
+          : "এই অ্যাকাউন্টে প্রয়োজনীয় Page Access Token পাওয়া যায়নি।");
+      }
+      page = available[0];
+      pageToken = page.access_token!;
+      pageProfile = { id: page.id, name: page.name, picture: page.picture };
+    } else {
+      // A genuine Page token resolves /me directly to the Page itself.
+      if (pagesJson.error && debug.data.type?.toUpperCase() === "USER") {
+        throw new Error(pagesJson.error.message || "User Token-এ pages_show_list permission নেই।");
+      }
+      page = { id: profile.id, name: profile.name || "", access_token: suppliedToken, picture: profile.picture };
+    }
+
+    if (!page?.id || !page.name) throw new Error("Facebook Page-এর নাম ও পরিচিতি পাওয়া যায়নি।");
+    const subscribeUrl = new URL(`${GRAPH}/${encodeURIComponent(page.id)}/subscribed_apps`);
     subscribeUrl.searchParams.set("subscribed_fields", "messages,messaging_postbacks,messaging_optins,message_deliveries,message_reads,feed");
-    subscribeUrl.searchParams.set("access_token", token);
+    subscribeUrl.searchParams.set("access_token", pageToken);
     const subscribeResponse = await fetch(subscribeUrl, { method: "POST" });
     const subscribeJson = await subscribeResponse.json() as { success?: boolean; error?: { message?: string } };
     const webhookSubscribed = subscribeResponse.ok && subscribeJson.success !== false;
@@ -205,11 +233,11 @@ export const connectFacebookPageWithToken = createServerFn({ method: "POST" })
       ...config,
       app_id: appId,
       app_secret: appSecret,
-      page_id: profile.id,
-      page_name: profile.name,
-      page_picture: profile.picture?.data?.url ?? "",
-      page_access_token: token,
-      user_access_token: "",
+      page_id: page.id,
+      page_name: page.name,
+      page_picture: page.picture?.data?.url ?? "",
+      page_access_token: pageToken,
+      user_access_token: debug.data.type?.toUpperCase() === "USER" ? suppliedToken : "",
       page_connected: true,
       page_connection_method: "manual",
       verify_token: verifyToken,
@@ -224,7 +252,7 @@ export const connectFacebookPageWithToken = createServerFn({ method: "POST" })
     await saveConfig(next);
     return {
       connected: true,
-      page: { id: profile.id, name: profile.name, picture: profile.picture?.data?.url ?? null },
+      page: { id: page.id, name: page.name, picture: page.picture?.data?.url ?? null },
       permissions,
       webhookSubscribed,
       webhookError: webhookSubscribed ? null : subscribeJson.error?.message || "Webhook subscription failed; check pages_manage_metadata permission.",
