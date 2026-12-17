@@ -5,7 +5,7 @@ import { Facebook, MessageCircle, GraduationCap, ShoppingBag, Sparkles, Loader2,
 import { useEffect, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { startFacebookPageOAuth, exchangeFacebookPageOAuth, completeFacebookPageOAuth, getFacebookPageConnection, connectFacebookPageWithToken } from "@/lib/fb-page-oauth.functions";
+import { startFacebookPageOAuth, exchangeFacebookPageOAuth, completeFacebookPageOAuth, getFacebookPageConnection, connectFacebookPageWithToken, saveMetaMessageAiAppSecret } from "@/lib/fb-page-oauth.functions";
 
 type FbPage = { id: string; name: string; picture: string | null };
 type Section = "home" | "facebook" | "messages" | "training" | "orders";
@@ -17,6 +17,7 @@ function AiMessageAutomationPage() {
   const completeOAuth = useServerFn(completeFacebookPageOAuth);
   const getConnection = useServerFn(getFacebookPageConnection);
   const connectWithToken = useServerFn(connectFacebookPageWithToken);
+  const saveAppSecret = useServerFn(saveMetaMessageAiAppSecret);
   const [section, setSectionState] = useState<Section>(() => {
     if (typeof window === "undefined") return "home";
     const saved = window.location.hash.replace(/^#/, "");
@@ -38,6 +39,10 @@ function AiMessageAutomationPage() {
   const [selectedPage, setSelectedPage] = useState("");
   const [connectedPage, setConnectedPage] = useState<FbPage | null>(null);
   const [pageAccessToken, setPageAccessToken] = useState("");
+  const [showAppSecretModal, setShowAppSecretModal] = useState(false);
+  const [appSecret, setAppSecret] = useState("");
+  const [appSecretSaving, setAppSecretSaving] = useState(false);
+  const [appConfigured, setAppConfigured] = useState(false);
   const [connectionChecks, setConnectionChecks] = useState<{ permissions?: Record<string, boolean>; webhookSubscribed?: boolean } | null>(null);
 
   useEffect(() => {
@@ -81,6 +86,20 @@ function AiMessageAutomationPage() {
       setConnecting(false);
       toast.error(e instanceof Error ? e.message : "Facebook connect শুরু করা যায়নি");
     }
+  };
+
+  const submitAppSecret = async () => {
+    if (!appSecret.trim()) return toast.error("App Secret পেস্ট করুন");
+    setAppSecretSaving(true);
+    try {
+      const result = await saveAppSecret({ data: { appSecret: appSecret.trim() } });
+      setAppConfigured(true);
+      setAppSecret("");
+      setShowAppSecretModal(false);
+      toast.success(result.appName + " App Secret নিরাপদে সংরক্ষিত ও যাচাই হয়েছে");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "App Secret যাচাই করা যায়নি");
+    } finally { setAppSecretSaving(false); }
   };
 
   const submitManualToken = async () => {
@@ -152,9 +171,10 @@ function AiMessageAutomationPage() {
         {section === "facebook" && (
           <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Facebook className="h-4 w-4 text-sky-700" /> Facebook Page Connect</h2>
-              {connectedPage ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700"><CheckCircle2 className="h-3 w-3" /> Connected</span> : <span className="text-[11px] text-slate-500">Not connected</span>}
+              <div className="flex items-center gap-2"><h2 className="flex items-center gap-2 text-sm font-bold text-slate-900"><Facebook className="h-4 w-4 text-sky-700" /> Facebook Page Connect</h2></div>
+              <div className="flex items-center gap-2"><button onClick={() => setShowAppSecretModal(true)} className="rounded-lg border border-sky-200 bg-sky-50 px-2.5 py-1.5 text-[10px] font-bold text-sky-700">Meta App Secret সেটআপ</button>{connectedPage ? <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-700"><CheckCircle2 className="h-3 w-3" /> Connected</span> : <span className="text-[11px] text-slate-500">Not connected</span>}</div>
             </div>
+            {appConfigured && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-[11px] font-semibold text-emerald-700">Sheikh Seeds Message AI App ID: 2285540558972707 — Secret যাচাই করা হয়েছে।</p>}
             {connectedPage && <div className="flex items-center gap-3 rounded-lg bg-emerald-50/70 p-3">
               {connectedPage.picture ? <SafeImage src={connectedPage.picture} alt="" className="h-10 w-10 rounded-full object-cover" /> : <Facebook className="h-8 w-8 text-sky-600" />}
               <div className="min-w-0"><p className="truncate text-sm font-bold text-slate-900">{connectedPage.name}</p><p className="text-[11px] text-slate-500">Page ID: {connectedPage.id}</p></div>
@@ -195,6 +215,21 @@ function AiMessageAutomationPage() {
             </div>}
             {loading && <p className="text-[11px] text-slate-400">সংযোগের অবস্থা যাচাই হচ্ছে…</p>}
           </section>
+        )}
+
+        {showAppSecretModal && (
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4" role="dialog" aria-modal="true" aria-labelledby="meta-app-secret-title">
+            <div className="w-full max-w-md space-y-3 rounded-2xl bg-white p-5 shadow-2xl">
+              <div className="flex items-start justify-between gap-3">
+                <div><h2 id="meta-app-secret-title" className="text-sm font-extrabold text-slate-900">Sheikh Seeds Message AI App Setup</h2><p className="mt-1 text-[11px] text-slate-500">App ID: 2285540558972707</p></div>
+                <button onClick={() => { setShowAppSecretModal(false); setAppSecret(""); }} className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100">বন্ধ করুন</button>
+              </div>
+              <label htmlFor="meta-app-secret" className="block text-xs font-bold text-slate-800">Meta App Secret</label>
+              <input id="meta-app-secret" type="password" value={appSecret} onChange={(e) => setAppSecret(e.target.value)} autoComplete="new-password" spellCheck={false} placeholder="App Secret এখানে পেস্ট করুন" className="w-full rounded-lg border border-slate-200 bg-white p-3 font-mono text-xs text-slate-800 outline-none focus:border-sky-400" />
+              <p className="text-[10px] leading-4 text-slate-500">Secret শুধু সার্ভারে পাঠানো হবে, Meta-এর সঙ্গে যাচাই করে সংরক্ষণ হবে; কখনো স্ক্রিনে বা ব্রাউজারে ফেরত দেখানো হবে না।</p>
+              <div className="flex justify-end gap-2"><button onClick={() => { setShowAppSecretModal(false); setAppSecret(""); }} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-600">Cancel</button><button onClick={submitAppSecret} disabled={!appSecret.trim() || appSecretSaving} className="inline-flex items-center gap-2 rounded-lg bg-sky-700 px-3.5 py-2 text-xs font-bold text-white disabled:opacity-50">{appSecretSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Verify & Save</button></div>
+            </div>
+          </div>
         )}
 
         {section !== "home" && section !== "facebook" && current && (
