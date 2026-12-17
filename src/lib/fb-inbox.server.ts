@@ -98,7 +98,7 @@ async function handleMessagingEvent(cfg: FbPageConfig, event: Record<string, any
     .eq("id", conv.id);
 
   // Use the existing Gemini key configured in All APIs for Messenger replies.
-  if (!cfg.ai_enabled || conv.ai_enabled === false || !text?.trim()) return;
+  if (!cfg.ai_enabled || !text?.trim()) return;
   try {
     const { data: recent } = await supabaseAdmin.from("fb_messages")
       .select("direction,text,mid")
