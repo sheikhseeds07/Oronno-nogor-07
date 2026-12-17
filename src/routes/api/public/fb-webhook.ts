@@ -7,16 +7,35 @@ export const Route = createFileRoute("/api/public/fb-webhook")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const { loadFbPageConfig } = await import("@/lib/fb-page.server");
         const url = new URL(request.url);
         const mode = url.searchParams.get("hub.mode");
         const token = url.searchParams.get("hub.verify_token");
         const challenge = url.searchParams.get("hub.challenge") ?? "";
-        const cfg = await loadFbPageConfig(true);
-        if (mode === "subscribe" && cfg?.verify_token && token === cfg.verify_token) {
-          return new Response(challenge, { status: 200 });
+        try {
+          // Webhook verification must not depend on Page connection state,
+          // AI enablement, App credentials, or the fb-page config cache.
+          const { supabaseAdmin } = await import("@/lib/personal-supabase/client.server");
+          const { data, error } = await supabaseAdmin
+            .from("integrations")
+            .select("config")
+            .eq("name", "facebook_page")
+            .maybeSingle();
+          if (error) {
+            logger.error("[fb-webhook] verify config lookup failed:", error.message);
+            return new Response("Verification configuration unavailable", { status: 503 });
+          }
+          const config = (data?.config ?? {}) as { verify_token?: string };
+          if (mode === "subscribe" && config.verify_token && token === config.verify_token && challenge) {
+            return new Response(challenge, {
+              status: 200,
+              headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+            });
+          }
+          return new Response("Forbidden", { status: 403 });
+        } catch (err) {
+          logger.error("[fb-webhook] verify handler failed:", err);
+          return new Response("Verification failed", { status: 500 });
         }
-        return new Response("Forbidden", { status: 403 });
       },
 
       POST: async ({ request }) => {
