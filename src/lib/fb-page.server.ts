@@ -171,7 +171,7 @@ export async function inspectFbToken(
  * app credentials are missing or Meta refuses the exchange.
  */
 export async function extendFbToken(token: string): Promise<string> {
-  const app = platformFbApp();
+  const app = await platformFbApp();
   if (!app) return token;
   const res = await fetch(
     `${GRAPH}/oauth/access_token?grant_type=fb_exchange_token&client_id=${encodeURIComponent(
