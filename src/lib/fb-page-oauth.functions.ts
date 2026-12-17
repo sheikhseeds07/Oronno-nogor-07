@@ -212,5 +212,7 @@ export const getFacebookPageConnection = createServerFn({ method: "POST" })
     return {
       connected: Boolean(config.page_connected && config.page_id && config.page_access_token),
       page: config.page_id ? { id: String(config.page_id), name: String(config.page_name || ""), picture: String(config.page_picture || "") } : null,
+      permissions: (config.token_permissions && typeof config.token_permissions === "object" ? config.token_permissions : {}) as Record<string, boolean>,
+      webhookSubscribed: Boolean(config.webhook_subscribed),
     };
   });
