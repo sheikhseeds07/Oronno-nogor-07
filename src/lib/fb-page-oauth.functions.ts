@@ -104,7 +104,7 @@ export const completeFacebookPageOAuth = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input) => z.object({ pageId: z.string().min(1).max(100) }).parse(input))
   .handler(async ({ data, context }) => {
-    const { config, appId, appSecret } = await adminConfig(context.userId);
+    const { config, appId } = await adminConfig(context.userId);
     const pendingToken = String(config.pending_user_access_token || "");
     const pendingAt = Date.parse(String(config.pending_oauth_at || ""));
     if (!pendingToken || !Number.isFinite(pendingAt) || Date.now() - pendingAt > 10 * 60_000) throw new Error("Page selection expired. Connect Facebook again.");
