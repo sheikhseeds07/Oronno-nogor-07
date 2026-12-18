@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useRouterState } from "@tanstack/react-router";
 import { TopBar } from "./TopBar";
 import { Header } from "./Header";
@@ -12,7 +12,6 @@ import { taka } from "@/lib/format";
 import { format } from "date-fns";
 import { CheckCircle2, Clock3, Gift, MapPin, Package, Phone, Truck, X } from "lucide-react";
 import { BrandLoader } from "./BrandLoader";
-import { useCart } from "@/lib/cart-store";
 import { captureMarketingSource } from "@/lib/fb-context";
 
 const statusBn: Record<string, string> = { pending: "অপেক্ষমাণ", confirmed: "কনফার্মড", processing: "প্রস্তুত হচ্ছে", shipped: "ডেলিভারিতে", delivered: "ডেলিভারি সম্পন্ন", cancelled: "বাতিল", web_pending: "অপেক্ষমাণ", rts: "RTS", pending_return: "রিটার্ন প্রসেস", returned: "রিটার্ন সম্পন্ন", partial: "আংশিক ডেলিভারি", hold: "হোল্ড" };
