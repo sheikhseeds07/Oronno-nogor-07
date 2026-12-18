@@ -748,14 +748,18 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   const customerPhone = data.customer_phone;
   const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
   const deviceId = getOrderDeviceId();
-  await assertCustomerNotBlocked(customerPhone, deviceId);
-
-  const { data: page, error: pageError } = await supabaseAdmin
-    .from("landing_pages")
-    .select("product_id,sale_price,regular_price,main_delivery_fee,addons")
-    .eq("slug", data.landing_slug)
-    .eq("is_published", true)
-    .maybeSingle();
+  // Fraud checks and the landing-offer lookup are independent; overlap their
+  // database round trips without weakening either validation.
+  const [_, pageResult] = await Promise.all([
+    assertCustomerNotBlocked(customerPhone, deviceId),
+    supabaseAdmin
+      .from("landing_pages")
+      .select("product_id,sale_price,regular_price,main_delivery_fee,addons")
+      .eq("slug", data.landing_slug)
+      .eq("is_published", true)
+      .maybeSingle(),
+  ]);
+  const { data: page, error: pageError } = pageResult;
   if (pageError || !page) throw new Error("ল্যান্ডিং পেজের অফারটি পাওয়া যায়নি");
 
   // Resolve the linked catalog product directly by its FK. This avoids a
