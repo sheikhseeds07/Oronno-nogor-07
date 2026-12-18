@@ -634,7 +634,12 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
   // Shop checkout: validate the one-free-seed offer and every catalog price
   // against Supabase. Never trust a browser-supplied zero price or freebie flag.
   let minimumSettings: Record<string, unknown> = {};
-  if (data.is_store_checkout === true) {
+  const isLandingCheckout = [data.source_url, getRequestHeader("referer")].some((raw) => {
+    if (!raw) return false;
+    try { return new URL(raw).pathname.startsWith("/landing/"); } catch { return false; }
+  });
+  const isShopCheckout = data.is_store_checkout === true && !isLandingCheckout;
+  if (isShopCheckout) {
     const { data: settingsRow, error: settingsError } = await supabaseAdmin
       .from("site_settings").select("settings").order("id", { ascending: true }).limit(1).maybeSingle();
     if (settingsError) throw new Error("শপ সেটিংস যাচাই করা যায়নি");
@@ -671,7 +676,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
 
   // Server-side minimum cart validation for regular store checkout.
   if (data.is_store_checkout === true || data.checkout_session_id) {
-    if (data.is_store_checkout !== true) {
+    if (Object.keys(minimumSettings).length === 0) {
       const { data: minimumRow, error: minimumSettingsError } = await supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(1).maybeSingle();
       if (minimumSettingsError) throw new Error("ন্যূনতম অর্ডার সেটিংস যাচাই করা যায়নি");
       minimumSettings = (minimumRow?.settings ?? {}) as Record<string, unknown>;
@@ -679,11 +684,26 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     const minimumEnabled = minimumSettings.minimum_home_order_enabled !== false;
     const configuredMinimum = Number(minimumSettings.minimum_home_order ?? 200);
     const minimumOrder = Number.isFinite(configuredMinimum) ? Math.max(0, Math.floor(configuredMinimum)) : 200;
-    const paidSubtotal = orderItems.filter((item) => !item.is_freebie).reduce((sum, item) => sum + item.price * item.quantity, 0);
+    let checkedSubtotal = orderItems.filter((item) => !item.is_freebie).reduce((sum, item) => sum + item.price * item.quantity, 0);
+    if (!isShopCheckout) {
+      const productIds = [...new Set(orderItems
+        .filter((item) => !item.is_freebie && item.id !== HOME_NUTRIMIX_ITEM_ID && /^[0-9a-f-]{36}$/i.test(item.id))
+        .map((item) => item.id))];
+      if (productIds.length > 0) {
+        const { data: products, error: productsError } = await supabaseAdmin.from("products").select("id,price,sale_price").in("id", productIds);
+        if (productsError) throw new Error("পণ্যের দাম যাচাই করা যায়নি");
+        const productPrices = new Map((products ?? []).map((product) => [product.id, Number(product.sale_price) > 0 ? Number(product.sale_price) : Number(product.price)]));
+        checkedSubtotal = orderItems.reduce((sum, item) => {
+          if (item.is_freebie) return sum;
+          if (item.id === HOME_NUTRIMIX_ITEM_ID) return sum + item.price * item.quantity;
+          return sum + (productPrices.get(item.id) ?? item.price) * item.quantity;
+        }, 0);
+      }
+    }
     const freebieCount = orderItems.filter((item) => item.is_freebie).reduce((sum, item) => sum + item.quantity, 0);
-    const onlyFreeSeed = freebieCount === 1 && paidSubtotal === 0;
-    if (minimumEnabled && minimumOrder > 0 && !onlyFreeSeed && paidSubtotal < minimumOrder) {
-      const remaining = Math.ceil(minimumOrder - paidSubtotal);
+    const onlyFreeSeed = isShopCheckout && freebieCount === 1 && checkedSubtotal === 0;
+    if (minimumEnabled && minimumOrder > 0 && !onlyFreeSeed && checkedSubtotal < minimumOrder) {
+      const remaining = Math.ceil(minimumOrder - checkedSubtotal);
       throw new Error(`ন্যূনতম অর্ডার ৳${minimumOrder}। আরও ৳${remaining} টাকার পণ্য যোগ করুন।`);
     }
   }
