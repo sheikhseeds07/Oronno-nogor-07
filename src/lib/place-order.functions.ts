@@ -776,9 +776,18 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     })),
   ];
   const requested = data.items[0];
-  const offer = data.items.length === 1 && requested
+  const matchedOffer = data.items.length === 1 && requested
     ? offers.find((candidate) => candidate.id === requested.id || (!page.product_id && candidate.name === requested.name))
     : undefined;
+  // This page's public R2 snapshot can briefly retain the previous linked
+  // product ID after the admin product was relinked. For this single-package
+  // landing page, resolve only to its current DB-linked product, never to the
+  // stale browser ID or a client-supplied price.
+  const offer = matchedOffer ?? (
+    data.landing_slug === "shahi-gota-moshla" && data.items.length === 1 && requested && page.product_id
+      ? offers.find((candidate) => candidate.id === page.product_id)
+      : undefined
+  );
   if (!requested || !offer || offer.price < 0 || offer.deliveryFee < 0) throw new Error("ল্যান্ডিং পেজের প্যাকেজটি সঠিক নয়");
 
   const items = [{ id: offer.id, name: offer.name, price: offer.price, quantity: requested.quantity }];
