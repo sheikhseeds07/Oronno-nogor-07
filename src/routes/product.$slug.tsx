@@ -64,7 +64,7 @@ function ProductPage() {
     queryKey: ["related-products", p?.id, p?.category_id], enabled: !!p,
     queryFn: async () => {
       if (!p) return [] as Product[];
-      let query = supabase.from("products").select("id,name,slug,price,sale_price,images,stock,short_description,description").eq("is_active", true).eq("display_section", "home").neq("id", p.id);
+      let query = supabase.from("products").select("id,name,slug,price,sale_price,images,stock,category_id,short_description,description").eq("is_active", true).eq("display_section", "home").neq("id", p.id);
       if (p.category_id) query = query.eq("category_id", p.category_id);
       const { data, error } = await query.order("created_at", { ascending: false }).limit(4);
       if (error) throw error;
