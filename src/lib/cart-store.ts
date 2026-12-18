@@ -56,7 +56,19 @@ export const useCart = create<CartState>()(
       count: () => get().items.reduce((s, i) => s + i.quantity, 0),
       subtotal: () => get().items.reduce((s, i) => s + i.price * i.quantity, 0),
     }),
-    { name: "oronno-nogor-cart", skipHydration: true },
+    {
+      name: "oronno-nogor-cart",
+      skipHydration: true,
+      onRehydrateStorage: () => (state) => {
+        const excludedComboId = "4e66b185-981a-4a9d-b23f-23ec18a77c21";
+        if (!state?.items.some((item) => item.id === excludedComboId && item.is_freebie)) return;
+        useCart.setState((current) => ({
+          items: current.items.map((item) => item.id === excludedComboId
+            ? { ...item, price: item.price > 0 ? item.price : 299, is_freebie: false }
+            : item),
+        }));
+      },
+    },
   ),
 );
 
