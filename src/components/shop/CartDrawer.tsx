@@ -1,13 +1,12 @@
 import { SafeImage } from "@/components/SafeImage";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Minus, Plus, Trash2, X, ShoppingBag, Truck, Sparkles, ArrowRight, ShieldCheck } from "lucide-react";
+import { Minus, Plus, Trash2, X, ShoppingBag, ArrowRight, ShieldCheck } from "lucide-react";
 import { useCart } from "@/lib/cart-store";
 import { taka, bnDigits } from "@/lib/format";
 import { toImg } from "@/lib/img";
 import { useQuery } from "@tanstack/react-query";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
-import { getDeliveryInfo } from "@/lib/delivery-rules";
 
 
 export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -23,12 +22,10 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     ? (Number.isFinite(configuredMinimumHomeOrder) ? Math.max(0, Math.floor(configuredMinimumHomeOrder)) : 200)
     : 0;
   const [minimumOpen, setMinimumOpen] = useState(false);
-  const isHome = typeof window !== "undefined" && window.location.pathname === "/";
+  const hasOnlyFreeSeed = items.some((item) => item.is_freebie) && subtotal === 0;
   const amountRemaining = Math.max(0, minimumHomeOrder - subtotal);
-  const deliveryRules = (settingsRow?.settings?.delivery_rules ?? undefined) as Array<{ id: string; min_order: number; fee: number }> | undefined;
-  const { delivery, total, freeRule, amountToFree } = getDeliveryInfo(subtotal, deliveryRules);
-  const progressTarget = freeRule?.min_order ?? (delivery === 0 ? subtotal : 0);
-  const progressPercent = progressTarget > 0 ? Math.min(100, Math.max(0, (subtotal / progressTarget) * 100)) : 100;
+  const delivery = Math.max(0, Math.floor(Number(settings.shop_fixed_delivery_fee ?? 150)));
+  const total = subtotal + delivery;
 
   useEffect(() => {
     if (!open) { setMinimumOpen(false); return; }
@@ -40,7 +37,7 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
   if (!open) return null;
 
   const goToCheckout = () => {
-    if (minimumHomeOrder > 0 && subtotal < minimumHomeOrder) { setMinimumOpen(true); return; }
+    if (!hasOnlyFreeSeed && minimumHomeOrder > 0 && subtotal < minimumHomeOrder) { setMinimumOpen(true); return; }
     onClose();
     void navigate({ to: "/checkout" });
   };
@@ -62,15 +59,13 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
               {items.map((i) => (
                 <div key={i.id} className="bg-white border rounded-xl p-2.5 flex gap-2.5">
                   <SafeImage src={toImg(i.image, { w: 160, h: 160, q: 75 })} loading="lazy" decoding="async" alt={i.name} className="w-16 h-16 object-cover rounded-lg shrink-0 bg-white border" />
-                  <div className="flex-1 min-w-0"><div className="font-semibold text-sm line-clamp-2">{i.name}</div><div className="text-brand-dark font-bold text-sm mt-0.5">{taka(i.price)}</div><div className="mt-1.5 flex items-center gap-2"><div className="flex items-center border rounded"><button onClick={() => (i.quantity <= 1 ? remove(i.id) : setQty(i.id, i.quantity - 1))} className="px-2 py-1" aria-label="কমান"><Minus className="w-3 h-3" /></button><span className="px-2.5 font-bold text-xs">{bnDigits(i.quantity)}</span><button onClick={() => setQty(i.id, i.quantity + 1)} className="px-2 py-1" aria-label="বাড়ান"><Plus className="w-3 h-3" /></button></div><button onClick={() => remove(i.id)} className="text-destructive ml-auto" aria-label="মুছুন"><Trash2 className="w-4 h-4" /></button></div></div>
+                  <div className="flex-1 min-w-0"><div className="font-semibold text-sm line-clamp-2">{i.name}</div><div className="text-brand-dark font-bold text-sm mt-0.5">{i.is_freebie ? "ফ্রি" : taka(i.price)}</div><div className="mt-1.5 flex items-center gap-2"><div className="flex items-center border rounded"><button onClick={() => (i.quantity <= 1 ? remove(i.id) : setQty(i.id, i.quantity - 1))} className="px-2 py-1" aria-label="কমান"><Minus className="w-3 h-3" /></button><span className="px-2.5 font-bold text-xs">{bnDigits(i.quantity)}</span><button onClick={() => setQty(i.id, i.quantity + 1)} className="px-2 py-1" aria-label="বাড়ান"><Plus className="w-3 h-3" /></button></div><button onClick={() => remove(i.id)} className="text-destructive ml-auto" aria-label="মুছুন"><Trash2 className="w-4 h-4" /></button></div></div>
                 </div>
               ))}
             </div>
 
             <div className="border-t p-3 bg-muted/30">
-              <div className={`rounded-xl border px-3 py-2 ${delivery === 0 ? "border-emerald-200 bg-emerald-50/70" : "border-brand/15 bg-gradient-to-r from-brand-light/50 via-white to-amber-50/50"}`}>
-                <div className="flex items-center gap-2"><span className={`grid h-6 w-6 shrink-0 place-items-center rounded-lg ${delivery === 0 ? "bg-emerald-100 text-emerald-700" : "bg-white text-brand-dark shadow-sm"}`}>{delivery === 0 ? <Sparkles className="h-3 w-3" /> : <Truck className="h-3 w-3" />}</span><div className="min-w-0 flex-1"><div className="flex items-center justify-between gap-2 text-[10px] font-black leading-none"><span className={delivery === 0 ? "text-emerald-700" : "text-slate-800"}>{delivery === 0 ? "ডেলিভারি চার্জ ফ্রি 🎉" : `আর মাত্র ${taka(amountToFree)} টাকার পণ্য নিলে ডেলিভারি চার্জ ফ্রি`}</span><span className="shrink-0 text-brand-dark">{taka(subtotal)} / {taka(progressTarget)}</span></div><div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-slate-200/80 shadow-inner"><div className="h-full rounded-full bg-gradient-to-r from-brand via-emerald-500 to-emerald-400 shadow-[0_0_10px_rgba(16,185,129,.3)] transition-[width] duration-500 ease-out" style={{ width: `${progressPercent}%` }} /></div></div></div>
-              </div>
+              <div className="rounded-xl border border-brand/15 bg-brand-light/40 px-3 py-2 text-xs font-semibold text-brand-dark">সারাদেশে নির্ধারিত ডেলিভারি চার্জ: {taka(delivery)}</div>
               <div className="mt-2 space-y-1.5"><div className="flex justify-between text-xs"><span className="text-muted-foreground">সাবটোটাল</span><span className="font-bold">{taka(subtotal)}</span></div><div className="flex justify-between text-xs"><span className="text-muted-foreground">ডেলিভারি</span><span className={delivery === 0 ? "font-bold text-emerald-700" : "font-semibold"}>{delivery === 0 ? "ফ্রি" : taka(delivery)}</span></div><div className="flex justify-between font-black text-base pt-1.5 border-t"><span>মোট</span><span className="text-brand-dark">{taka(total)}</span></div></div>
               <button type="button" onClick={goToCheckout} className="mt-2 flex h-10 w-full items-center justify-center text-center bg-gradient-to-r from-brand to-brand-dark text-white rounded-lg font-extrabold text-base leading-none tracking-wide shadow-sm hover:shadow-md hover:opacity-95 transition active:scale-[.985]">অর্ডার করুন</button>
             </div>

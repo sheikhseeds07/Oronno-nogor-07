@@ -32,6 +32,7 @@ function ProductPage() {
   const { slug } = useParams({ from: "/product/$slug" });
   const navigate = useNavigate();
   const add = useCart((s) => s.add);
+  const cartItems = useCart((s) => s.items);
   const [qty, setQty] = useState(1);
   const [activeImg, setActiveImg] = useState(0);
   const [copied, setCopied] = useState(false);
@@ -47,6 +48,12 @@ function ProductPage() {
   });
 
   const price = p ? (p.sale_price ?? p.price) : 0;
+  const seedCategoryIds = ["8a87866b-6556-4320-92aa-18e72d5b57da", "8e74bf59-fc97-4992-9f10-f9e7f5808c32", "5edc0b7e-73c7-4380-863d-73b79347ab72", "dbc8403f-96ce-4496-9ff0-dde0b16d4c92"];
+  const isSeed = Boolean(p?.category_id && seedCategoryIds.includes(p.category_id));
+  const existingItem = p ? cartItems.find((item) => item.id === p.id) : undefined;
+  const hasFreeSeed = cartItems.some((item) => item.is_freebie);
+  const canTakeFree = isSeed && !hasFreeSeed && !existingItem;
+  const displayPrice = existingItem?.is_freebie || canTakeFree ? 0 : price;
   const oldPrice = p?.sale_price && p.sale_price < p.price ? p.price : null;
   const discount = oldPrice ? Math.round(((oldPrice - price) / oldPrice) * 100) : 0;
   const images: string[] = p?.images?.length ? p.images : ["/placeholder.svg"];
@@ -57,7 +64,7 @@ function ProductPage() {
     queryKey: ["related-products", p?.id, p?.category_id], enabled: !!p,
     queryFn: async () => {
       if (!p) return [] as Product[];
-      let query = supabase.from("products").select("id,name,slug,price,sale_price,images,stock,short_description,description").eq("is_active", true).eq("display_section", "home").neq("id", p.id);
+      let query = supabase.from("products").select("id,name,slug,price,sale_price,images,stock,category_id,short_description,description").eq("is_active", true).eq("display_section", "home").neq("id", p.id);
       if (p.category_id) query = query.eq("category_id", p.category_id);
       const { data, error } = await query.order("created_at", { ascending: false }).limit(4);
       if (error) throw error;
@@ -76,10 +83,11 @@ function ProductPage() {
   if (isLoading) return <SiteLayout><div className="container mx-auto px-3 py-10"><BrandLoader /></div></SiteLayout>;
   if (!p) return <SiteLayout><div className="container mx-auto px-3 py-10 text-center">পণ্য পাওয়া যায়নি</div></SiteLayout>;
 
-  const addToCart = () => { add({ id: p.id, name: p.name, slug: p.slug, price, image: images[0], stock: p.stock }, qty); trackAddToCart({ id: p.id, name: p.name, price, quantity: qty }); toastAddedToCart(p.name); };
+  const addToCart = () => { const selectedPrice = canTakeFree ? 0 : price; const selectedQty = canTakeFree ? 1 : qty; add({ id: p.id, name: p.name, slug: p.slug, price: selectedPrice, image: images[0], stock: p.stock, category_id: p.category_id, is_freebie: canTakeFree }, selectedQty); if (!canTakeFree) trackAddToCart({ id: p.id, name: p.name, price, quantity: selectedQty }); toastAddedToCart(p.name); };
   const buyNow = () => {
-    add({ id: p.id, name: p.name, slug: p.slug, price, image: images[0], stock: p.stock }, qty);
-    trackAddToCart({ id: p.id, name: p.name, price, quantity: qty });
+    const selectedPrice = canTakeFree ? 0 : price; const selectedQty = canTakeFree ? 1 : qty;
+    add({ id: p.id, name: p.name, slug: p.slug, price: selectedPrice, image: images[0], stock: p.stock, category_id: p.category_id, is_freebie: canTakeFree }, selectedQty);
+    if (!canTakeFree) trackAddToCart({ id: p.id, name: p.name, price, quantity: selectedQty });
     navigate({ to: "/checkout" });
   };
   const shareProduct = async () => { const url = window.location.href; try { if (navigator.share) await navigator.share({ title: p.name, text: "Sheikh Seeds-এর এই পণ্যটি দেখুন", url }); else { await navigator.clipboard.writeText(url); setCopied(true); window.setTimeout(() => setCopied(false), 1600); } } catch {} };
@@ -130,10 +138,10 @@ function ProductPage() {
             <div className="mb-1.5 flex flex-wrap items-center gap-1.5">{p.categories?.name && <span className="product-float rounded-full bg-brand-light/65 px-2 py-0.5 text-[9px] font-extrabold text-brand-dark">{p.categories.name}</span>}{p.stock > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-bold text-emerald-700"><span className="product-pulse h-1.5 w-1.5 rounded-full bg-emerald-500" /><BadgeCheck className="h-3 w-3" /> স্টকে আছে</span>}</div>
             <h1 className="text-[21px] font-extrabold leading-[1.25] tracking-[-.02em] text-foreground sm:text-[27px]">{p.name}</h1>
             {"sku" in p && p.sku && <div className="mt-1 text-[9px] font-medium text-muted-foreground">SKU: {String(p.sku)}</div>}
-            <div className="my-3 rounded-xl border border-brand/10 bg-gradient-to-r from-brand-light/50 via-brand-light/20 to-brand-light/5 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.8)] sm:my-3.5"><div className="flex items-end gap-2"><span className="text-[28px] font-black leading-none tracking-tight text-brand-dark sm:text-3xl">{taka(price)}</span>{oldPrice && <span className="mb-0.5 text-xs text-muted-foreground line-through">{taka(oldPrice)}</span>}{discount > 0 && <span className="product-pulse mb-0.5 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[9px] font-extrabold text-destructive">-{bnDigits(discount)}%</span>}</div>{oldPrice && <p className="mt-1 text-[9px] font-semibold text-brand-dark/70">আজকের বিশেষ মূল্য — সীমিত সময়ের অফার</p>}</div>
+            <div className="my-3 rounded-xl border border-brand/10 bg-gradient-to-r from-brand-light/50 via-brand-light/20 to-brand-light/5 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,.8)] sm:my-3.5"><div className="flex items-end gap-2"><span className="text-[28px] font-black leading-none tracking-tight text-brand-dark sm:text-3xl">{displayPrice === 0 ? "ফ্রি" : taka(displayPrice)}</span>{oldPrice && <span className="mb-0.5 text-xs text-muted-foreground line-through">{taka(oldPrice)}</span>}{discount > 0 && <span className="product-pulse mb-0.5 rounded-md bg-destructive/10 px-1.5 py-0.5 text-[9px] font-extrabold text-destructive">-{bnDigits(discount)}%</span>}</div>{oldPrice && <p className="mt-1 text-[9px] font-semibold text-brand-dark/70">আজকের বিশেষ মূল্য — সীমিত সময়ের অফার</p>}</div>
             {p.short_description && <p className="mb-3 text-[12px] leading-5 text-muted-foreground sm:text-[13px]">{p.short_description}</p>}
-            <div className="mb-3 flex items-center justify-between rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2 transition-all hover:border-brand/25 hover:bg-brand-light/20"><span className="text-[11px] font-bold">পরিমাণ</span><div className="flex items-center overflow-hidden rounded-md border border-brand/25 bg-white shadow-sm"><button onClick={() => setQty(Math.max(1, qty - 1))} className="flex h-8 w-8 items-center justify-center text-brand transition hover:bg-brand-light active:scale-90"><Minus className="h-3.5 w-3.5" /></button><span className="min-w-8 text-center text-xs font-extrabold text-brand-dark">{bnDigits(qty)}</span><button onClick={() => setQty(Math.min(Math.max(1, p.stock), qty + 1))} disabled={p.stock <= 0 || qty >= p.stock} className="flex h-8 w-8 items-center justify-center text-brand transition hover:bg-brand-light disabled:opacity-35 active:scale-90"><Plus className="h-3.5 w-3.5" /></button></div><span className="text-[9px] font-semibold text-muted-foreground">স্টক: {bnDigits(Math.max(0, p.stock))}</span></div>
-            <div className="grid grid-cols-2 gap-2"><button onClick={addToCart} disabled={p.stock <= 0} className="product-shine product-glow relative flex h-10 items-center justify-center gap-1 overflow-hidden rounded-lg border-2 border-brand bg-white px-2 text-[11px] font-extrabold text-brand-dark transition-all hover:-translate-y-0.5 hover:bg-brand-light disabled:opacity-45 active:scale-[.98] sm:text-xs"><ShoppingCart className="relative z-10 h-4 w-4" /><span className="relative z-10">কার্টে যোগ করুন</span></button><button onClick={buyNow} disabled={p.stock <= 0} className="product-shine relative flex h-10 items-center justify-center gap-1 overflow-hidden rounded-lg bg-gradient-to-r from-brand to-brand-dark px-2 text-[11px] font-extrabold text-white shadow-lg shadow-brand/20 transition-all hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-45 active:scale-[.98] sm:text-xs"><Zap className="relative z-10 h-4 w-4" /><span className="relative z-10">এখনই অর্ডার</span></button></div>
+            <div className="mb-3 flex items-center justify-between rounded-lg border border-border/70 bg-muted/20 px-2.5 py-2 transition-all hover:border-brand/25 hover:bg-brand-light/20"><span className="text-[11px] font-bold">পরিমাণ</span><div className="flex items-center overflow-hidden rounded-md border border-brand/25 bg-white shadow-sm"><button onClick={() => setQty(Math.max(1, qty - 1))} disabled={canTakeFree || Boolean(existingItem?.is_freebie)} className="flex h-8 w-8 items-center justify-center text-brand transition hover:bg-brand-light active:scale-90"><Minus className="h-3.5 w-3.5" /></button><span className="min-w-8 text-center text-xs font-extrabold text-brand-dark">{bnDigits(qty)}</span><button onClick={() => setQty(Math.min(Math.max(1, p.stock), qty + 1))} disabled={canTakeFree || Boolean(existingItem?.is_freebie) || p.stock <= 0 || qty >= p.stock} className="flex h-8 w-8 items-center justify-center text-brand transition hover:bg-brand-light disabled:opacity-35 active:scale-90"><Plus className="h-3.5 w-3.5" /></button></div><span className="text-[9px] font-semibold text-muted-foreground">স্টক: {bnDigits(Math.max(0, p.stock))}</span></div>
+            <div className="grid grid-cols-2 gap-2"><button onClick={addToCart} disabled={p.stock <= 0} className="product-shine product-glow relative flex h-10 items-center justify-center gap-1 overflow-hidden rounded-lg border-2 border-brand bg-white px-2 text-[11px] font-extrabold text-brand-dark transition-all hover:-translate-y-0.5 hover:bg-brand-light disabled:opacity-45 active:scale-[.98] sm:text-xs"><ShoppingCart className="relative z-10 h-4 w-4" /><span className="relative z-10">{existingItem?.is_freebie ? "কার্টে আছে" : canTakeFree ? "ফ্রিতে নিন" : "কার্টে যোগ করুন"}</span></button><button onClick={buyNow} disabled={p.stock <= 0} className="product-shine relative flex h-10 items-center justify-center gap-1 overflow-hidden rounded-lg bg-gradient-to-r from-brand to-brand-dark px-2 text-[11px] font-extrabold text-white shadow-lg shadow-brand/20 transition-all hover:-translate-y-0.5 hover:shadow-xl disabled:opacity-45 active:scale-[.98] sm:text-xs"><Zap className="relative z-10 h-4 w-4" /><span className="relative z-10">এখনই অর্ডার</span></button></div>
             <div className="mt-3 grid grid-cols-3 gap-1.5 sm:gap-2"><TrustItem icon={<Truck />} title="হোম ডেলিভারি" /><TrustItem icon={<ShieldCheck />} title="১০০% অরিজিনাল" /><TrustItem icon={<PackageCheck />} title="ক্যাশ অন ডেলিভারি" /></div>
           </div>
         </section>

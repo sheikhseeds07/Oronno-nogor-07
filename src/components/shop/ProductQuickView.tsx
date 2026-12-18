@@ -18,15 +18,22 @@ function isUuid(v: unknown) { return typeof v === "string" && /^[0-9a-f]{8}-[0-9
 
 export function ProductQuickView({ product, onClose }: { product: Product & { description?: string; short_description?: string }; onClose: () => void }) {
   const add = useCart(s => s.add);
+  const cartItems = useCart(s => s.items);
   const [activeSection, setActiveSection] = useState<Section>("desc");
   const price = product.sale_price ?? product.price;
+  const seedCategoryIds = ["8a87866b-6556-4320-92aa-18e72d5b57da", "8e74bf59-fc97-4992-9f10-f9e7f5808c32", "5edc0b7e-73c7-4380-863d-73b79347ab72", "dbc8403f-96ce-4496-9ff0-dde0b16d4c92"];
+  const isSeed = Boolean(product.category_id && seedCategoryIds.includes(product.category_id));
+  const existingItem = cartItems.find((item) => item.id === product.id);
+  const hasFreeSeed = cartItems.some((item) => item.is_freebie);
+  const canTakeFree = isSeed && !hasFreeSeed && !existingItem;
+  const displayPrice = existingItem?.is_freebie || canTakeFree ? 0 : price;
   const discount = product.sale_price ? Math.round(((product.price - product.sale_price) / product.price) * 100) : 0;
   const img = product.images?.[0] || "/placeholder.svg";
   const isVideoMedia = (src: string) => /\.(mp4|webm|ogg|mov|m4v)(?:$|[?#])/i.test(src);
   const reviewsQ = useQuery({ queryKey:["quick-view-review-count",product.id], enabled:isUuid(product.id), staleTime: 5 * 60_000, queryFn:async()=>{ const {count}=await db.from("product_reviews").select("id",{count:"exact",head:true}).eq("product_id",product.id).eq("status","approved"); return count??0; } });
   const questionsQ = useQuery({ queryKey:["quick-view-question-count",product.id], enabled:isUuid(product.id), staleTime: 5 * 60_000, queryFn:async()=>{ const {count}=await db.from("product_questions").select("id",{count:"exact",head:true}).eq("product_id",product.id).eq("status","approved"); return count??0; } });
 
-  const addItem=()=>{ add({id:product.id,name:product.name,slug:product.slug,price,image:img,stock:product.stock},1); trackAddToCart({id:product.id,name:product.name,price,quantity:1}); };
+  const addItem=()=>{ add({id:product.id,name:product.name,slug:product.slug,price:canTakeFree?0:price,image:img,stock:product.stock,category_id:product.category_id,is_freebie:canTakeFree},1); if(!canTakeFree) trackAddToCart({id:product.id,name:product.name,price,quantity:1}); };
   const handleAdd=()=>{ addItem(); toastAddedToCart(product.name); onClose(); };
   useEffect(()=>{ const old=document.body.style.overflow; document.body.style.overflow="hidden"; trackViewContent({id:product.id,name:product.name,price}); return()=>{document.body.style.overflow=old;}; },[product.id,product.name,price]);
 
@@ -67,7 +74,7 @@ export function ProductQuickView({ product, onClose }: { product: Product & { de
           </div>
 
           <div className="mt-0.5 flex items-center justify-center gap-2">
-            <span className="text-[23px] font-black tracking-tight text-brand-dark">{taka(price)}</span>
+            <span className="text-[23px] font-black tracking-tight text-brand-dark">{displayPrice === 0 ? "ফ্রি" : taka(displayPrice)}</span>
             {product.sale_price&&<span className="text-[10px] font-semibold text-muted-foreground line-through">{taka(product.price)}</span>}
             {discount>0&&<span className="bg-destructive/10 px-1.5 py-0.5 text-[9px] font-black text-destructive">{discount}% ছাড়</span>}
           </div>
@@ -79,7 +86,7 @@ export function ProductQuickView({ product, onClose }: { product: Product & { de
             <span className="text-[9px] font-semibold text-muted-foreground">{product.stock>0?"দ্রুত ডেলিভারি":"শীঘ্রই আসছে"}</span>
           </div>
 
-          <button onClick={handleAdd} disabled={product.stock<=0} className="group mx-auto mt-1.5 flex w-full max-w-[590px] items-center justify-center gap-1.5 overflow-hidden bg-brand py-2.5 text-xs font-black text-white shadow-[0_10px_24px_rgba(34,139,79,.22)] transition-all duration-300 hover:bg-brand-dark hover:shadow-[0_14px_30px_rgba(34,139,79,.28)] active:scale-[.99] disabled:opacity-50"><span className="absolute -translate-x-[140%] opacity-0 transition-all duration-700 group-hover:translate-x-[140%] group-hover:opacity-100 h-20 w-12 rotate-12 bg-white/20"/><ShoppingCart className="h-4 w-4 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"/>কার্টে যোগ করুন</button>
+          <button onClick={handleAdd} disabled={product.stock<=0 || Boolean(existingItem?.is_freebie)} className="group mx-auto mt-1.5 flex w-full max-w-[590px] items-center justify-center gap-1.5 overflow-hidden bg-brand py-2.5 text-xs font-black text-white shadow-[0_10px_24px_rgba(34,139,79,.22)] transition-all duration-300 hover:bg-brand-dark hover:shadow-[0_14px_30px_rgba(34,139,79,.28)] active:scale-[.99] disabled:opacity-50"><span className="absolute -translate-x-[140%] opacity-0 transition-all duration-700 group-hover:translate-x-[140%] group-hover:opacity-100 h-20 w-12 rotate-12 bg-white/20"/><ShoppingCart className="h-4 w-4 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110"/>{existingItem?.is_freebie ? "কার্টে আছে" : canTakeFree ? "ফ্রিতে নিন" : "কার্টে যোগ করুন"}</button>
 
           <Link to="/product/$slug" params={{slug:product.slug}} onClick={onClose} className="mx-auto mt-1.5 flex w-fit items-center gap-1 text-[10px] font-extrabold text-brand-dark underline underline-offset-4 transition-colors hover:text-brand hover:no-underline">সম্পূর্ণ পণ্য পেজ দেখুন <ChevronRight className="h-3 w-3"/></Link>
         </div>}
