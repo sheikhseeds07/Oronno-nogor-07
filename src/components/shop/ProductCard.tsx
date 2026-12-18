@@ -176,7 +176,7 @@ export const ProductCard = memo(function ProductCard({ p, priority = false }: { 
                 className={`group/cart relative flex h-10 w-full items-center justify-center gap-2 overflow-hidden rounded-xl border text-[13px] font-black tracking-normal transition-all duration-300 active:scale-[.975] disabled:cursor-not-allowed disabled:opacity-45 sm:h-10 sm:text-sm ${justAdded
                   ? "border-emerald-700 bg-gradient-to-r from-emerald-700 to-emerald-800 text-white shadow-[0_7px_18px_-9px_rgba(4,80,48,.8)]"
                   : price === 0
-                    ? "border-orange-300 bg-gradient-to-r from-orange-400 via-rose-500 to-fuchsia-600 text-white shadow-[0_7px_20px_-8px_rgba(225,75,90,.75)] hover:-translate-y-0.5 hover:border-rose-400 hover:shadow-[0_11px_24px_-9px_rgba(225,75,90,.8)]"
+                    ? "border-emerald-800 bg-gradient-to-r from-emerald-700 via-emerald-700 to-green-800 text-white shadow-[0_6px_16px_-10px_rgba(6,78,59,.65)] hover:-translate-y-0.5 hover:border-emerald-700 hover:shadow-[0_10px_22px_-10px_rgba(6,78,59,.7)]"
                     : "border-emerald-800/70 bg-gradient-to-r from-emerald-700 via-emerald-700 to-emerald-900 text-white shadow-[0_6px_16px_-10px_rgba(4,80,48,.9)] hover:-translate-y-0.5 hover:border-emerald-700 hover:shadow-[0_10px_22px_-10px_rgba(4,80,48,.9)]"
                 }`}
               >
