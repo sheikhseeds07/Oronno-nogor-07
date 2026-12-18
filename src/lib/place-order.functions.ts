@@ -120,7 +120,7 @@ async function assertCustomerNotBlocked(phone: string, deviceId: string | null) 
 }
 
 async function assertMinimumHomeOrder(items: Array<{ price: number; quantity: number; is_freebie?: boolean }>) {
-  if (items.filter((item) => item.is_freebie).reduce((sum, item) => sum + item.quantity, 0) === 1 && items.filter((item) => !item.is_freebie).reduce((sum, item) => sum + item.price * item.quantity, 0) === 0) return;
+  if (items.length === 1 && items[0].is_freebie === true && items[0].quantity === 1) return;
   const { data, error } = await supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10);
   if (error) throw new Error("ন্যূনতম অর্ডার সেটিংস যাচাই করা যায়নি");
   const rows = Array.isArray(data) ? data : [];
@@ -701,7 +701,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
       }
     }
     const freebieCount = orderItems.filter((item) => item.is_freebie).reduce((sum, item) => sum + item.quantity, 0);
-    const onlyFreeSeed = isShopCheckout && freebieCount === 1 && checkedSubtotal === 0;
+    const onlyFreeSeed = isShopCheckout && orderItems.length === 1 && freebieCount === 1 && orderItems[0].is_freebie === true && orderItems[0].quantity === 1 && checkedSubtotal === 0;
     if (minimumEnabled && minimumOrder > 0 && !onlyFreeSeed && checkedSubtotal < minimumOrder) {
       const remaining = Math.ceil(minimumOrder - checkedSubtotal);
       throw new Error(`ন্যূনতম অর্ডার ৳${minimumOrder}। আরও ৳${remaining} টাকার পণ্য যোগ করুন।`);
