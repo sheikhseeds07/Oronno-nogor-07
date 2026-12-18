@@ -170,24 +170,16 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
 
       <section className="spice-section rounded-2xl px-3 py-3 sm:px-4 sm:py-4">
         <h2 className="mb-2 text-center text-base font-black text-[#542b1a] sm:text-lg">এই প্যাকেজ দিয়ে যা যা মসলা তৈরি করতে পারবেন</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[12px] leading-[1.65] text-[#49372c] sm:text-[13px]">
-          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">অল-ইন-ওয়ান শাহী গরম মসলা:</strong> গরু, খাসি ও মুরগিসহ যেকোনো মাংসের রান্নায় ব্যবহারযোগ্য।</div>
-          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">বিরিয়ানি, কাচ্চি, রোস্ট, কোরমা ও রেজালা:</strong> প্রতিটির আলাদা মসলা তৈরির নিয়ম ও রান্নার রেসিপি।</div>
-          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">চটপটি, হালিম ও ফ্রাইড চিকেন:</strong> প্রতিটির জন্য আলাদা স্পেশাল মসলা ও রান্নার রেসিপি।</div>
-          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">মেজবানী ও কালাভুনা:</strong> মসলা প্রস্তুত ও রান্নার রেসিপি—বাবুর্চির গাইডলাইনে।</div>
-          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">মাছ ও সবজি:</strong> আলাদা মসলা তৈরির পদ্ধতি, অভিজ্ঞ শেফদের পরামর্শে।</div>
-          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">রান্নার গুরুত্বপূর্ণ টিপস:</strong> প্রতিটি আইটেমের জন্য প্রয়োজনীয় কৌশল ও পরামর্শ।</div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[15px] leading-[1.8] text-[#49372c] sm:text-base">
+          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">অল-ইন-ওয়ান শাহী গরম মসলা:</strong> গরু, খাসি ও মুরগিসহ যেকোনো মাংসের রান্নায় ব্যবহার করতে পারবেন।</div>
+          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">বিরিয়ানি, কাচ্চি, রোস্ট, কোরমা ও রেজালা:</strong> প্রতিটি আইটেমের জন্য থাকছে আলাদা মসলা তৈরির নিয়ম ও বিস্তারিত রান্নার রেসিপি।</div>
+          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">চটপটি, হালিম ও ফ্রাইড চিকেন:</strong> প্রতিটির জন্য আলাদা স্পেশাল মসলা তৈরি এবং রান্নার পূর্ণাঙ্গ রেসিপি পাবেন।</div>
+          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">মেজবানী ও কালাভুনা:</strong> বাবুর্চির সরাসরি গাইডলাইনে মসলা প্রস্তুত থেকে রান্নার সম্পূর্ণ পদ্ধতি জানতে পারবেন।</div>
+          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">মাছ ও সবজি:</strong> মাছ ও সবজির জন্য আলাদা মসলা তৈরির পদ্ধতি এবং অভিজ্ঞ শেফদের পরামর্শ থাকছে।</div>
+          <div className="rounded-lg bg-[#fffaf1] px-3 py-2"><strong className="text-[#783b22]">রান্নার গুরুত্বপূর্ণ টিপস:</strong> প্রতিটি রেসিপি সহজ ও সুস্বাদু করতে প্রয়োজনীয় কৌশল, পরামর্শ ও বিশেষ টিপস পাবেন।</div>
         </div>
-        <div className="mt-2 rounded-lg border border-[#e8d8c5] bg-[#f8efe3] px-3 py-2 text-[12px] leading-[1.65] text-[#65402c]"><strong>পণ্য দেখে নেওয়ার সুযোগ:</strong> প্রতিটি আইটেম যাচাই করে নিন। পছন্দ না হলে শুধু ডেলিভারি খরচ দিয়ে রিটার্ন করতে পারবেন।</div>
-        <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px] font-bold text-[#65402c]">
-          <span className="rounded-full bg-[#f0e6d9] px-2.5 py-1">২০ ধরনের গোটা মসলা</span>
-          <span className="rounded-full bg-[#f0e6d9] px-2.5 py-1">মোট ৫৩০ গ্রাম</span>
-          <span className="rounded-full bg-[#f0e6d9] px-2.5 py-1">১৩ ধরনের ম্যানুয়েল</span>
-          <span className="rounded-full bg-[#f0e6d9] px-2.5 py-1">ফ্রি ডেলিভারি</span>
-          <span className="rounded-full bg-[#f0e6d9] px-2.5 py-1">ক্যাশ অন ডেলিভারি</span>
-          <span className="rounded-full bg-[#f0e6d9] px-2.5 py-1">শেফদের তত্ত্বাবধানে</span>
-        </div>
-        <div className="mt-2 text-center"><button type="button" onClick={goOrder} className="rounded-xl bg-[#873a1e] px-5 py-2 text-xs font-black text-white shadow-sm">এখনই অর্ডার কনফার্ম করুন</button></div>
+        <div className="mt-2 rounded-lg border border-[#e8d8c5] bg-[#f8efe3] px-3 py-2 text-[15px] leading-[1.8] text-[#65402c]"><strong>পণ্য দেখে নেওয়ার সুযোগ:</strong> ডেলিভারির সময় প্রতিটি আইটেম ভালোভাবে যাচাই করে নিন। পছন্দ না হলে শুধু ডেলিভারি খরচ দিয়ে পণ্য রিটার্ন করতে পারবেন।</div>
+        <div className="mt-3 text-center"><button type="button" onClick={goOrder} className="rounded-xl bg-[#873a1e] px-6 py-3 text-base font-bold text-white shadow-sm">এখনই অর্ডার কনফার্ম করুন</button></div>
       </section>
 
       {variant !== "spice" && (<section className="space-y-3"><div className="text-center"><div className="text-xs font-black uppercase tracking-widest" style={{ color: theme }}>{C.reviews_kicker || "কাস্টমার ফিডব্যাক"}</div><h2 className="text-2xl font-black">{C.reviews_title || "ক্রেতারা যা বলছেন"}</h2></div><div className="grid md:grid-cols-3 gap-3">{reviews.map((r, i) => <article key={i} className="bg-white border rounded-2xl p-4"><div className="flex gap-1 text-amber-400">{Array.from({ length: Math.max(1, Math.min(5, Number(r.rating) || 5)) }).map((_, j) => <Star key={j} className="w-4 h-4 fill-current"/>)}</div><p className="text-sm leading-relaxed mt-3 text-slate-600">“{r.text}”</p><div className="font-bold text-sm mt-3">{r.name}</div></article>)}</div></section>)}
