@@ -43,7 +43,7 @@ const SPICE_LANDING_STYLE = `
 `;
 
 export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
-  const variant = "spice" as const;
+  const variant: string = ["spice"][0] || "spice";
   const navigate = useNavigate();
   const runPlaceOrder = useServerFn(placeLandingOrder);
   const [selected, setSelected] = useState(0);
