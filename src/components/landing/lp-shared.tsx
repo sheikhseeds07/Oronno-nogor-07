@@ -78,14 +78,14 @@ export function LpPackageSelector({ packages, selected, onSelect, themeColor, ti
 }
 
 export function LpFloatingCta({ formInView, formId, submitting, total, subtotal, regular, productName, ctaText, themeColor, onScrollToOrder }: { formInView: boolean; formId: string; submitting: boolean; total: number; subtotal: number; regular?: number | null; productName: string; ctaText: string; themeColor: string; onScrollToOrder: () => void }) {
-  return <div style={{ marginBottom: 0, bottom: 0 }} className={`fixed bottom-0 left-0 right-0 z-40 transition-all duration-300 ${formInView ? "bg-transparent px-3 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+2px)] pointer-events-none" : "bg-white/95 backdrop-blur border-t border-emerald-100 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2px)]"}`}>
+  return <div style={{ marginBottom: 0, bottom: 0 }} className={`lp-floating-cta fixed bottom-0 left-0 right-0 z-40 transition-all duration-300 ${formInView ? "lp-floating-cta--confirm bg-transparent px-3 pt-1 pb-[calc(env(safe-area-inset-bottom,0px)+2px)] pointer-events-none" : "lp-floating-cta--offer bg-white/95 backdrop-blur border-t border-emerald-100 px-3 pt-2 pb-[calc(env(safe-area-inset-bottom,0px)+2px)]"}`}>
     <div className="container mx-auto max-w-2xl">
       {!formInView ? <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
         <div className="leading-tight min-w-0">
           <div className="text-[11px] font-bold leading-tight text-slate-900 break-words" style={{ overflowWrap: "anywhere", whiteSpace: "normal" }}>{productName}</div>
           <div className="flex items-baseline gap-1.5">{regular && regular > subtotal && <span className="text-[12px] line-through text-slate-400">{bnTaka(regular)}</span>}<span className="font-extrabold text-[17px]" style={{ color: themeColor }}>{bnTaka(subtotal)}</span></div>
         </div>
-        <button onClick={onScrollToOrder} style={{ background: themeColor }} className="lp-pulse shrink-0 text-white px-6 py-3 rounded-xl font-extrabold text-[15px] flex items-center justify-center gap-2 transition hover:brightness-95"><ShoppingCart className="w-[18px] h-[18px]" />{ctaText}</button>
+        <button onClick={onScrollToOrder} style={{ background: themeColor }} className="lp-floating-offer-button lp-pulse shrink-0 text-white px-6 py-3 rounded-xl font-extrabold text-[15px] flex items-center justify-center gap-2 transition hover:brightness-95"><ShoppingCart className="w-[18px] h-[18px]" />{ctaText}</button>
       </div> : <div className="pointer-events-auto">
         <button type="submit" form={formId} disabled={submitting} className="lp-confirm-cta"><ShieldCheck className="w-[18px] h-[18px]" />{submitting ? "অর্ডার হচ্ছে..." : <>অর্ডার টি কনফার্ম করুন <span className="lp-confirm-amount">{taka(total)}</span></>}</button>
       </div>}
