@@ -1,10 +1,7 @@
 export type DeliveryRule = { id: string; min_order: number; fee: number };
 
 export const DEFAULT_DELIVERY_RULES: DeliveryRule[] = [
-  { id: "delivery-0", min_order: 0, fee: 120 },
-  { id: "delivery-200", min_order: 200, fee: 70 },
-  { id: "delivery-300", min_order: 300, fee: 50 },
-  { id: "delivery-800", min_order: 800, fee: 0 },
+  { id: "delivery-fixed", min_order: 0, fee: 150 },
 ];
 
 export function normalizeDeliveryRules(list?: unknown): DeliveryRule[] {
