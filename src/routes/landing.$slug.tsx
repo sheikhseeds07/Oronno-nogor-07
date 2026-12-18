@@ -14,6 +14,7 @@ const LEGACY_SLUGS = new Set(["seeds-combo-24"]);
 const LazyLegacyLandingPage = lazy(() => import("@/components/landing/LegacyLandingPage").then((m) => ({ default: m.LegacyLandingPage })));
 const LazyCleanLandingPage = lazy(() => import("@/components/landing/CleanLandingPage").then((m) => ({ default: m.CleanLandingPage })));
 const LazyProfessionalLandingPage = lazy(() => import("@/components/landing/ProfessionalLandingPage").then((m) => ({ default: m.ProfessionalLandingPage })));
+const LazyShahiGotaMoshlaLandingPage = lazy(() => import("@/components/landing/ShahiGotaMoshlaLandingPage").then((m) => ({ default: m.ShahiGotaMoshlaLandingPage })));
 const LazyProductStyleLandingPage = lazy(() => import("@/components/landing/ProductStyleLandingPage").then((m) => ({ default: m.ProductStyleLandingPage })));
 const LazyAllProductLandingPage = lazy(() => import("@/components/landing/AllProductLandingPage").then((m) => ({ default: m.AllProductLandingPage })));
 const LazyMethiMixLandingPage = lazy(() => import("@/components/landing/MethiMixLandingPage").then((m) => ({ default: m.MethiMixLandingPage })));
@@ -186,6 +187,7 @@ const isKaralaStyle = (slug: string) => landingBaseSlug(slug) === "karala";
 
 function LandingPage() {
   const { slug } = useParams({ from: "/landing/$slug" });
+  if (slug === "shahi-gota-moshla") return <LandingTemplateBoundary><LazyShahiGotaMoshlaLandingPage slug={slug} /></LandingTemplateBoundary>;
   if (slug === "methi-mix") return <LandingTemplateBoundary><LazyMethiMixLandingPage slug={slug} /></LandingTemplateBoundary>;
   return <LandingPageTemplate slug={slug} />;
 }
