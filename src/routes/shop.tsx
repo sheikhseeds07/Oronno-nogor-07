@@ -137,27 +137,16 @@ function Shop() {
 
       <main className="container mx-auto px-2.5 py-2.5 sm:px-4 sm:py-4 pb-5">
         <section className="mb-3 sm:mb-4">
-          <div className="relative overflow-hidden rounded-2xl border border-[#ead9a8] bg-[linear-gradient(120deg,#fff9e9_0%,#fffdf7_55%,#f4f7ed_100%)] px-4 py-2 shadow-[0_8px_24px_-19px_rgba(91,75,31,.38)] sm:px-5 sm:py-2.5">
-            <div className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-amber-200/35 blur-2xl" />
-            <div className="relative">
-              <div className="mb-1.5 flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#245b42] text-white shadow-sm shadow-emerald-900/15">
-                  <ShoppingBag className="h-[17px] w-[17px]" />
-                </span>
-                <div>
-                  <h1 className="font-['Noto_Serif_Bengali','Hind_Siliguri',serif] text-[19px] font-black leading-tight tracking-[-.035em] text-emerald-950 sm:text-[21px]">বিশেষ কেনাকাটার উপহার</h1>
+          <div className="relative overflow-hidden rounded-2xl border border-emerald-100 bg-white px-3.5 py-3 shadow-[0_5px_18px_-14px_rgba(15,65,39,.28)] sm:px-4 sm:py-3.5">
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-1 bg-gradient-to-b from-emerald-700 to-[#c6a45a]" />
+            <div className="relative flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-800 ring-1 ring-emerald-100"><Gift className="h-[18px] w-[18px]" /></span>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <h1 className="font-['Noto_Serif_Bengali','Hind_Siliguri',serif] text-[16px] font-black leading-tight tracking-[-.02em] text-emerald-950 sm:text-[17px]">বিশেষ কেনাকাটার উপহার</h1>
+                  <span className="rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-extrabold text-white">১ প্যাকেট ফ্রি</span>
                 </div>
-              </div>
-              <div className="space-y-1.5 font-['Noto_Serif_Bengali','Hind_Siliguri','Noto_Sans_Bengali',serif]">
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9e2c9] text-[12px] font-black text-[#31563e]">১</span>
-                  <p className="text-[15px] font-bold leading-[1.55] text-[#343b32] sm:text-[16px]"><strong className="font-black text-[#28543b]">৳৫০০ বা তার বেশি কেনাকাটায়</strong> ডেলিভারি চার্জ ফ্রি, সঙ্গে ১ প্যাকেট বীজ উপহার।</p>
-                </div>
-                <div className="ml-9 border-t border-[#eadfbe]" />
-                <div className="flex items-start gap-3">
-                  <span className="mt-0.5 flex h-6 min-w-6 items-center justify-center rounded-full bg-[#e9e2c9] text-[12px] font-black text-[#31563e]">২</span>
-                  <p className="text-[15px] font-bold leading-[1.55] text-[#343b32] sm:text-[16px]"><strong className="font-black text-[#28543b]">৳১,০০০ বা তার বেশি কেনাকাটায়</strong> ডেলিভারি চার্জ ফ্রি, সঙ্গে ২ প্যাকেট বীজ উপহার।</p>
-                </div>
+                <p className="mt-1 text-[12px] font-semibold leading-[1.55] text-slate-600 sm:text-[13px]">পছন্দের একটি বীজের প্যাকেট ৳০-তে নিন। শুধু ডেলিভারি চার্জ প্রযোজ্য; এরপর অন্য বীজ স্বাভাবিক দামে।</p>
               </div>
             </div>
           </div>
