@@ -23,7 +23,7 @@ const HERO_BANNERS = [
 ] as unknown as HomeData["banners"];
 
 const FALLBACK_HOME: HomeData = { banners: HERO_BANNERS, categories: [], subcategories: [], products: [] };
-const HOME_CACHE_KEY = "oronno-home-data-v3";
+const HOME_CACHE_KEY = "oronno-home-data-v4";
 
 function getCachedHomeData(): HomeData {
   if (typeof window === "undefined") return FALLBACK_HOME;
@@ -43,7 +43,7 @@ function getCachedHomeData(): HomeData {
 }
 
 const homeQueryOptions = queryOptions({
-  queryKey: ["home-data-v1"],
+  queryKey: ["home-data-v2"],
   queryFn: getHomeData,
   enabled: typeof window !== "undefined",
   placeholderData: getCachedHomeData,
@@ -51,7 +51,7 @@ const homeQueryOptions = queryOptions({
   staleTime: 5 * 60_000,
   gcTime: 30 * 60_000,
   retry: 1,
-  refetchOnMount: false,
+  refetchOnMount: true,
   refetchOnWindowFocus: false,
   refetchOnReconnect: true,
 });
