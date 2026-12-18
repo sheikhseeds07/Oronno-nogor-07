@@ -47,12 +47,6 @@ const SPICE_LANDING_STYLE = `
 .spice-page .spice-ingredient{background:#fffaf2;border:1px solid #ead9c3;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
 .spice-page .spice-recipe{background:rgba(255,250,241,.94);border:1px solid #ead9c3;border-radius:16px;padding:14px;text-align:center}
 @keyframes spiceFade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-.spice-page .spice-marquee{display:flex;width:max-content;animation:spiceMarquee 34s linear infinite;will-change:transform}
-.spice-page .spice-marquee:hover{animation-play-state:paused}
-.spice-page .spice-marquee-track{display:flex;align-items:center;gap:10px;padding-right:10px}
-.spice-page .spice-marquee-item{white-space:nowrap;border:1px solid #ead9c3;background:#fffaf2;color:#6e3b24;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700}
-@keyframes spiceMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.spice-page .spice-marquee{animation:none}}
 
 @media(max-width:640px){.spice-page .spice-hero{border-radius:24px}.spice-page main{padding-left:12px;padding-right:12px}.spice-page .spice-ingredient{font-size:13px;padding:9px 10px}}
 `;
