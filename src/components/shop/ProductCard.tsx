@@ -95,9 +95,8 @@ export const ProductCard = memo(function ProductCard({ p, priority = false }: { 
   const cartItems = useCart((s) => s.items);
   const seedCategoryIds = ["8a87866b-6556-4320-92aa-18e72d5b57da", "8e74bf59-fc97-4992-9f10-f9e7f5808c32", "5edc0b7e-73c7-4380-863d-73b79347ab72", "dbc8403f-96ce-4496-9ff0-dde0b16d4c92"];
   const isSeed = Boolean(p.category_id && seedCategoryIds.includes(p.category_id));
-  const paidSubtotal = cartItems.filter((item) => !item.is_freebie).reduce((sum, item) => sum + item.price * item.quantity, 0);
-  const freeLimit = paidSubtotal >= 1000 ? 2 : paidSubtotal >= 500 ? 1 : 0;
   const freeCount = cartItems.filter((item) => item.is_freebie).reduce((sum, item) => sum + item.quantity, 0);
+  const hasFreeSeed = freeCount > 0;
   const setQty = useCart((s) => s.setQty);
   const remove = useCart((s) => s.remove);
   const inCart = useCart((s) => s.items.find((i) => i.id === p.id));
@@ -105,7 +104,7 @@ export const ProductCard = memo(function ProductCard({ p, priority = false }: { 
   const [justAdded, setJustAdded] = useState(false);
   const imageRef = useRef<HTMLButtonElement | null>(null);
   const regularPrice = p.sale_price ?? p.price;
-  const canTakeFree = isSeed && (inCart?.is_freebie || (!inCart && freeLimit > freeCount));
+  const canTakeFree = isSeed && !hasFreeSeed && !inCart;
   const price = inCart?.is_freebie || canTakeFree ? 0 : regularPrice;
   const discount = p.sale_price ? Math.round(((p.price - p.sale_price) / p.price) * 100) : 0;
   const img = p.images?.[0] || "/placeholder.svg";
@@ -168,7 +167,7 @@ export const ProductCard = memo(function ProductCard({ p, priority = false }: { 
               <div className="flex h-9 items-center justify-between overflow-hidden rounded-xl border-2 border-brand bg-brand/5 shadow-[0_3px_10px_-7px_rgba(20,83,45,.55)]">
                 <button onClick={() => (inCart.quantity <= 1 ? remove(p.id) : setQty(p.id, inCart.quantity - 1))} className="flex h-full w-9 items-center justify-center text-brand transition-colors hover:bg-brand-light/70 active:scale-90" aria-label="কমান"><Minus className="h-3.5 w-3.5" /></button>
                 <span className="text-xs font-extrabold text-brand-dark">{bnDigits(inCart.quantity)}</span>
-                <button disabled={Boolean(inCart.is_freebie && freeCount >= freeLimit)} onClick={() => setQty(p.id, Math.min(inCart.quantity + 1, p.stock || 999))} className="flex h-full w-9 items-center justify-center text-brand transition-colors hover:bg-brand-light/70 active:scale-90" aria-label="বাড়ান"><Plus className="h-3.5 w-3.5" /></button>
+                <button disabled={Boolean(inCart.is_freebie)} onClick={() => setQty(p.id, Math.min(inCart.quantity + 1, p.stock || 999))} className="flex h-full w-9 items-center justify-center text-brand transition-colors hover:bg-brand-light/70 active:scale-90" aria-label="বাড়ান"><Plus className="h-3.5 w-3.5" /></button>
               </div>
             ) : (
               <button
