@@ -94,6 +94,7 @@ export const ProductCard = memo(function ProductCard({ p, priority = false }: { 
   const add = useCart((s) => s.add);
   const cartItems = useCart((s) => s.items);
   const seedCategoryIds = ["8a87866b-6556-4320-92aa-18e72d5b57da", "8e74bf59-fc97-4992-9f10-f9e7f5808c32", "5edc0b7e-73c7-4380-863d-73b79347ab72", "dbc8403f-96ce-4496-9ff0-dde0b16d4c92"];
+  const isFreeOfferExcluded = p.id === "4e66b185-981a-4a9d-b23f-23ec18a77c21";
   const isSeed = Boolean(p.category_id && seedCategoryIds.includes(p.category_id));
   const freeCount = cartItems.filter((item) => item.is_freebie).reduce((sum, item) => sum + item.quantity, 0);
   const hasFreeSeed = freeCount > 0;
@@ -104,8 +105,8 @@ export const ProductCard = memo(function ProductCard({ p, priority = false }: { 
   const [justAdded, setJustAdded] = useState(false);
   const imageRef = useRef<HTMLButtonElement | null>(null);
   const regularPrice = p.sale_price ?? p.price;
-  const canTakeFree = isSeed && !hasFreeSeed && !inCart;
-  const price = inCart?.is_freebie || canTakeFree ? 0 : regularPrice;
+  const canTakeFree = isSeed && !isFreeOfferExcluded && !hasFreeSeed && !inCart;
+  const price = !isFreeOfferExcluded && (inCart?.is_freebie || canTakeFree) ? 0 : regularPrice;
   const discount = p.sale_price ? Math.round(((p.price - p.sale_price) / p.price) * 100) : 0;
   const img = p.images?.[0] || "/placeholder.svg";
   const isVideoMedia = (src: string) => /\.(mp4|webm|ogg|mov|m4v)(?:$|[?#])/i.test(src);
