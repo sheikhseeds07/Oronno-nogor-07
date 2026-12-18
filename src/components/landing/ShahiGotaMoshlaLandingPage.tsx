@@ -129,7 +129,7 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
         </div>
         <p className="mt-1 text-xs font-semibold text-[#876448]">সারা বাংলাদেশে ক্যাশ অন ডেলিভারি</p>
         <p className="mx-auto mt-3 max-w-3xl text-sm font-bold leading-6 text-[#382417] sm:text-base">
-          সাথে থাকছে অভিজ্ঞ বাবুর্চিদের মতো করে রান্নার জন্য <strong>১৩ ধরনের মসলা তৈরির পূর্ণাঙ্গ ইউজার ম্যানুয়েল</strong>—শাহী গরম মসলা, মেজবানী, কালাভুনা, মাছ ও সবজি, কোরমা, রোস্ট, রেজালা, চটপটি, হালিম, বিরিয়ানি, কাচ্চি, ফ্রাইড চিকেনসহ আরও।
+          সাথে থাকছে অভিজ্ঞ বাবুর্চিদের মতো করে রান্নার জন্য <strong>১৩ ধরনের মসলা তৈরির পূর্ণাঙ্গ ইউজার ম্যানুয়েল</strong>—শাহী গরম মসলা, মেজবানী মসলা, কালাভুনা, মাছের মসলা, সবজির মসলা, কোরমা, রোস্ট, রেজালা, চটপটি, হালিম, বিরিয়ানি, কাচ্চি ও ফ্রাইড চিকেন।
         </p>
         <div className="mt-3 flex flex-wrap justify-center gap-2">
           <button type="button" onClick={goOrder} className="rounded-xl bg-[#873a1e] px-5 py-2.5 text-sm font-black text-white shadow-sm">এখনই অর্ডার করুন</button>
