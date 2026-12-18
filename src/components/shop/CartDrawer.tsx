@@ -22,7 +22,6 @@ export function CartDrawer({ open, onClose }: { open: boolean; onClose: () => vo
     ? (Number.isFinite(configuredMinimumHomeOrder) ? Math.max(0, Math.floor(configuredMinimumHomeOrder)) : 200)
     : 0;
   const [minimumOpen, setMinimumOpen] = useState(false);
-  const isHome = typeof window !== "undefined" && window.location.pathname === "/";
   const hasOnlyFreeSeed = items.some((item) => item.is_freebie) && subtotal === 0;
   const amountRemaining = Math.max(0, minimumHomeOrder - subtotal);
   const delivery = Math.max(0, Math.floor(Number(settings.shop_fixed_delivery_fee ?? 150)));
