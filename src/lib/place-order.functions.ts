@@ -747,13 +747,24 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
 
   const { data: page, error: pageError } = await supabaseAdmin
     .from("landing_pages")
-    .select("product_id,sale_price,regular_price,main_delivery_fee,addons,products(name,price,sale_price)")
+    .select("product_id,sale_price,regular_price,main_delivery_fee,addons")
     .eq("slug", data.landing_slug)
     .eq("is_published", true)
     .maybeSingle();
   if (pageError || !page) throw new Error("ল্যান্ডিং পেজের অফারটি পাওয়া যায়নি");
 
-  const product = Array.isArray(page.products) ? page.products[0] : page.products;
+  // Resolve the linked catalog product directly by its FK. This avoids a
+  // nullable nested PostgREST relation silently hiding a valid landing offer.
+  let product: { id: string; name: string; price: number | string; sale_price: number | string | null; is_active: boolean } | null = null;
+  if (page.product_id) {
+    const { data: productRow, error: productError } = await supabaseAdmin
+      .from("products")
+      .select("id,name,price,sale_price,is_active")
+      .eq("id", page.product_id)
+      .maybeSingle();
+    if (productError) throw new Error("ল্যান্ডিং পেজের পণ্যের তথ্য যাচাই করা যায়নি");
+    if (productRow && productRow.is_active !== false) product = productRow;
+  }
   const mainPrice = Number(page.sale_price ?? product?.sale_price ?? page.regular_price ?? product?.price ?? 0);
   const offers = [
     ...(page.product_id && product ? [{ id: page.product_id, name: product.name, price: mainPrice, deliveryFee: Number(page.main_delivery_fee ?? 70) }] : []),
