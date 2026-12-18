@@ -1,7 +1,7 @@
 import { createFileRoute, useSearch, Link } from "@tanstack/react-router";
 import { queryOptions, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
-import { Apple, Flower2, Leaf, Shovel, ShoppingBag, Sparkles, Sprout, Wheat, Wrench } from "lucide-react";
+import { Apple, Flower2, Gift, Leaf, Shovel, ShoppingBag, Sparkles, Sprout, Wheat, Wrench } from "lucide-react";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { ProductCard, type Product } from "@/components/shop/ProductCard";
 import { publicSupabase } from "@/lib/personal-supabase/client";
