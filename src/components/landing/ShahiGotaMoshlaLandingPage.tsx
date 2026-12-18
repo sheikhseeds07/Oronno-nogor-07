@@ -28,18 +28,27 @@ type Props = { slug: string };
 const icons = ["🌱", "✅", "🪴", "🚚", "🛡️", "⭐"];
 
 const SPICE_LANDING_STYLE = `
-.spice-page{font-family:"Hind Siliguri","Noto Serif Bengali",serif;background-color:#fbf6ec;background-image:radial-gradient(circle at 8% 8%,rgba(194,120,54,.10) 0 2px,transparent 3px),radial-gradient(circle at 92% 28%,rgba(122,46,23,.08) 0 2px,transparent 3px),radial-gradient(ellipse at 50% 100%,rgba(221,166,91,.12),transparent 55%);color:#352319}
-.spice-page .spice-hero{background:linear-gradient(135deg,#fffdf8 0%,#fff5e5 55%,#f4e5ca 100%);border:1px solid rgba(122,46,23,.14);box-shadow:0 24px 70px -48px rgba(91,43,20,.55)}
-.spice-page .spice-image-frame{background:radial-gradient(circle at 50% 40%,#fff9ed 0%,#f1dfc3 72%,#e8d0ab 100%);border:1px solid rgba(122,46,23,.16)}
-.spice-page .spice-section{background:rgba(255,253,248,.94);border:1px solid rgba(122,46,23,.12);box-shadow:0 14px 38px -32px rgba(91,43,20,.42)}
-.spice-page .spice-kicker{color:#9a4b26;letter-spacing:.08em}
-.spice-page .spice-price{color:#873a1e}
-.spice-page .spice-pill{background:#f4e4cb;color:#78371f;border:1px solid rgba(122,46,23,.12)}
+@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700;800&display=swap');
+.spice-page{font-family:"Hind Siliguri",sans-serif;background:radial-gradient(ellipse at 12% 12%,rgba(178,105,48,.10),transparent 30%),radial-gradient(ellipse at 90% 34%,rgba(104,53,27,.08),transparent 28%),linear-gradient(180deg,#fbf5e9,#f6eddd 48%,#fbf6ec);color:#382417}
+.spice-page:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.16;background-image:radial-gradient(circle at 20% 30%,#a76b3d 1px,transparent 2px),radial-gradient(circle at 80% 60%,#a76b3d 1px,transparent 2px);background-size:42px 42px}
+.spice-page .spice-hero,.spice-page .spice-section{background:rgba(255,252,245,.94);border:1px solid rgba(126,72,36,.15);box-shadow:0 18px 55px -38px rgba(73,39,19,.42)}
+.spice-page .spice-image-frame{background:linear-gradient(145deg,#f8e8cb,#fff9ee);border:1px solid rgba(126,72,36,.17)}
+.spice-page .spice-kicker{color:#a3542d;letter-spacing:.08em}
+.spice-page .spice-price{color:#8b3d20}
+.spice-page .spice-pill{background:#f2e2c8;color:#783b22;border:1px solid rgba(126,72,36,.12)}
 .spice-page .spice-feature{background:#fffaf1;border:1px solid rgba(155,91,47,.14)}
-.spice-page .spice-motif{color:rgba(125,62,31,.13);user-select:none;pointer-events:none}
+.spice-page .spice-motif{color:rgba(125,62,31,.16);user-select:none;pointer-events:none}
 .spice-page h1,.spice-page h2,.spice-page h3{font-family:"Noto Serif Bengali","Hind Siliguri",serif}
-.spice-page #lp-order-form-pro{border:1px solid rgba(122,46,23,.16);border-radius:22px;box-shadow:0 20px 50px -34px rgba(91,43,20,.48)}
-@media(max-width:640px){.spice-page .spice-hero{border-radius:24px}.spice-page main{padding-left:11px;padding-right:11px}}
+.spice-page .spice-fade{animation:spiceFade .8s ease both}
+.spice-page .spice-float{animation:spiceFloat 5s ease-in-out infinite}
+.spice-page .spice-reveal{animation:spiceFade .9s ease both}
+.spice-page #lp-order-form-pro{border:1px solid rgba(122,46,23,.16);border-radius:24px;box-shadow:0 20px 50px -34px rgba(91,43,20,.48)}
+.spice-page .spice-center{max-width:780px;margin-left:auto;margin-right:auto;text-align:center}
+.spice-page .spice-ingredient{background:#fffaf2;border:1px solid #ead9c3;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
+.spice-page .spice-recipe{background:rgba(255,250,241,.94);border:1px solid #ead9c3;border-radius:16px;padding:14px;text-align:center}
+@keyframes spiceFade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spiceFloat{0%,100%{transform:translateY(0) rotate(-3deg)}50%{transform:translateY(-10px) rotate(3deg)}}
+@media(max-width:640px){.spice-page .spice-hero{border-radius:24px}.spice-page main{padding-left:12px;padding-right:12px}.spice-page .spice-ingredient{font-size:13px;padding:9px 10px}}
 `;
 
 export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
@@ -109,19 +118,13 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
 
   return <div className={variant === "spice" ? "spice-page relative min-h-screen overflow-hidden text-[#352319]" : variant === "premium" ? "min-h-screen bg-[#f5f7f2] text-slate-800" : "min-h-screen bg-slate-50 text-slate-800"} style={{ ["--lp-theme" as string]: theme }}>
     <FacebookPixel eager /><style>{LP_SHARED_STYLE}</style>{variant === "spice" && <style>{SPICE_LANDING_STYLE}</style>}
-    {variant === "spice" && <div aria-hidden="true" className="spice-motif absolute inset-0 overflow-hidden"><span className="absolute left-[3%] top-[17rem] text-5xl">✦</span><span className="absolute right-[4%] top-[31rem] text-6xl">🌿</span><span className="absolute left-[6%] top-[65rem] text-5xl">✺</span><span className="absolute right-[5%] top-[78rem] text-5xl">✦</span></div>}
+    {variant === "spice" && <div aria-hidden="true" className="spice-motif absolute inset-0 overflow-hidden"><span className="spice-float absolute left-[2%] top-[15rem] text-5xl sm:text-6xl">🌿</span><span className="spice-float absolute right-[3%] top-[33rem] text-5xl sm:text-6xl" style={{animationDelay:"-2s"}}>🌶️</span><span className="spice-float absolute left-[3%] top-[83rem] text-5xl" style={{animationDelay:"-1s"}}>✿</span><span className="spice-float absolute right-[2%] top-[105rem] text-5xl">🫚</span></div>}
     {C.show_popup && <div className="hidden" aria-hidden="true" />}
-    <div className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">
-      <div className="max-w-5xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5 min-w-0"><SafeImage src={toImg(logo)} alt={brand} className="w-9 h-9 rounded-full object-cover"/><div className="min-w-0"><div className="font-black truncate">{brand}</div>{settings.tagline && <div className="text-[10px] text-slate-500 truncate">{settings.tagline}</div>}</div></div>
-        {variant === "spice" ? <span className="spice-pill inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-black">🚚 সারা দেশে ফ্রি ডেলিভারি</span> : <LpHeaderCountdown hours={Number(C.countdown_hours) || 3} />}
-      </div>
-    </div>
-    {page.top_bar_text && (page.planting_steps as { top_bar_enabled?: boolean } | null)?.top_bar_enabled !== false && <div className="text-white text-center text-sm sm:text-base font-extrabold leading-5 py-2 px-3 whitespace-nowrap overflow-hidden text-ellipsis" style={{ background: theme, fontFamily: '"Noto Serif Bengali", "Hind Siliguri", serif' }}>{page.top_bar_text}</div>}
+        {page.top_bar_text && (page.planting_steps as { top_bar_enabled?: boolean } | null)?.top_bar_enabled !== false && <div className="text-white text-center text-sm sm:text-base font-extrabold leading-5 py-2 px-3 whitespace-nowrap overflow-hidden text-ellipsis" style={{ background: theme, fontFamily: '"Noto Serif Bengali", "Hind Siliguri", serif' }}>{page.top_bar_text}</div>}
 
-    <main className={variant === "spice" ? "relative z-10 max-w-5xl mx-auto px-3 py-4 sm:px-4 sm:py-6 space-y-4 sm:space-y-5" : "max-w-5xl mx-auto px-4 py-5 sm:py-8 space-y-6"}>
+    <main className={variant === "spice" ? "relative z-10 max-w-4xl mx-auto px-3 py-5 sm:px-5 sm:py-8 space-y-5 sm:space-y-7" : "max-w-5xl mx-auto px-4 py-5 sm:py-8 space-y-6"}>
       <section className={variant === "spice" ? "spice-hero relative grid md:grid-cols-2 gap-4 sm:gap-7 items-center rounded-[30px] p-4 sm:p-7 overflow-hidden" : variant === "premium" ? "grid md:grid-cols-2 gap-6 items-center rounded-[30px] bg-white border border-emerald-100 p-5 sm:p-8 shadow-xl" : "grid md:grid-cols-2 gap-6 items-center rounded-[30px] bg-white p-4 sm:p-7 shadow-[0_20px_60px_-35px_rgba(15,118,110,.55)]"}>
-        <div className="order-2 md:order-1">
+        <div className="order-2 md:order-1 text-center flex flex-col items-center">
           <div className={variant === "spice" ? "spice-pill inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-black mb-3" : "inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-black mb-3"} style={variant === "spice" ? undefined : { background: `${theme}14`, color: theme }}><Sparkles className="w-3.5 h-3.5"/>{C.offer_badge_text || (variant === "spice" ? "শাহী মসলার বিশেষ আয়োজন" : "বিশেষ অফার")}</div>
           <h1 className="text-3xl sm:text-5xl font-black leading-tight tracking-tight">{page.hero_title || page.title}</h1>
           {page.hero_subtitle && <p className={`mt-3 font-extrabold leading-relaxed ${variant === "spice" ? "text-[#8a4325]" : "text-emerald-700"}`}>{page.hero_subtitle}</p>}
@@ -129,30 +132,58 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
           {discount > 0 && <div className="mt-2 inline-flex rounded-lg bg-red-50 text-red-600 px-2.5 py-1 text-xs font-black">{discount}% {C.discount_suffix || "ছাড়"}</div>}
           <p className="mt-3 text-sm text-slate-600 flex items-center gap-2"><Truck className="w-4 h-4" style={{ color: theme }}/>{variant === "spice" ? "সারা দেশে ডেলিভারি চার্জ সম্পূর্ণ ফ্রি" : C.hero_note || "সারা দেশে ক্যাশ অন ডেলিভারি"}</p>
           {variant === "spice" && <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold"><span className="spice-pill rounded-full px-3 py-1.5">🌶️ আসল মসলার ঘ্রাণ</span><span className="spice-pill rounded-full px-3 py-1.5">✨ বিশেষ প্যাকেজ</span></div>}
-          <div className="mt-4"><Cta>{variant === "spice" ? "৯৯০ টাকায় অর্ডার করুন" : undefined}</Cta></div>
+          <div className="mt-4 w-full max-w-sm"><Cta>{variant === "spice" ? "৯৯০ টাকায় অর্ডার করুন" : undefined}</Cta></div>
         </div>
         <div className="order-1 md:order-2"><div className={variant === "spice" ? "spice-image-frame relative rounded-[26px] overflow-hidden shadow-inner" : "rounded-[26px] overflow-hidden bg-slate-100 border shadow-sm"}>{heroImage !== "/placeholder.svg" ? <SafeImage src={toImg(heroImage, { w: 1000, q: 86 })} alt={page.title} className="w-full aspect-square object-cover"/> : <div className="aspect-square grid place-items-center text-center p-6"><div><div className="text-6xl sm:text-7xl mb-3">🌶️ 🫚</div><div className="text-xl font-black text-[#78371f]">শাহী গোটা মসলা</div><div className="mt-1 text-sm text-[#956344]">এডিট থেকে পণ্যের ছবি আপলোড করুন</div></div></div>}</div></div>
       </section>
 
       {packages.length > 1 && <section className="rounded-3xl bg-white border p-4 sm:p-6"><LpPackageSelector packages={packages} selected={selected} onSelect={setSelected} themeColor={theme} /></section>}
 
-      <section className="grid md:grid-cols-2 gap-4">
-        {features.map((f, i) => <div key={i} className={`${variant === "spice" ? "spice-feature" : "bg-white border"} rounded-2xl p-4 flex gap-3 shadow-sm`}><span className="w-10 h-10 rounded-xl grid place-items-center shrink-0 text-lg" style={{ background: variant === "spice" ? "#f1dfc6" : `${theme}12` }}>{f.icon || (variant === "spice" ? ["🌶️","🫚","🌿","✨"][i % 4] : icons[i % icons.length])}</span><div><div className="font-black">{f.title}</div>{f.text && <p className="text-sm text-slate-500 mt-1 leading-relaxed">{f.text}</p>}</div></div>)}
+      <section className="spice-center spice-reveal px-2 py-3">
+        <div className="spice-kicker text-xs font-black">২০টি প্রিমিয়াম আইটেম · মোট ৫৩০ গ্রাম</div>
+        <h2 className="text-2xl sm:text-3xl font-black mt-2">নিজের মসলা নিজেই তৈরি করুন</h2>
+        <p className="text-sm sm:text-base text-[#74543d] mt-2 leading-7">প্রতিটি উপাদান পরিষ্কার-পরিচ্ছন্ন ও প্রিমিয়াম কোয়ালিটির। প্যাকেজে থাকছে ২০ ধরনের বাছাই করা গোটা মসলা।</p>
+      </section>
+      <section className="spice-section rounded-3xl p-4 sm:p-6 spice-reveal">
+        <div className="text-center mb-4"><div className="spice-kicker text-xs font-black">PACKAGE CONTENTS</div><h2 className="text-xl sm:text-2xl font-black mt-1">প্যাকেজে যা যা থাকছে</h2></div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+          {[
+            ["ধনিয়া","৪০ গ্রাম"],["রাঁধুনি","৩০ গ্রাম"],["মিষ্টি জিরা (মৌরি)","৪০ গ্রাম"],["জিরা","৪০ গ্রাম"],["শাহী জিরা","২০ গ্রাম"],["এলাচ","২০ গ্রাম"],["লবঙ্গ","২০ গ্রাম"],["দারুচিনি","২৫ গ্রাম"],["জয়ফল","৫টি"],["জয়ত্রী","২০ গ্রাম"],["সরিষা","৩০ গ্রাম"],["কাবাব চিনি","২০ গ্রাম"],["পিপুল","২০ গ্রাম"],["স্টার ফুল","২০ গ্রাম"],["সাদা গোল মরিচ","২০ গ্রাম"],["কালো গোল মরিচ","২০ গ্রাম"],["মেথি","৩০ গ্রাম"],["পাঁচ ফোড়ন","৪০ গ্রাম"],["আজওয়ান","৩০ গ্রাম"],["গোলাপের পাপড়ি","১০ গ্রাম"]
+          ].map(([name,amount])=><div key={name} className="spice-ingredient"><span className="font-bold">{name}</span><span className="text-[#98502d] font-extrabold whitespace-nowrap">{amount}</span></div>)}
+        </div>
+        <div className="text-center mt-4 rounded-2xl bg-[#f2e2c8] text-[#783b22] py-3 font-black">মোট ওজন: ৫৩০ গ্রাম</div>
+      </section>
+      <section className="spice-center spice-reveal py-2">
+        <div className="text-4xl mb-2">🍲 🌶️ 🫚</div>
+        <h2 className="text-2xl sm:text-3xl font-black">এক প্যাকেজে ১৩ ধরনের মসলা তৈরির গাইড</h2>
+        <p className="mt-2 text-sm sm:text-base leading-7 text-[#74543d]">বাবুর্চিদের রান্নার রেসিপি ও প্রস্তুত প্রণালীসহ ইউজার ম্যানুয়েল পাবেন, যাতে ঘরেই নিজের পছন্দমতো মসলা তৈরি করতে পারেন।</p>
+      </section>
+      <section className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        {["শাহী গরম মসলা","বিরিয়ানি মসলা","কাচ্চি বিরিয়ানি মসলা","রোস্ট মসলা","কোরমা মসলা","রেজালা মসলা","চটপটি মসলা","হালিম মসলা","ফ্রাইড চিকেন মসলা","মেজবানী মসলা","কালাভুনা মসলা","মাছের মসলা","সবজি রান্নার মসলা"].map((x,i)=><div key={x} className="spice-recipe"><div className="text-2xl mb-1">{["🍛","🍚","🥘","🍗","🥣","🍲","🥔","🍜","🍗","🍖","🥩","🐟","🥬"][i]}</div><div className="font-bold text-sm">{x}</div></div>)}
       </section>
 
       {variant === "spice" && page.description && <section className="spice-section rounded-3xl p-4 sm:p-6"><div className="spice-kicker text-[11px] font-black uppercase">পণ্যের পরিচিতি</div><h2 className="mt-1 text-xl sm:text-2xl font-black">শাহী গোটা মসলা সম্পর্কে</h2><p className="mt-2 text-sm sm:text-base leading-7 text-[#684632] whitespace-pre-line">{page.description}</p></section>}
       {C.gallery_images.length > 0 && <section className="grid sm:grid-cols-2 gap-3">{C.gallery_images.map((src, i) => <SafeImage key={src + i} src={toImg(src, { w: 900, q: 82 })} alt={`${page.title} ${i + 1}`} className="w-full rounded-2xl object-cover border"/>)}</section>}
 
-      <section className={variant === "spice" ? "spice-section rounded-3xl overflow-hidden" : "rounded-3xl bg-white border overflow-hidden"}><div className="p-5 sm:p-7"><div className="text-xs font-black uppercase tracking-widest" style={{ color: theme }}>{C.why_kicker || "আমাদের নিশ্চয়তা"}</div><h2 className="text-2xl font-black mt-1">{C.why_title || "কেন আমাদের ওপর আস্থা রাখবেন"}</h2></div><div className="grid sm:grid-cols-2 border-t">{why.map((w, i) => <div key={i} className="p-5 border-b sm:border-r flex gap-3"><span className="text-lg">{w.icon || ["💳", "🚚", "🛡️", "☎️"][i % 4]}</span><div><div className="font-black">{w.title}</div>{w.text && <p className="text-sm text-slate-500 mt-1">{w.text}</p>}</div></div>)}</div></section>
+      <section className="spice-section rounded-3xl p-5 sm:p-7 spice-center spice-reveal">
+        <div className="spice-kicker text-xs font-black">QUALITY & TRUST</div>
+        <h2 className="text-2xl font-black mt-1">প্রিমিয়াম মান, নিশ্চিন্ত কেনাকাটা</h2>
+        <div className="grid sm:grid-cols-2 gap-3 mt-5 text-left">
+          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">🧼</div><div className="font-black mt-2">পরিষ্কার ও বাছাই করা মসলা</div><p className="text-sm text-[#74543d] mt-1">প্রতিটি আইটেম পরিচ্ছন্ন ও প্রিমিয়াম কোয়ালিটির।</p></div>
+          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">👨‍🍳</div><div className="font-black mt-2">অভিজ্ঞ বাবুর্চি ও শেফদের গাইড</div><p className="text-sm text-[#74543d] mt-1">মসলা প্রস্তুত ও রান্নার রেসিপির নির্দেশনা।</p></div>
+          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">🔍</div><div className="font-black mt-2">পণ্য যাচাইয়ের সুযোগ</div><p className="text-sm text-[#74543d] mt-1">প্রতিটি আইটেম দেখে নিতে পারবেন; পছন্দ না হলে ডেলিভারি খরচ দিয়ে রিটার্নের সুযোগ।</p></div>
+          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">🚚</div><div className="font-black mt-2">সারা দেশে ফ্রি ডেলিভারি</div><p className="text-sm text-[#74543d] mt-1">ক্যাশ অন ডেলিভারিতে পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন।</p></div>
+        </div>
+      </section>
 
-      <section className="rounded-3xl p-5 sm:p-7 text-white overflow-hidden" style={{ background: variant === "spice" ? "linear-gradient(135deg,#8d4528,#4e2619)" : `linear-gradient(135deg, ${theme}, #0f172a)` }}><div className="flex items-center justify-between gap-4"><div><div className="text-xs font-bold opacity-80">{C.features_kicker || "বিশেষ সুবিধা"}</div><h2 className="text-2xl sm:text-3xl font-black mt-1">{C.features_title || "আপনার জন্য বাছাই করা প্যাকেজ"}</h2></div><ShieldCheck className="w-12 h-12 opacity-80"/></div><div className="grid sm:grid-cols-3 gap-3 mt-5">{["ক্যাশ অন ডেলিভারি", "দ্রুত ডেলিভারি", "সরাসরি সাপোর্ট"].map((x, i) => <div key={x} className="rounded-2xl bg-white/10 p-4"><div className="text-xl">{["💰", "🚚", "☎️"][i]}</div><div className="font-bold mt-2">{x}</div></div>)}</div></section>
+
 
       {variant !== "spice" && (<section className="space-y-3"><div className="text-center"><div className="text-xs font-black uppercase tracking-widest" style={{ color: theme }}>{C.reviews_kicker || "কাস্টমার ফিডব্যাক"}</div><h2 className="text-2xl font-black">{C.reviews_title || "ক্রেতারা যা বলছেন"}</h2></div><div className="grid md:grid-cols-3 gap-3">{reviews.map((r, i) => <article key={i} className="bg-white border rounded-2xl p-4"><div className="flex gap-1 text-amber-400">{Array.from({ length: Math.max(1, Math.min(5, Number(r.rating) || 5)) }).map((_, j) => <Star key={j} className="w-4 h-4 fill-current"/>)}</div><p className="text-sm leading-relaxed mt-3 text-slate-600">“{r.text}”</p><div className="font-bold text-sm mt-3">{r.name}</div></article>)}</div></section>)}
 
       {variant === "spice" && faqItems.length > 0 && <section className="spice-section rounded-3xl p-4 sm:p-6"><div className="spice-kicker text-[11px] font-black uppercase">সাধারণ জিজ্ঞাসা</div><h2 className="mt-1 text-xl sm:text-2xl font-black">{page.faq_heading || "আপনার কিছু প্রশ্নের উত্তর"}</h2><div className="mt-3 divide-y divide-[#ead9c3]">{faqItems.map((item,i)=><details key={`${item.q}-${i}`} className="py-3"><summary className="cursor-pointer font-bold text-sm sm:text-base">{item.q}</summary><p className="pt-2 text-sm leading-6 text-[#74543d] whitespace-pre-line">{item.a}</p></details>)}</div></section>}
       <section id="lp-order" className="scroll-mt-24 space-y-3">{variant !== "spice" && <LpOrderNote />}<LpCheckoutCard formId="lp-order-form-pro" onSubmit={submit} values={{ name: form.name, phone: form.phone, address: form.address }} onChange={(k, v) => setForm({ ...form, [k]: v })} packages={packages} selectedPkg={selected} onSelectPkg={setSelected} themeColor={theme} subtotal={subtotal} deliveryFee={shipping} total={total} submitting={submitting} submitText={C.submit_text || page.cta_text || "অর্ডার কনফার্ম করুন"} hideSubmit /></section>
     </main>
-    {variant === "spice" ? <div className="relative z-10 mx-auto max-w-5xl px-4 pb-24 pt-3 text-center text-xs text-[#89684d]">© {new Date().getFullYear()} {brand} · নিরাপদ অর্ডার ও সারা দেশে ফ্রি ডেলিভারি</div> : <div className="pb-24"><Footer /></div>}
+    {variant === "spice" ? <div className="relative z-10 mx-auto max-w-5xl px-4 pb-24 pt-3 text-center text-xs text-[#89684d]">© {new Date().getFullYear()} {brand} · শাহী গোটা মসলা · সারা দেশে ফ্রি ডেলিভারি</div> : <div className="pb-24"><Footer /></div>}
     <LpFloatingCta formInView={formInView} formId="lp-order-form-pro" submitting={submitting} total={total} subtotal={subtotal} regular={regularPrice} productName={packages[selected]?.name || brand} ctaText={page.cta_text || "এখনই অর্ডার করুন"} themeColor={theme} onScrollToOrder={goOrder} />
   </div>;
 }
