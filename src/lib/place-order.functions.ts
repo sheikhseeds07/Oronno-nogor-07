@@ -106,15 +106,13 @@ function getOrderDeviceId(): string | null {
 }
 
 async function assertCustomerNotBlocked(phone: string, deviceId: string | null) {
-  const { data: phoneBlocked, error: phoneError } = await supabaseAdmin.rpc("is_blocked_visitor", {
-    p_ip: null, p_phone: phone,
-  } as never);
-  if (phoneError) throw new Error("অর্ডার ব্লক স্ট্যাটাস যাচাই করা যায়নি");
-  const { data: deviceBlocked, error: deviceError } = await supabaseAdmin.rpc("is_blocked_device" as never, {
-    p_device_id: deviceId,
-  } as never);
-  if (deviceError) throw new Error("ডিভাইস ব্লক স্ট্যাটাস যাচাই করা যায়নি");
-  if (phoneBlocked === true || deviceBlocked === true) {
+  // These checks are independent; run them together to remove one database round trip.
+  const [phoneResult, deviceResult] = await Promise.all([
+    supabaseAdmin.rpc("is_blocked_visitor", { p_ip: null, p_phone: phone } as never),
+    supabaseAdmin.rpc("is_blocked_device" as never, { p_device_id: deviceId } as never),
+  ]);
+  if (phoneResult.error || deviceResult.error) throw new Error("অর্ডার ব্লক স্ট্যাটাস যাচাই করা যায়নি");
+  if (phoneResult.data === true || deviceResult.data === true) {
     throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
   }
 }
@@ -830,23 +828,14 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
-  const subtotal = offer.price * requested.quantity;
-  try {
-    const userAgent = getRequestHeader("user-agent") ?? null;
-    const purchasePayload = { orderId, value: subtotal + offer.deliveryFee, currency: "BDT", phone: customerPhone, name: data.customer_name, city: (data as any).district ?? (data as any).thana ?? null, country: "bd", contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never;
-    if (marketingSource === "facebook_ads") {
-      if (data.landing_slug === "methi-mix") {
-        const metaResult = await sendMethiMixPurchaseEvent(purchasePayload);
-        if (!metaResult.ok) logger.error("[placeLandingOrder] Methi Mix Meta Purchase was not accepted or queued", { orderId });
-      } else {
-        await sendPurchaseEvent(purchasePayload);
-      }
-    }
-    if (marketingSource === "tiktok_ads") {
-      await sendTikTokPurchase({ orderId, value: subtotal + offer.deliveryFee, phone: customerPhone, contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
-    }
-  } catch (e) { logger.error("[placeLandingOrder] CAPI dispatch failed:", e); }
+  // The intent already contains the trusted click attribution. Hand Purchase
+  // delivery to the durable database timer queue instead of waiting for Meta /
+  // TikTok network calls inside the customer's checkout response.
+  const [dispatched, marketingSource] = await Promise.all([
+    dispatchLandingPurchase(intentId, orderId),
+    getOrderMarketingSource(orderId),
+  ]);
+  if (!dispatched) logger.error("[placeLandingOrder] durable Purchase dispatch was not queued", { orderId });
 
   return { id: orderId, marketing_source: marketingSource };
 });
