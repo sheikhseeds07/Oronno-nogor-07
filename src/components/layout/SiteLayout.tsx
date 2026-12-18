@@ -125,22 +125,19 @@ export function SiteLayout({ children }: Props) {
       {isOdcLanding && <style>{`.odc-landing-main > :first-child { margin-top: 0 !important; }.odc-landing-main > :first-child > :first-child { margin-top: 0 !important; padding-top: 0 !important; }.odc-landing-main section:first-child { margin-top: 0 !important; }.odc-landing-main section:first-child > :first-child { margin-top: 0 !important; padding-top: 0 !important; }`}</style>}
       {!isCleanShell && <Footer />}
       <VisitTracker />
-      {offerPopup && <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[#071b12]/80 p-3 backdrop-blur-[6px]" onMouseDown={(e) => { if (e.target === e.currentTarget) setOfferPopup(null); }}>
-        <section lang="bn" role="dialog" aria-modal="true" aria-label="আপনার জন্য বিশেষ অফার" className="relative flex aspect-square max-h-[calc(100svh-24px)] w-full max-w-[440px] flex-col overflow-hidden rounded-[28px] border border-[#d7e6a5] bg-[#f8faef] p-4 text-center shadow-[0_28px_100px_rgba(0,0,0,.48)] sm:rounded-[32px] sm:p-6" style={{ fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif" }}>
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_90%_5%,rgba(213,239,94,.42),transparent_34%),radial-gradient(circle_at_0%_100%,rgba(29,105,62,.12),transparent_38%)]" />
-          <div className="pointer-events-none absolute inset-[7px] rounded-[21px] border border-[#dce7c7] sm:inset-[9px] sm:rounded-[24px]" />
-          <div className="pointer-events-none absolute -right-12 -top-14 h-36 w-36 rounded-full bg-[#d9ed75]/35 blur-2xl" />
-          <button type="button" onClick={() => setOfferPopup(null)} aria-label="পপআপ বন্ধ করুন" className="absolute right-4 top-4 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-[#d7e1d1] bg-white text-[#234b32] shadow-sm transition hover:bg-[#edf5df]"><X className="h-[18px] w-[18px]" /></button>
-          <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center">
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#17472d] text-[#e6f47b] shadow-[0_7px_18px_rgba(23,71,45,.22)] sm:mb-3 sm:h-[54px] sm:w-[54px]"><Gift className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.8} /></div>
-            <p className="text-[10px] font-extrabold tracking-[.16em] text-[#52745a] sm:text-[11px]">শেখ সিডস-এর বিশেষ আয়োজন</p>
-            <h2 className="mt-1 text-[25px] font-extrabold leading-[1.18] tracking-tight text-[#153d28] sm:mt-2 sm:text-[30px]">প্রথম ১ প্যাকেট</h2>
-            <div className="mt-1 inline-flex -rotate-1 items-center rounded-lg bg-[#e6f36f] px-3 py-0.5 text-[24px] font-extrabold leading-tight text-[#173d27] shadow-sm sm:text-[29px]">সম্পূর্ণ ফ্রি!</div>
-            <div className="mt-3 w-full rounded-2xl border-2 border-[#d9e879] bg-white px-4 py-4 shadow-[0_5px_18px_rgba(28,70,39,.07)] sm:mt-5 sm:px-5 sm:py-5">
-              <p className="text-[15px] font-semibold leading-relaxed text-[#49614c] sm:text-[17px]">শপ থেকে আপনার পছন্দের যেকোনো একটি বীজের প্যাকেট সম্পূর্ণ ফ্রিতে নিন। প্রথম প্যাকেটের পণ্যমূল্য শূন্য টাকা—শুধু ডেলিভারি চার্জ প্রযোজ্য। একটি ফ্রি প্যাকেট কার্টে যোগ করার পর অন্য বীজগুলো স্বাভাবিক দামে পাবেন।</p>
-            </div>
+      {offerPopup && <div className="fixed inset-0 z-[250] flex items-center justify-center bg-[#071b12]/75 p-3 backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setOfferPopup(null); }}>
+        <section lang="bn" role="dialog" aria-modal="true" aria-label="শেখ সিডসের বিশেষ অফার" className="relative w-full max-w-[360px] overflow-hidden rounded-[26px] border border-emerald-100 bg-white text-center shadow-[0_24px_80px_rgba(0,0,0,.38)] sm:max-w-[390px]" style={{ fontFamily: "'Hind Siliguri', 'Noto Sans Bengali', sans-serif" }}>
+          <div className="h-1.5 bg-gradient-to-r from-[#17472d] via-[#3b8054] to-[#d4b66a]" />
+          <button type="button" onClick={() => setOfferPopup(null)} aria-label="পপআপ বন্ধ করুন" className="absolute right-3 top-3 z-20 flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 shadow-sm transition hover:bg-slate-50"><X className="h-4 w-4" /></button>
+          <div className="px-5 pb-5 pt-6 sm:px-7 sm:pb-6 sm:pt-7">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-[#1d6039] ring-1 ring-emerald-100"><Gift className="h-6 w-6" strokeWidth={1.8} /></div>
+            <p className="mt-3 text-[11px] font-extrabold tracking-[.12em] text-emerald-700">শেখ সিডস-এর বিশেষ আয়োজন</p>
+            <h2 className="mt-1 text-[25px] font-extrabold leading-tight tracking-tight text-slate-900 sm:text-[28px]">প্রথম বীজের প্যাকেট</h2>
+            <div className="mt-2 inline-flex items-center rounded-full bg-emerald-700 px-4 py-1.5 text-[21px] font-extrabold leading-none text-white shadow-sm">সম্পূর্ণ ফ্রি</div>
+            <p className="mx-auto mt-4 max-w-[290px] text-[14px] font-medium leading-[1.65] text-slate-600 sm:text-[15px]">শপ থেকে পছন্দের একটি বীজের প্যাকেট নিন ৳০-তে। শুধু ডেলিভারি চার্জ প্রযোজ্য। এরপর অন্য বীজগুলো পাবেন স্বাভাবিক দামে।</p>
+            <div className="mt-4 rounded-xl bg-emerald-50 px-3 py-2 text-[12px] font-bold text-emerald-800">একজন ক্রেতার জন্য ১ প্যাকেট ফ্রি</div>
+            <button type="button" onClick={() => setOfferPopup(null)} className="mt-4 w-full rounded-xl bg-[#17472d] px-5 py-3 text-[15px] font-extrabold text-white shadow-[0_6px_16px_rgba(23,71,45,.18)] transition hover:bg-[#103820]">এখনই বীজ বেছে নিন</button>
           </div>
-          <button type="button" onClick={() => setOfferPopup(null)} className="relative z-10 mt-3 w-full rounded-xl bg-[#17472d] px-5 py-3.5 text-[16px] font-extrabold text-white shadow-[0_7px_18px_rgba(23,71,45,.22)] transition hover:bg-[#103820] sm:mt-4 sm:py-4 sm:text-[17px]">এখনই বীজ বেছে নিন</button>
         </section>
       </div>}
 
