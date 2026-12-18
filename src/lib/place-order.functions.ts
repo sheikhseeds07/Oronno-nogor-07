@@ -4,7 +4,7 @@ import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
-import { sendMethiMixPurchaseEvent, sendPurchaseEvent } from "@/lib/facebook-capi.server";
+import { sendPurchaseEvent } from "@/lib/facebook-capi.server";
 import { sendTikTokPurchase } from "@/lib/tiktok-events.server";
 import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE } from "@/lib/order-block";
 
@@ -106,15 +106,13 @@ function getOrderDeviceId(): string | null {
 }
 
 async function assertCustomerNotBlocked(phone: string, deviceId: string | null) {
-  const { data: phoneBlocked, error: phoneError } = await supabaseAdmin.rpc("is_blocked_visitor", {
-    p_ip: null, p_phone: phone,
-  } as never);
-  if (phoneError) throw new Error("অর্ডার ব্লক স্ট্যাটাস যাচাই করা যায়নি");
-  const { data: deviceBlocked, error: deviceError } = await supabaseAdmin.rpc("is_blocked_device" as never, {
-    p_device_id: deviceId,
-  } as never);
-  if (deviceError) throw new Error("ডিভাইস ব্লক স্ট্যাটাস যাচাই করা যায়নি");
-  if (phoneBlocked === true || deviceBlocked === true) {
+  // These checks are independent; run them together to remove one database round trip.
+  const [phoneResult, deviceResult] = await Promise.all([
+    supabaseAdmin.rpc("is_blocked_visitor", { p_ip: null, p_phone: phone } as never),
+    supabaseAdmin.rpc("is_blocked_device" as never, { p_device_id: deviceId } as never),
+  ]);
+  if (phoneResult.error || deviceResult.error) throw new Error("অর্ডার ব্লক স্ট্যাটাস যাচাই করা যায়নি");
+  if (phoneResult.data === true || deviceResult.data === true) {
     throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
   }
 }
@@ -726,31 +724,42 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
+  // Attribution persistence and the server Purchase dispatch are independent
+  // after the order has been committed. Run them together instead of serially.
+  const marketingSource = resolveMarketingSource(data.marketing_source, data.source_url);
   const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
-  try {
-    const userAgent = getRequestHeader("user-agent") ?? null;
-    if (marketingSource === "facebook_ads") await sendPurchaseEvent({ orderId, value: total, currency: "BDT", phone: customerPhone, name: data.customer_name, city: data.district ?? data.thana ?? null, country: "bd", contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
-    if (marketingSource === "tiktok_ads") {
-      await sendTikTokPurchase({ orderId, value: total, phone: customerPhone, contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
-    }
-  } catch (e) { logger.error("[placeOrder] CAPI dispatch failed:", e); }
+  const [savedMarketingSource] = await Promise.all([
+    saveOrderMarketingSource(orderId, data.marketing_source, data.source_url),
+    (async () => {
+      try {
+        const userAgent = getRequestHeader("user-agent") ?? null;
+        if (marketingSource === "facebook_ads") await sendPurchaseEvent({ orderId, value: total, currency: "BDT", phone: customerPhone, name: data.customer_name, city: data.district ?? data.thana ?? null, country: "bd", contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
+        if (marketingSource === "tiktok_ads") {
+          await sendTikTokPurchase({ orderId, value: total, phone: customerPhone, contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
+        }
+      } catch (e) { logger.error("[placeOrder] CAPI dispatch failed:", e); }
+    })(),
+  ]);
 
-  return { id: orderId, marketing_source: marketingSource };
+  return { id: orderId, marketing_source: savedMarketingSource || marketingSource };
 });
 
 export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidator((input) => LandingOrderInputSchema.parse(input)).handler(async ({ data }) => {
   const customerPhone = data.customer_phone;
   const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
   const deviceId = getOrderDeviceId();
-  await assertCustomerNotBlocked(customerPhone, deviceId);
-
-  const { data: page, error: pageError } = await supabaseAdmin
-    .from("landing_pages")
-    .select("product_id,sale_price,regular_price,main_delivery_fee,addons")
-    .eq("slug", data.landing_slug)
-    .eq("is_published", true)
-    .maybeSingle();
+  // Fraud checks and the landing-offer lookup are independent; overlap their
+  // database round trips without weakening either validation.
+  const [_, pageResult] = await Promise.all([
+    assertCustomerNotBlocked(customerPhone, deviceId),
+    supabaseAdmin
+      .from("landing_pages")
+      .select("product_id,sale_price,regular_price,main_delivery_fee,addons")
+      .eq("slug", data.landing_slug)
+      .eq("is_published", true)
+      .maybeSingle(),
+  ]);
+  const { data: page, error: pageError } = pageResult;
   if (pageError || !page) throw new Error("ল্যান্ডিং পেজের অফারটি পাওয়া যায়নি");
 
   // Resolve the linked catalog product directly by its FK. This avoids a
@@ -830,23 +839,14 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
-  const subtotal = offer.price * requested.quantity;
-  try {
-    const userAgent = getRequestHeader("user-agent") ?? null;
-    const purchasePayload = { orderId, value: subtotal + offer.deliveryFee, currency: "BDT", phone: customerPhone, name: data.customer_name, city: (data as any).district ?? (data as any).thana ?? null, country: "bd", contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never;
-    if (marketingSource === "facebook_ads") {
-      if (data.landing_slug === "methi-mix") {
-        const metaResult = await sendMethiMixPurchaseEvent(purchasePayload);
-        if (!metaResult.ok) logger.error("[placeLandingOrder] Methi Mix Meta Purchase was not accepted or queued", { orderId });
-      } else {
-        await sendPurchaseEvent(purchasePayload);
-      }
-    }
-    if (marketingSource === "tiktok_ads") {
-      await sendTikTokPurchase({ orderId, value: subtotal + offer.deliveryFee, phone: customerPhone, contents: items.map((item) => ({ id: item.id, quantity: item.quantity, price: item.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
-    }
-  } catch (e) { logger.error("[placeLandingOrder] CAPI dispatch failed:", e); }
+  // The intent already contains the trusted click attribution. Hand Purchase
+  // delivery to the durable database timer queue instead of waiting for Meta /
+  // TikTok network calls inside the customer's checkout response.
+  const [dispatched, marketingSource] = await Promise.all([
+    dispatchLandingPurchase(intentId, orderId),
+    getOrderMarketingSource(orderId),
+  ]);
+  if (!dispatched) logger.error("[placeLandingOrder] durable Purchase dispatch was not queued", { orderId });
 
   return { id: orderId, marketing_source: marketingSource };
 });
