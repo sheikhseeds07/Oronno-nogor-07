@@ -9,7 +9,7 @@ import { uploadToBucket, safeFileName } from "@/lib/storage-upload";
 import { writePublicSettingsCache } from "@/lib/public-settings-cache";
 import { publishPublicSettingsCache } from "@/lib/admin-public-cache";
 import { toast } from "sonner";
-import { ArrowLeft, ChevronRight, Settings2, ShieldCheck, Truck, MessageCircle, Search, Save, Upload, Plus, Trash2, Volume2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Settings2, ShieldCheck, Truck, MessageCircle, Search, Save, Upload, Volume2 } from "lucide-react";
 import { CustomerBlockListPanel } from "@/components/admin/CustomerBlockList";
 import type { DeliveryRule } from "@/lib/delivery-rules";
 import { GeminiContactSettings } from "@/components/admin/GeminiContactSettings";
