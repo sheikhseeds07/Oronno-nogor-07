@@ -52,28 +52,19 @@ export function SiteLayout({ children }: Props) {
   const isCustomerCare = pathname === "/customer-care";
   const isCleanShell = isProfile || isOdcLanding || isKaralaLanding || isCustomerCare;
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  const cartSubtotal = useCart((s) => s.subtotal());
-  const [offerPopup, setOfferPopup] = useState<"intro" | "500" | "1000" | null>(null);
-  const lastOffer = useRef(0);
+  const [offerPopup, setOfferPopup] = useState<"intro" | null>(null);
   const landingPage = pathname === "/landing" || pathname.startsWith("/landing/");
   const isSeedOfferPage = pathname === "/" || pathname === "/shop" || pathname.startsWith("/category/");
   useEffect(() => {
     if (!isSeedOfferPage || landingPage || isProfile || isCheckout || isCart) return;
-    if (cartSubtotal < 500 && !sessionStorage.getItem("oronno-seed-offer-intro")) {
-      const timer = window.setTimeout(() => { if (cartSubtotal < 500) setOfferPopup("intro"); sessionStorage.setItem("oronno-seed-offer-intro", "1"); }, 2600);
+    if (!sessionStorage.getItem("oronno-seed-offer-intro")) {
+      const timer = window.setTimeout(() => { setOfferPopup("intro"); sessionStorage.setItem("oronno-seed-offer-intro", "1"); }, 2600);
       return () => window.clearTimeout(timer);
     }
-  }, [isSeedOfferPage, landingPage, isProfile, isCheckout, isCart, cartSubtotal]);
-  useEffect(() => {
-    if (!isSeedOfferPage || landingPage || isProfile || isCheckout || isCart) return;
-    const level = cartSubtotal >= 1000 ? 1000 : cartSubtotal >= 500 ? 500 : 0;
-    if (level > lastOffer.current) { lastOffer.current = level; setOfferPopup(level === 1000 ? "1000" : "500"); }
-    if (level === 0) lastOffer.current = 0;
-  }, [cartSubtotal, isSeedOfferPage, landingPage, isProfile, isCheckout, isCart]);
-
+  }, [isSeedOfferPage, landingPage, isProfile, isCheckout, isCart]);
   useEffect(() => {
     if (!offerPopup) return;
-    const autoCloseAfter = offerPopup === "intro" ? 15000 : 10000;
+    const autoCloseAfter = 15000;
     const timer = window.setTimeout(() => setOfferPopup(null), autoCloseAfter);
     return () => window.clearTimeout(timer);
   }, [offerPopup]);
@@ -144,20 +135,13 @@ export function SiteLayout({ children }: Props) {
           <div className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center">
             <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#17472d] text-[#e6f47b] shadow-[0_7px_18px_rgba(23,71,45,.22)] sm:mb-3 sm:h-[54px] sm:w-[54px]"><Gift className="h-6 w-6 sm:h-7 sm:w-7" strokeWidth={1.8} /></div>
             <p className="text-[10px] font-extrabold tracking-[.16em] text-[#52745a] sm:text-[11px]">শেখ সিডস-এর বিশেষ আয়োজন</p>
-            <h2 className="mt-1 text-[25px] font-extrabold leading-[1.18] tracking-tight text-[#153d28] sm:mt-2 sm:text-[30px]">আপনার কেনাকাটায়</h2>
-            <div className="mt-1 inline-flex -rotate-1 items-center rounded-lg bg-[#e6f36f] px-3 py-0.5 text-[24px] font-extrabold leading-tight text-[#173d27] shadow-sm sm:text-[29px]">বিশেষ উপহার!</div>
-            {offerPopup === "intro" ? <div className="mt-3 grid w-full gap-2.5 text-left sm:mt-4 sm:gap-3">
-              <div className="rounded-2xl border border-[#d8e4cf] bg-white px-3.5 py-3 shadow-[0_4px_14px_rgba(27,65,39,.06)] sm:px-4 sm:py-3.5">
-                <div className="flex items-center justify-between gap-2"><div className="min-w-0"><p className="text-[16px] font-extrabold leading-tight text-[#173d27] sm:text-[18px]">৫০০ টাকার অর্ডার করলে</p><p className="mt-1 text-[13px] font-semibold leading-snug text-[#42644b] sm:text-[14px]"><span className="rounded bg-[#eaf477] px-1 font-extrabold text-[#193e29]">ডেলিভারি ফ্রি</span> + ১ প্যাকেট বীজ ফ্রি</p></div><span className="shrink-0 rounded-lg bg-[#edf4e7] px-2 py-1 text-[12px] font-extrabold text-[#315c3b]">০১</span></div>
-              </div>
-              <div className="rounded-2xl border-2 border-[#d5e66c] bg-[#f2f8d8] px-3.5 py-3 shadow-[0_5px_16px_rgba(71,99,27,.10)] sm:px-4 sm:py-3.5">
-                <div className="flex items-center justify-between gap-2"><div className="min-w-0"><p className="text-[16px] font-extrabold leading-tight text-[#173d27] sm:text-[18px]">১,০০০ টাকার অর্ডার করলে</p><p className="mt-1 text-[13px] font-bold leading-snug text-[#36583b] sm:text-[14px]"><span className="rounded bg-[#e1f05e] px-1 font-extrabold text-[#173d27]">ডেলিভারি ফ্রি</span> + ২ প্যাকেট বীজ ফ্রি</p></div><span className="shrink-0 rounded-lg bg-[#dce96b] px-2 py-1 text-[12px] font-extrabold text-[#23432c]">০২</span></div>
-              </div>
-            </div> : <div className="mt-4 w-full rounded-2xl border-2 border-[#d9e879] bg-white px-4 py-4 shadow-[0_5px_18px_rgba(28,70,39,.07)] sm:mt-5 sm:px-5 sm:py-5">
-              <p className="text-[15px] font-semibold leading-relaxed text-[#49614c] sm:text-[17px]">আপনি <span className="rounded bg-[#eaf477] px-1.5 font-extrabold text-[#173d27]">{offerPopup === "1000" ? "১,০০০" : "৫০০"}</span> টাকার অর্ডার কার্টে যোগ করেছেন। এখন বীজ ক্যাটাগরি থেকে <span className="rounded bg-[#eaf477] px-1.5 font-extrabold text-[#173d27]">{offerPopup === "1000" ? "২ প্যাকেট" : "১ প্যাকেট"}</span> বীজ ফ্রিতে নিতে পারবেন!</p>
-            </div>}
+            <h2 className="mt-1 text-[25px] font-extrabold leading-[1.18] tracking-tight text-[#153d28] sm:mt-2 sm:text-[30px]">প্রথম ১ প্যাকেট</h2>
+            <div className="mt-1 inline-flex -rotate-1 items-center rounded-lg bg-[#e6f36f] px-3 py-0.5 text-[24px] font-extrabold leading-tight text-[#173d27] shadow-sm sm:text-[29px]">সম্পূর্ণ ফ্রি!</div>
+            <div className="mt-3 w-full rounded-2xl border-2 border-[#d9e879] bg-white px-4 py-4 shadow-[0_5px_18px_rgba(28,70,39,.07)] sm:mt-5 sm:px-5 sm:py-5">
+              <p className="text-[15px] font-semibold leading-relaxed text-[#49614c] sm:text-[17px]">শপ থেকে আপনার পছন্দের যেকোনো একটি বীজের প্যাকেট সম্পূর্ণ ফ্রিতে নিন। প্রথম প্যাকেটের পণ্যমূল্য শূন্য টাকা—শুধু ডেলিভারি চার্জ প্রযোজ্য। একটি ফ্রি প্যাকেট কার্টে যোগ করার পর অন্য বীজগুলো স্বাভাবিক দামে পাবেন।</p>
+            </div>
           </div>
-          <button type="button" onClick={() => setOfferPopup(null)} className="relative z-10 mt-3 w-full rounded-xl bg-[#17472d] px-5 py-3.5 text-[16px] font-extrabold text-white shadow-[0_7px_18px_rgba(23,71,45,.22)] transition hover:bg-[#103820] sm:mt-4 sm:py-4 sm:text-[17px]">ঠিক আছে</button>
+          <button type="button" onClick={() => setOfferPopup(null)} className="relative z-10 mt-3 w-full rounded-xl bg-[#17472d] px-5 py-3.5 text-[16px] font-extrabold text-white shadow-[0_7px_18px_rgba(23,71,45,.22)] transition hover:bg-[#103820] sm:mt-4 sm:py-4 sm:text-[17px]">এখনই বীজ বেছে নিন</button>
         </section>
       </div>}
 
