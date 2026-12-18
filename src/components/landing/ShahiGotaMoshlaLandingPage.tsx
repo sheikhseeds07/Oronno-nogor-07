@@ -29,8 +29,8 @@ const icons = ["🌱", "✅", "🪴", "🚚", "🛡️", "⭐"];
 
 const SPICE_LANDING_STYLE = `
 @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700;800&display=swap');
-.spice-page{font-family:"Hind Siliguri",sans-serif;background:linear-gradient(145deg,#f7f1e8 0%,#efe5d7 52%,#faf7f0 100%);color:#30251f;scroll-behavior:smooth;overscroll-behavior-y:auto;touch-action:pan-y pinch-zoom}
-.spice-page .spice-hero,.spice-page .spice-section{background:#fffdf9;border:1px solid #e8ded1;box-shadow:0 8px 24px -18px rgba(53,37,27,.28);transition:border-color .2s ease,box-shadow .2s ease}
+.spice-page{font-family:"Hind Siliguri",sans-serif;background:linear-gradient(145deg,#f7f1e8 0%,#efe5d7 52%,#faf7f0 100%);color:#30251f;scroll-behavior:auto;overflow:visible;overscroll-behavior-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.spice-page main{touch-action:pan-y;overflow:visible}\n.spice-page .spice-hero,.spice-page .spice-section{background:#fffdf9;border:1px solid #e8ded1;box-shadow:0 8px 24px -18px rgba(53,37,27,.28);transition:border-color .2s ease,box-shadow .2s ease}
 .spice-page .spice-section:hover{border-color:#d8c5ae;box-shadow:0 10px 26px -20px rgba(53,37,27,.34)}
 .spice-page .spice-image-frame{background:#f3ece2;border:1px solid #e3d7c8;box-shadow:0 8px 22px -18px rgba(53,37,27,.3)}
 .spice-page .lp-floating-cta--offer{background:rgba(255,253,249,.98)!important;border-top:1px solid #e5d9cb!important;box-shadow:0 -6px 20px -16px rgba(53,37,27,.3)}
@@ -72,6 +72,7 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
   const [form, setForm] = useState({ name: "", phone: "", address: "", note: "" });
   const [formInView, setFormInView] = useState(false);
   const goOrder = () => document.getElementById("lp-order")?.scrollIntoView({ behavior: "smooth" });
+  useEffect(() => { const html = document.documentElement; const body = document.body; const previous = { htmlOverflowY: html.style.overflowY, bodyOverflowY: body.style.overflowY, htmlTouchAction: html.style.touchAction, bodyTouchAction: body.style.touchAction, htmlHeight: html.style.height, bodyHeight: body.style.height }; html.style.overflowY = "auto"; body.style.overflowY = "auto"; html.style.touchAction = "pan-y"; body.style.touchAction = "pan-y"; html.style.height = "auto"; body.style.height = "auto"; return () => { html.style.overflowY = previous.htmlOverflowY; body.style.overflowY = previous.bodyOverflowY; html.style.touchAction = previous.htmlTouchAction; body.style.touchAction = previous.bodyTouchAction; html.style.height = previous.htmlHeight; body.style.height = previous.bodyHeight; }; }, []);
   useEffect(() => { const el = document.getElementById("lp-order"); if (!el || typeof IntersectionObserver === "undefined") return; const obs = new IntersectionObserver(([e]) => setFormInView(Boolean(e?.isIntersecting)), { threshold: 0.12, rootMargin: "0px 0px -10% 0px" }); obs.observe(el); return () => obs.disconnect(); });
   const { data: page, isLoading } = useQuery({
     queryKey: ["landing-professional", slug],
