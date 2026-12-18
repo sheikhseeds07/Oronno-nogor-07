@@ -14,7 +14,6 @@ import { toast } from "sonner";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/fbq";
 import { getFbContext } from "@/lib/fb-context";
 import { BLOCKED_ORDER_MESSAGE, isBlockedOrderError } from "@/lib/order-block";
-import { getDeliveryInfo } from "@/lib/delivery-rules";
 import { normalizeBdPhone, toAsciiDigits } from "@/lib/bd-phone";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { Minus, Plus, Trash2, ShieldCheck, Truck, ShoppingBag, X, CheckCircle2 } from "lucide-react";
