@@ -139,11 +139,6 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
         {heroImage !== "/placeholder.svg" ? <SafeImage src={toImg(heroImage, { w: 1400, q: 90 })} alt={page.title} className="block h-auto max-h-none w-full object-contain"/> : <div className="grid aspect-[4/3] place-items-center text-5xl">🌶️ 🫚</div>}
       </section>
 
-      <section className="spice-center px-2 py-2">
-        <div className="spice-kicker text-xs font-black">২০টি প্রিমিয়াম আইটেম · মোট ৫৩০ গ্রাম</div>
-        <h2 className="text-2xl sm:text-3xl font-black mt-2">নিজের মসলা নিজেই তৈরি করুন</h2>
-        <p className="text-sm sm:text-base text-[#74543d] mt-2 leading-7">প্রতিটি উপাদান পরিষ্কার-পরিচ্ছন্ন ও প্রিমিয়াম কোয়ালিটির। প্যাকেজে থাকছে ২০ ধরনের বাছাই করা গোটা মসলা।</p>
-      </section>
       <section className="spice-section rounded-2xl p-4 sm:p-5">
         <div className="text-center mb-4"><div className="spice-kicker text-xs font-black">PACKAGE CONTENTS</div><h2 className="text-xl sm:text-2xl font-black mt-1">প্যাকেজে যা যা থাকছে</h2></div>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
