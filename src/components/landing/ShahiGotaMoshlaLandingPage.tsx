@@ -29,7 +29,7 @@ const icons = ["🌱", "✅", "🪴", "🚚", "🛡️", "⭐"];
 
 const SPICE_LANDING_STYLE = `
 @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700;800&display=swap');
-.spice-page{font-family:"Hind Siliguri",sans-serif;background:linear-gradient(145deg,#f7f1e8 0%,#efe5d7 52%,#faf7f0 100%);color:#30251f;scroll-behavior:smooth;overscroll-behavior-y:contain}
+.spice-page{font-family:"Hind Siliguri",sans-serif;background:linear-gradient(145deg,#f7f1e8 0%,#efe5d7 52%,#faf7f0 100%);color:#30251f;scroll-behavior:smooth;overscroll-behavior-y:auto;touch-action:pan-y pinch-zoom}
 .spice-page .spice-hero,.spice-page .spice-section{background:#fffdf9;border:1px solid #e8ded1;box-shadow:0 8px 24px -18px rgba(53,37,27,.28);transition:border-color .2s ease,box-shadow .2s ease}
 .spice-page .spice-section:hover{border-color:#d8c5ae;box-shadow:0 10px 26px -20px rgba(53,37,27,.34)}
 .spice-page .spice-image-frame{background:#f3ece2;border:1px solid #e3d7c8;box-shadow:0 8px 22px -18px rgba(53,37,27,.3)}
@@ -124,7 +124,7 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
   const faqItems = Array.isArray((page as { faq?: unknown }).faq) ? (page as { faq: { q: string; a: string }[] }).faq : [];
   const Cta = ({ children = C.red_cta_text }: { children?: React.ReactNode }) => <button type="button" onClick={() => document.getElementById("lp-order")?.scrollIntoView({ behavior: "smooth" })} className="w-full rounded-2xl py-4 px-6 text-white font-black text-[17px] shadow-lg transition hover:-translate-y-0.5 active:scale-[.99]" style={{ background: theme }}>{children}</button>;
 
-  return <div className={variant === "spice" ? "spice-page relative min-h-screen overflow-hidden text-[#352319]" : variant === "premium" ? "min-h-screen bg-[#f5f7f2] text-slate-800" : "min-h-screen bg-slate-50 text-slate-800"} style={{ ["--lp-theme" as string]: theme }}>
+  return <div className={variant === "spice" ? "spice-page relative min-h-screen text-[#352319]" : variant === "premium" ? "min-h-screen bg-[#f5f7f2] text-slate-800" : "min-h-screen bg-slate-50 text-slate-800"} style={{ ["--lp-theme" as string]: theme }}>
     <FacebookPixel eager /><style>{LP_SHARED_STYLE}</style>{variant === "spice" && <style>{SPICE_LANDING_STYLE}</style>}
 
     {C.show_popup && <div className="hidden" aria-hidden="true" />}
