@@ -29,40 +29,37 @@ const icons = ["🌱", "✅", "🪴", "🚚", "🛡️", "⭐"];
 
 const SPICE_LANDING_STYLE = `
 @import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@500;600;700;800&display=swap');
-.spice-page{font-family:"Hind Siliguri",sans-serif;background:radial-gradient(ellipse at 8% 8%,rgba(194,112,52,.18),transparent 28%),radial-gradient(ellipse at 92% 24%,rgba(104,48,24,.13),transparent 30%),radial-gradient(ellipse at 48% 82%,rgba(220,169,95,.18),transparent 38%),linear-gradient(145deg,#fbf2e2 0%,#f2e2c9 48%,#fff8ed 100%);color:#382417}
-.spice-page:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.18;background-image:radial-gradient(ellipse at 18% 22%,rgba(132,67,34,.55) 0 1px,transparent 2px),radial-gradient(ellipse at 78% 62%,rgba(184,118,54,.5) 0 1px,transparent 2px),radial-gradient(ellipse at 52% 88%,rgba(104,53,27,.38) 0 1px,transparent 2px);background-size:37px 43px,53px 47px,61px 59px;animation:spiceDustDrift 28s linear infinite}
-.spice-page .spice-hero,.spice-page .spice-section{background:rgba(255,252,245,.91);border:1px solid rgba(126,72,36,.16);box-shadow:0 18px 55px -38px rgba(73,39,19,.48);backdrop-filter:blur(7px);transition:transform .35s ease,box-shadow .35s ease,border-color .35s ease}
-.spice-page .spice-section:hover{transform:translateY(-2px);box-shadow:0 22px 48px -34px rgba(73,39,19,.52);border-color:rgba(164,91,43,.28)}
-.spice-page .spice-image-frame{background:radial-gradient(ellipse at 50% 35%,#fff9ed 0%,#f2dfc0 68%,#e6c99d 100%);border:1px solid rgba(126,72,36,.2);box-shadow:0 18px 42px -30px rgba(85,44,20,.55)}
-.spice-page .lp-floating-cta--offer{background:rgba(255,248,237,.96)!important;border-top:1px solid rgba(126,72,36,.2)!important;box-shadow:0 -12px 32px -22px rgba(91,43,20,.45);backdrop-filter:blur(18px)}
+.spice-page{font-family:"Hind Siliguri",sans-serif;background:linear-gradient(145deg,#f7f1e8 0%,#efe5d7 52%,#faf7f0 100%);color:#30251f;scroll-behavior:smooth;overscroll-behavior-y:contain}
+.spice-page .spice-hero,.spice-page .spice-section{background:#fffdf9;border:1px solid #e8ded1;box-shadow:0 8px 24px -18px rgba(53,37,27,.28);transition:border-color .2s ease,box-shadow .2s ease}
+.spice-page .spice-section:hover{border-color:#d8c5ae;box-shadow:0 10px 26px -20px rgba(53,37,27,.34)}
+.spice-page .spice-image-frame{background:#f3ece2;border:1px solid #e3d7c8;box-shadow:0 8px 22px -18px rgba(53,37,27,.3)}
+.spice-page .lp-floating-cta--offer{background:rgba(255,253,249,.98)!important;border-top:1px solid #e5d9cb!important;box-shadow:0 -6px 20px -16px rgba(53,37,27,.3)}
 .spice-page .lp-floating-cta--confirm{background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important}
-.spice-page .lp-floating-offer-button{background:linear-gradient(120deg,#71351f 0%,#9f4828 52%,#bd7738 100%)!important;box-shadow:0 10px 25px -12px rgba(112,49,27,.72),inset 0 1px 0 rgba(255,255,255,.22)}
-.spice-page .lp-confirm-cta{background:linear-gradient(120deg,#71351f 0%,#9f4828 52%,#bd7738 100%)!important;border:1px solid rgba(255,224,180,.5);box-shadow:0 14px 34px -14px rgba(112,49,27,.72),inset 0 1px 0 rgba(255,255,255,.2)}
-.spice-page .lp-confirm-cta:hover{box-shadow:0 20px 40px -14px rgba(112,49,27,.78)}
-.spice-page .spice-image-frame img{animation:spiceImageSettle .9s cubic-bezier(.2,.75,.25,1) both}
-.spice-page .spice-section{animation:spiceRise .65s cubic-bezier(.2,.75,.25,1) both}
-.spice-page .spice-section:nth-of-type(2){animation-delay:.08s}
-.spice-page .spice-section:nth-of-type(3){animation-delay:.16s}
-.spice-page .spice-kicker{color:#a3542d;letter-spacing:.08em}
-.spice-page .spice-price{color:#8b3d20}
-.spice-page .spice-pill{background:#f2e2c8;color:#783b22;border:1px solid rgba(126,72,36,.12)}
-.spice-page .spice-feature{background:#fffaf1;border:1px solid rgba(155,91,47,.14)}
-.spice-page .spice-motif{color:rgba(125,62,31,.16);user-select:none;pointer-events:none}
-.spice-page h1,.spice-page h2,.spice-page h3{font-family:"Noto Serif Bengali","Hind Siliguri",serif}
-.spice-page .spice-fade{animation:spiceFade .8s ease both}
-
+.spice-page .lp-floating-offer-button,.spice-page .lp-confirm-cta{background:linear-gradient(115deg,#69351f 0%,#87452a 58%,#a45d35 100%)!important;color:#fff!important;border:1px solid rgba(255,255,255,.22);box-shadow:0 7px 18px -10px rgba(85,43,25,.55)}
+.spice-page .lp-confirm-cta{min-height:52px;letter-spacing:0}
+.spice-page .lp-confirm-cta:hover{box-shadow:0 10px 22px -12px rgba(85,43,25,.62)}
+.spice-page .spice-image-frame img{animation:spiceImageSettle .45s ease-out both}
+.spice-page .spice-section{animation:none}
+.spice-page .spice-kicker{color:#87502f;letter-spacing:.06em}
+.spice-page .spice-price{color:#783b25}
+.spice-page .spice-pill{background:#f0e6d9;color:#65402c;border:1px solid #e2d4c4}
+.spice-page .spice-feature{background:#faf6ef;border:1px solid #e8ded1}
+.spice-page .spice-motif{color:rgba(105,65,43,.12);user-select:none;pointer-events:none}
+.spice-page h1,.spice-page h2,.spice-page h3{font-family:"Noto Serif Bengali","Hind Siliguri",serif;color:#38271e}
+.spice-page .spice-fade{animation:spiceFade .45s ease-out both}
 .spice-page .spice-reveal{animation:none}
-.spice-page #lp-order-form-pro{border:1px solid rgba(122,46,23,.16);border-radius:24px;box-shadow:0 20px 50px -34px rgba(91,43,20,.48)}
+.spice-page #lp-order-form-pro{border:1px solid #e5d9cb;border-radius:22px;box-shadow:0 10px 28px -22px rgba(53,37,27,.35)}
 .spice-page .spice-center{max-width:780px;margin-left:auto;margin-right:auto;text-align:center}
-.spice-page .spice-ingredient{background:#fffaf2;border:1px solid #ead9c3;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
-.spice-page .spice-recipe{background:rgba(255,250,241,.94);border:1px solid #ead9c3;border-radius:16px;padding:14px;text-align:center}
-@keyframes spiceFade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-@keyframes spiceRise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
-@keyframes spiceImageSettle{from{opacity:.65;transform:scale(1.012)}to{opacity:1;transform:scale(1)}}
-@keyframes spiceDustDrift{from{background-position:0 0,0 0,0 0}to{background-position:37px 43px,-53px 47px,61px -59px}}
-
-@media(max-width:640px){.spice-page .spice-hero{border-radius:24px}.spice-page main{padding-left:12px;padding-right:12px}.spice-page .spice-ingredient{font-size:13px;padding:9px 10px}.spice-page .lp-confirm-cta{min-height:50px;padding:12px 14px;font-size:15px}}
-@media(prefers-reduced-motion:reduce){.spice-page:before,.spice-page .spice-image-frame img,.spice-page .spice-section{animation:none!important;transition:none!important}}
+.spice-page .spice-ingredient{background:#faf7f1;border:1px solid #e9dfd2;border-radius:12px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;color:#403128}
+.spice-page .spice-ingredient span:last-child{color:#895334}
+.spice-page .spice-recipe{background:#faf7f1;border:1px solid #e8ded1;border-radius:14px;padding:14px;text-align:center}
+.spice-page .spice-section p{color:#49372c}
+.spice-page .spice-section button{transition:filter .18s ease,box-shadow .18s ease}
+.spice-page .spice-section button:hover{filter:brightness(1.06);box-shadow:0 6px 16px -10px rgba(85,43,25,.5)}
+@keyframes spiceFade{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+@keyframes spiceImageSettle{from{opacity:.8}to{opacity:1}}
+@media(max-width:640px){.spice-page .spice-hero{border-radius:20px}.spice-page main{padding-left:12px;padding-right:12px}.spice-page .spice-ingredient{font-size:13px;padding:9px 10px}.spice-page .lp-confirm-cta{min-height:50px;padding:12px 14px;font-size:15px}}
+@media(prefers-reduced-motion:reduce){.spice-page,.spice-page *{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
 `;
 
 export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
