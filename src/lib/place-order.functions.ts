@@ -4,7 +4,7 @@ import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
-import { sendMethiMixPurchaseEvent, sendPurchaseEvent } from "@/lib/facebook-capi.server";
+import { sendPurchaseEvent } from "@/lib/facebook-capi.server";
 import { sendTikTokPurchase } from "@/lib/tiktok-events.server";
 import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE } from "@/lib/order-block";
 
@@ -724,17 +724,24 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  const marketingSource = await saveOrderMarketingSource(orderId, data.marketing_source, data.source_url);
+  // Attribution persistence and the server Purchase dispatch are independent
+  // after the order has been committed. Run them together instead of serially.
+  const marketingSource = resolveMarketingSource(data.marketing_source, data.source_url);
   const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
-  try {
-    const userAgent = getRequestHeader("user-agent") ?? null;
-    if (marketingSource === "facebook_ads") await sendPurchaseEvent({ orderId, value: total, currency: "BDT", phone: customerPhone, name: data.customer_name, city: data.district ?? data.thana ?? null, country: "bd", contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
-    if (marketingSource === "tiktok_ads") {
-      await sendTikTokPurchase({ orderId, value: total, phone: customerPhone, contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
-    }
-  } catch (e) { logger.error("[placeOrder] CAPI dispatch failed:", e); }
+  const [savedMarketingSource] = await Promise.all([
+    saveOrderMarketingSource(orderId, data.marketing_source, data.source_url),
+    (async () => {
+      try {
+        const userAgent = getRequestHeader("user-agent") ?? null;
+        if (marketingSource === "facebook_ads") await sendPurchaseEvent({ orderId, value: total, currency: "BDT", phone: customerPhone, name: data.customer_name, city: data.district ?? data.thana ?? null, country: "bd", contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
+        if (marketingSource === "tiktok_ads") {
+          await sendTikTokPurchase({ orderId, value: total, phone: customerPhone, contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
+        }
+      } catch (e) { logger.error("[placeOrder] CAPI dispatch failed:", e); }
+    })(),
+  ]);
 
-  return { id: orderId, marketing_source: marketingSource };
+  return { id: orderId, marketing_source: savedMarketingSource || marketingSource };
 });
 
 export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidator((input) => LandingOrderInputSchema.parse(input)).handler(async ({ data }) => {
