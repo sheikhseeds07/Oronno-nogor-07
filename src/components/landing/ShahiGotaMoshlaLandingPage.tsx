@@ -47,12 +47,6 @@ const SPICE_LANDING_STYLE = `
 .spice-page .spice-ingredient{background:#fffaf2;border:1px solid #ead9c3;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px}
 .spice-page .spice-recipe{background:rgba(255,250,241,.94);border:1px solid #ead9c3;border-radius:16px;padding:14px;text-align:center}
 @keyframes spiceFade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
-.spice-page .spice-marquee{display:flex;width:max-content;animation:spiceMarquee 34s linear infinite;will-change:transform}
-.spice-page .spice-marquee:hover{animation-play-state:paused}
-.spice-page .spice-marquee-track{display:flex;align-items:center;gap:10px;padding-right:10px}
-.spice-page .spice-marquee-item{white-space:nowrap;border:1px solid #ead9c3;background:#fffaf2;color:#6e3b24;border-radius:999px;padding:7px 13px;font-size:13px;font-weight:700}
-@keyframes spiceMarquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
-@media(prefers-reduced-motion:reduce){.spice-page .spice-marquee{animation:none}}
 
 @media(max-width:640px){.spice-page .spice-hero{border-radius:24px}.spice-page main{padding-left:12px;padding-right:12px}.spice-page .spice-ingredient{font-size:13px;padding:9px 10px}}
 `;
@@ -134,6 +128,13 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
           <span className="rounded-full bg-[#e8d2ad] px-3 py-1 text-sm font-extrabold text-[#62371f]">ডেলিভারি ফ্রি</span>
         </div>
         <p className="mt-1 text-xs font-semibold text-[#876448]">সারা বাংলাদেশে ক্যাশ অন ডেলিভারি</p>
+        <p className="mx-auto mt-3 max-w-3xl text-sm font-bold leading-6 text-[#382417] sm:text-base">
+          সাথে থাকছে অভিজ্ঞ বাবুর্চিদের মতো করে রান্নার জন্য <strong>১৩ ধরনের মসলা তৈরির পূর্ণাঙ্গ ইউজার ম্যানুয়েল</strong>—শাহী গরম মসলা, মেজবানী মসলা, কালাভুনা, মাছের মসলা, সবজির মসলা, কোরমা, রোস্ট, রেজালা, চটপটি, হালিম, বিরিয়ানি, কাচ্চি ও ফ্রাইড চিকেন।
+        </p>
+        <div className="mt-3 flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={goOrder} className="rounded-xl bg-[#873a1e] px-5 py-2.5 text-sm font-black text-white shadow-sm">এখনই অর্ডার করুন</button>
+          <button type="button" onClick={goOrder} className="rounded-xl border border-[#873a1e] bg-white px-5 py-2.5 text-sm font-black text-[#873a1e]">অফারটি নিতে চাই</button>
+        </div>
       </section>
       <section className="overflow-hidden rounded-2xl border border-[#ead9c3] bg-[#f1e4d0] shadow-sm">
         {heroImage !== "/placeholder.svg" ? <SafeImage src={toImg(heroImage, { w: 1400, q: 90 })} alt={page.title} className="block h-auto max-h-none w-full object-contain"/> : <div className="grid aspect-[4/3] place-items-center text-5xl">🌶️ 🫚</div>}
@@ -148,32 +149,24 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
         </div>
         <div className="text-center mt-4 rounded-2xl bg-[#f2e2c8] text-[#783b22] py-3 font-black">মোট ওজন: ৫৩০ গ্রাম</div>
       </section>
-      <section className="spice-section overflow-hidden rounded-2xl px-3 py-3 sm:py-4">
-        <div className="mb-2 text-center"><h2 className="text-base font-black text-[#63371f] sm:text-lg">এই মসলা দিয়ে তৈরি করতে পারবেন</h2></div>
-        <div className="overflow-hidden" aria-label="মসলা তৈরির তালিকা স্বয়ংক্রিয়ভাবে স্ক্রল হচ্ছে">
-          <div className="spice-marquee">
-            {[0,1].map(copy=><div className="spice-marquee-track" key={copy} aria-hidden={copy===1}>
-              {["শাহী গরম মসলা","বিরিয়ানি মসলা","কাচ্চি মসলা","রোস্ট মসলা","কোরমা মসলা","রেজালা মসলা","চটপটি মসলা","হালিম মসলা","ফ্রাইড চিকেন মসলা","মেজবানী মসলা","কালাভুনা মসলা","মাছের মসলা","সবজি মসলা"].map(x=><span className="spice-marquee-item" key={copy+"-"+x}>{x}</span>)}
-            </div>)}
-          </div>
-        </div>
+      <section className="spice-section rounded-2xl px-4 py-4 text-center">
+        <p className="text-base font-black leading-7 text-[#382417] sm:text-lg">প্রতিটি মশলার কম্বিনেশন দেশের সেরা অভিজ্ঞ বাবুর্চি ও শেফদের তত্ত্বাবধানে প্রস্তুত করা হয়েছে।</p>
+        <button type="button" onClick={goOrder} className="mt-3 rounded-xl bg-[#873a1e] px-6 py-2.5 text-sm font-black text-white shadow-sm">আপনার প্যাকেজটি অর্ডার করুন</button>
       </section>
-
-      {variant === "spice" && page.description && <section className="spice-section rounded-3xl p-4 sm:p-6"><div className="spice-kicker text-[11px] font-black uppercase">পণ্যের পরিচিতি</div><h2 className="mt-1 text-xl sm:text-2xl font-black">শাহী গোটা মসলা সম্পর্কে</h2><p className="mt-2 text-sm sm:text-base leading-7 text-[#684632] whitespace-pre-line">{page.description}</p></section>}
       {C.gallery_images.length > 0 && <section className="grid sm:grid-cols-2 gap-3">{C.gallery_images.map((src, i) => <SafeImage key={src + i} src={toImg(src, { w: 900, q: 82 })} alt={`${page.title} ${i + 1}`} className="h-auto w-full rounded-2xl object-contain border"/>)}</section>}
 
-      <section className="spice-section rounded-2xl p-4 sm:p-5 spice-center">
-        <div className="spice-kicker text-xs font-black">QUALITY & TRUST</div>
-        <h2 className="text-2xl font-black mt-1">প্রিমিয়াম মান, নিশ্চিন্ত কেনাকাটা</h2>
-        <div className="grid sm:grid-cols-2 gap-3 mt-5 text-left">
-          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">🧼</div><div className="font-black mt-2">পরিষ্কার ও বাছাই করা মসলা</div><p className="text-sm text-[#74543d] mt-1">প্রতিটি আইটেম পরিচ্ছন্ন ও প্রিমিয়াম কোয়ালিটির।</p></div>
-          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">👨‍🍳</div><div className="font-black mt-2">অভিজ্ঞ বাবুর্চি ও শেফদের গাইড</div><p className="text-sm text-[#74543d] mt-1">মসলা প্রস্তুত ও রান্নার রেসিপির নির্দেশনা।</p></div>
-          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">🔍</div><div className="font-black mt-2">পণ্য যাচাইয়ের সুযোগ</div><p className="text-sm text-[#74543d] mt-1">প্রতিটি আইটেম দেখে নিতে পারবেন; পছন্দ না হলে ডেলিভারি খরচ দিয়ে রিটার্নের সুযোগ।</p></div>
-          <div className="spice-feature rounded-2xl p-4"><div className="text-2xl">🚚</div><div className="font-black mt-2">সারা দেশে ফ্রি ডেলিভারি</div><p className="text-sm text-[#74543d] mt-1">ক্যাশ অন ডেলিভারিতে পণ্য হাতে পেয়ে মূল্য পরিশোধ করুন।</p></div>
+      <section className="spice-section rounded-2xl px-4 py-4 sm:px-5">
+        <h2 className="mb-3 text-center text-lg font-black text-[#542b1a]">পণ্যের বৈশিষ্ট্য</h2>
+        <div className="grid grid-cols-2 gap-2 text-sm font-bold text-[#563a27]">
+          <div className="rounded-xl bg-[#fffaf1] px-3 py-2.5">✓ ২০ ধরনের বাছাই করা গোটা মসলা</div>
+          <div className="rounded-xl bg-[#fffaf1] px-3 py-2.5">✓ মোট ওজন ৫৩০ গ্রাম</div>
+          <div className="rounded-xl bg-[#fffaf1] px-3 py-2.5">✓ ১৩ ধরনের মসলা তৈরির ম্যানুয়েল</div>
+          <div className="rounded-xl bg-[#fffaf1] px-3 py-2.5">✓ সারা দেশে ডেলিভারি ফ্রি</div>
+          <div className="rounded-xl bg-[#fffaf1] px-3 py-2.5">✓ ক্যাশ অন ডেলিভারি</div>
+          <div className="rounded-xl bg-[#fffaf1] px-3 py-2.5">✓ অভিজ্ঞ শেফদের তত্ত্বাবধানে প্রস্তুত</div>
         </div>
+        <div className="mt-3 text-center"><button type="button" onClick={goOrder} className="rounded-xl bg-[#873a1e] px-6 py-2.5 text-sm font-black text-white shadow-sm">এখনই অর্ডার কনফার্ম করুন</button></div>
       </section>
-
-
 
       {variant !== "spice" && (<section className="space-y-3"><div className="text-center"><div className="text-xs font-black uppercase tracking-widest" style={{ color: theme }}>{C.reviews_kicker || "কাস্টমার ফিডব্যাক"}</div><h2 className="text-2xl font-black">{C.reviews_title || "ক্রেতারা যা বলছেন"}</h2></div><div className="grid md:grid-cols-3 gap-3">{reviews.map((r, i) => <article key={i} className="bg-white border rounded-2xl p-4"><div className="flex gap-1 text-amber-400">{Array.from({ length: Math.max(1, Math.min(5, Number(r.rating) || 5)) }).map((_, j) => <Star key={j} className="w-4 h-4 fill-current"/>)}</div><p className="text-sm leading-relaxed mt-3 text-slate-600">“{r.text}”</p><div className="font-bold text-sm mt-3">{r.name}</div></article>)}</div></section>)}
 
