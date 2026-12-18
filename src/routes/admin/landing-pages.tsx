@@ -541,8 +541,8 @@ function LandingPagesAdmin() {
                   ) : <>
                   <EditorCard enabled={C.template === "all-product"} title="পেজের পরিচিতি" description="টেমপ্লেট, পেজের নাম এবং URL/Slug">
                     {editing.slug !== "methi-mix" && <Field label="টেমপ্লেট">
-                      <div className="grid grid-cols-2 gap-2">
-                        {([["combo", "Combo", "ফানেল স্টাইল — প্রোমো স্ক্রল, গিফট, কাউন্টডাউন, পপআপ"], ["all-product", "All product", "লাইভ Karala landing page-এর হুবহু ডিজাইন ও ফিচার"]] as const).map(([val, label, hint]) => (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {([["combo", "Combo", "ফানেল স্টাইল — প্রোমো স্ক্রল, গিফট, কাউন্টডাউন, পপআপ"], ["all-product", "All product", "লাইভ Karala landing page-এর হুবহু ডিজাইন ও ফিচার"], ["spice", "Spice Premium", "শাহী মসলা থিম — আলাদা কমপ্যাক্ট ডিজাইন, রিভিউ ও ফোন নম্বর ছাড়া"]] as const).map(([val, label, hint]) => (
                           <button key={val} type="button" onClick={() => setC({ template: val })}
                             className={`text-left border rounded-lg p-3 ${C.template === val ? "border-brand bg-brand/5" : "hover:bg-muted"}`}>
                             <div className="font-bold text-sm">{label}</div>

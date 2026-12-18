@@ -7,7 +7,7 @@ export type Feature = { title: string; text?: string; icon?: string };
 export type WhyItem = { title: string; text?: string; icon?: string };
 export type Review = { name: string; rating: number; text: string };
 export type ComboOffer = { name: string; price: number; old_price?: number; image?: string; delivery_fee?: number | null; quantity?: string; is_active?: boolean };
-export type LandingTemplate = "combo" | "premium" | "modern" | "product" | "all-product";
+export type LandingTemplate = "combo" | "premium" | "modern" | "product" | "all-product" | "spice";
 
 export type LandingContent = {
   template: LandingTemplate;
