@@ -66,7 +66,6 @@ export const saveUddoktaPaySettings = createServerFn({ method: "POST" })
     if (readError) throw new Error(readError.message);
     const oldConfig = (oldRow?.config ?? {}) as Record<string, unknown>;
     const apiKey = data.api_key || String(oldConfig.api_key ?? "");
-    if (!apiKey) throw new Error("UddoktaPay API Key দিন");
 
     const config = {
       base_url: data.base_url,
@@ -85,7 +84,7 @@ export const saveUddoktaPaySettings = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return {
       ok: true,
-      configured: true,
+      configured: Boolean(apiKey),
       enabled: data.enabled,
       maskedApiKey: apiKey.slice(0, 5) + "••••••••" + apiKey.slice(-4),
     };
