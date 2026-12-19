@@ -71,11 +71,16 @@ Deno.serve(async (req: Request) => {
     if(!Number.isFinite(value)||Math.abs(value-Number(order.total))>0.01) return response({ok:false,error:"order_value_mismatch"},400);
   }
 
-  const {data,error}=await db.rpc("dispatch_meta_capi_event",{p_body:body});
-  if(!error&&data===true) return response({ok:true});
+  // Purchase is durably queued so the customer never waits for Meta's
+  // upstream Graph API response. The existing scheduled outbox worker sends
+  // it shortly after checkout; event_id remains the order UUID for deduplication.
   if(event.event_name==="Purchase") {
     const {data:queued,error:queueError}=await db.rpc("queue_meta_capi_purchase",{p_event_id:event.event_id,p_body:body});
     if(!queueError&&queued===true) return response({ok:true,queued:true});
+    return response({ok:false,error:"purchase_queue_failed"},503);
   }
+
+  const {data,error}=await db.rpc("dispatch_meta_capi_event",{p_body:body});
+  if(!error&&data===true) return response({ok:true});
   return response({ok:false,error:"dispatch_failed"},503);
 });
