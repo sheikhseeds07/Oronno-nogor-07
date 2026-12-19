@@ -96,6 +96,7 @@ DECLARE
   v_meta_event jsonb;
   v_meta_body jsonb := p_meta_body;
   v_tiktok_body jsonb := p_tiktok_body;
+  v_meta_dispatched boolean := false;
 BEGIN
   UPDATE public.orders SET marketing_source = v_source
    WHERE id = p_order_id AND source::text = 'web'
@@ -114,8 +115,11 @@ BEGIN
        AND v_meta_event->>'event_name' = 'Purchase'
        AND v_meta_event->>'event_id' = p_order_id::text
        AND v_meta_event->>'action_source' = 'website' THEN
-      IF NOT public.queue_meta_capi_purchase(p_order_id::text, v_meta_body) THEN
-        RAISE WARNING 'Meta Purchase was not queued for order %', p_order_id;
+      v_meta_dispatched := public.dispatch_meta_capi_event(v_meta_body);
+      IF NOT COALESCE(v_meta_dispatched,false) THEN
+        IF NOT public.queue_meta_capi_purchase(p_order_id::text, v_meta_body) THEN
+          RAISE WARNING 'Meta Purchase was not queued for order %', p_order_id;
+        END IF;
       END IF;
     ELSE
       RAISE WARNING 'Invalid Meta Purchase payload for order %', p_order_id;
