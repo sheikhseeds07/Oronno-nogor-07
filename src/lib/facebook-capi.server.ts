@@ -120,9 +120,27 @@ async function loadFbConfig(): Promise<FbConfig | null> {
   return value;
 }
 
-export async function getPublicPixelConfig(): Promise<{ pixel_id: string | null; enabled: boolean } | null> {
-  const cfg = await loadFbConfig();
-  return cfg ? { pixel_id: cfg.pixel_id ?? null, enabled: cfg.enabled !== false } : null;
+// Browser Pixel initialization must not depend on the CAPI status Edge Function.
+// Read only the public pixel ID and active switch directly from the integration row;
+// the access token remains server-only and is never selected or returned here.
+let publicPixelCache: { value: { pixel_id: string | null; enabled: boolean }; at: number } | null = null;
+export async function getPublicPixelConfig(): Promise<{ pixel_id: string | null; enabled: boolean }> {
+  const now = Date.now();
+  if (publicPixelCache && now - publicPixelCache.at < 300_000) return publicPixelCache.value;
+  const { data: row, error } = await supabaseAdmin
+    .from("integrations")
+    .select("config,is_active")
+    .eq("name", "facebook_capi")
+    .maybeSingle();
+  if (error) {
+    logger.error("[Meta Pixel public config lookup failed]", error.message);
+    return { pixel_id: null, enabled: false };
+  }
+  const config = asRecord(row?.config);
+  const pixelId = pickString(config.pixel_id, config.pixelId);
+  const value = { pixel_id: pixelId, enabled: row?.is_active === true && !!pixelId };
+  publicPixelCache = { value, at: now };
+  return value;
 }
 
 /** Non-secret readiness snapshot so the pixel setup can be verified without leaking the token. */
