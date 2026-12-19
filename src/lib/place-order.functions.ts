@@ -467,7 +467,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
   // price concurrently. None of these independent checks needs to block another.
   const sourceUrl = data.source_url ?? getRequestHeader("referer") ?? null;
   const source = sourceUrl ? (() => { try { return new URL(sourceUrl); } catch { return null; } })() : null;
-  const landingMatch = source?.pathname.match(/^\\/landing\\/([^/]+)\\/?$/);
+  const landingMatch = source?.pathname.match(/^\/landing\/([^/]+)\/?$/);
   const landingLookup = landingMatch
     ? supabaseAdmin.from("landing_pages").select("main_delivery_fee,delivery_inside,addons")
         .eq("slug", decodeURIComponent(landingMatch[1])).eq("is_published", true).maybeSingle()
