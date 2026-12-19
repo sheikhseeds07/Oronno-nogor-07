@@ -24,7 +24,7 @@ async function verifyInvoice(invoiceId: string, intentId: string) {
   if (integrationError || !integration?.is_active) throw new Error("পেমেন্ট যাচাই সেবা বর্তমানে বন্ধ");
   const row = intent as PaymentIntent;
   if (row.final_order_id) return { orderId: row.final_order_id, sourceUrl: row.source_url };
-  if (row.payment_invoice_id !== invoiceId || row.payment_status !== "pending") throw new Error("Invoice এই checkout-এর সঙ্গে মেলেনি");
+  if (row.payment_invoice_id !== invoiceId || !["pending", "paid"].includes(row.payment_status)) throw new Error("Invoice এই checkout-এর সঙ্গে মেলেনি");
 
   const config = (integration.config ?? {}) as Record<string, unknown>;
   const apiKey = String(config.api_key ?? "");
@@ -51,7 +51,7 @@ async function verifyInvoice(invoiceId: string, intentId: string) {
 
   const paid = await supabaseAdmin.from("landing_checkout_intents").update({
     payment_status: "paid", payment_verified_at: new Date().toISOString(),
-  }).eq("id", intentId).eq("payment_invoice_id", invoiceId).eq("payment_status", "pending")
+  }).eq("id", intentId).eq("payment_invoice_id", invoiceId).in("payment_status", ["pending", "paid"])
     .is("final_order_id", null).select("id,source_url").maybeSingle();
   if (paid.error || !paid.data) {
     const { data: latest } = await supabaseAdmin.from("landing_checkout_intents").select("final_order_id,source_url").eq("id", intentId).maybeSingle();
