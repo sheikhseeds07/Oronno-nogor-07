@@ -47,7 +47,8 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   const landingCheckoutSessionRef = useRef<string | null>(null);
   const landingInitiateCheckoutRef = useRef(false);
   const [formInView, setFormInView] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });\n  const [paymentMethod, setPaymentMethod] = useState<"cod" | "uddoktapay">("cod");
+  const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "uddoktapay">("cod");
   const [formErrors, setFormErrors] = useState<{name?:string;phone?:string;address?:string}>({});
   // The route loader already fetched this row fresh on the server for this very
   // request, so hydration must not spend the visitor's bandwidth re-fetching it.
