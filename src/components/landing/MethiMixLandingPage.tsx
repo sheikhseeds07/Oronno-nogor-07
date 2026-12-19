@@ -79,7 +79,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
       const items = [{ id: chosen.id, name: `${page.title || "মেথি মিক্স"} — ${page.hero_subtitle || "১ ফাইল + ১ ফাইল ফ্রি"}`, price: chosen.price, quantity }];
       trackInitiateCheckout(items, total);
       if (paymentMethod === "uddoktapay") {
-        const intent = await runCreateLandingIntent({ data: { checkout_session_id: crypto.randomUUID(), customer_name: form.name.trim(), customer_phone: form.phone.replace(/[\\s-]/g, ""), customer_address: form.address.trim(), delivery_fee: shipping, seed_items: items, source_url: window.location.href, ...getFbContext() } });
+        const intent = await runCreateLandingIntent({ data: { checkout_session_id: crypto.randomUUID(), customer_name: form.name.trim(), customer_phone: form.phone.replace(/[\s-]/g, ""), customer_address: form.address.trim(), delivery_fee: shipping, seed_items: items, source_url: window.location.href, ...getFbContext() } });
         const response = await fetch("/api/public/uddoktapay/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ intent_id: intent.id, include_nutrimix: false }) });
         const result = await response.json().catch(() => ({})) as { ok?: boolean; checkout_url?: string; message?: string };
         if (!response.ok || !result.ok || !result.checkout_url) throw new Error(result.message || "পেমেন্ট লিংক তৈরি করা যায়নি");
@@ -88,7 +88,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
       }
       const order = await runPlaceOrder({ data: {
         landing_slug: slug, customer_name: form.name.trim(),
-        customer_phone: form.phone.replace(/[\\s-]/g, ""),
+        customer_phone: form.phone.replace(/[\s-]/g, ""),
         customer_address: form.address.trim(), delivery_fee: shipping, items,
         source_url: typeof window !== "undefined" ? window.location.href : null,
         ...getFbContext(),
