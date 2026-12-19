@@ -383,14 +383,6 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
     const deviceId = getOrderDeviceId();
-    await assertCustomerDeviceNotBlocked(deviceId);
-    const { data: settingsRows, error: settingsError } = await supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10);
-    if (settingsError) throw new Error("অফার সেটিংস যাচাই করা যায়নি");
-    const rows = Array.isArray(settingsRows) ? settingsRows : [];
-    const settings = rows.reduce((merged, row) => ({ ...merged, ...((row?.settings ?? {}) as Record<string, unknown>) }), {} as Record<string, unknown>);
-    const popupKeys = ["home_nutrimix_popup_enabled", "home_nutrimix_product_name", "home_nutrimix_product_price", "home_nutrimix_product_old_price", "home_nutrimix_product_image", "home_nutrimix_popup_heading", "home_nutrimix_popup_description", "home_nutrimix_accept_text", "home_nutrimix_decline_text"];
-    for (const row of rows) { const rowSettings = (row?.settings ?? {}) as Record<string, unknown>; for (const key of popupKeys) if (key in rowSettings) settings[key] = rowSettings[key]; }
-
     const requestedFreebies = data.seed_items.filter((item) => item.is_freebie === true);
     const requestedFreebieCount = requestedFreebies.reduce((sum, item) => sum + item.quantity, 0);
     if (requestedFreebies.length > 1 || requestedFreebieCount > 1 || (requestedFreebies.length === 1 && requestedFreebies[0].quantity !== 1)) {
@@ -398,9 +390,23 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
     }
     const seedProductIds = [...new Set(data.seed_items.map((item) => item.id))];
     if (seedProductIds.some((id) => !/^[0-9a-f-]{36}$/i.test(id))) throw new Error("শপের পণ্যের তথ্য যাচাই করা যায়নি");
-    const { data: seedProducts, error: seedProductsError } = seedProductIds.length
-      ? await supabaseAdmin.from("products").select("id,name,price,sale_price,category_id,is_active,stock").in("id", seedProductIds)
-      : { data: [], error: null };
+
+    // Device, settings and product validation are independent. Fetch them in
+    // parallel instead of making the customer wait through three round trips.
+    const [_, settingsResult, productsResult] = await Promise.all([
+      assertCustomerDeviceNotBlocked(deviceId),
+      supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10),
+      seedProductIds.length
+        ? supabaseAdmin.from("products").select("id,name,price,sale_price,category_id,is_active,stock").in("id", seedProductIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    const { data: settingsRows, error: settingsError } = settingsResult;
+    if (settingsError) throw new Error("অফার সেটিংস যাচাই করা যায়নি");
+    const rows = Array.isArray(settingsRows) ? settingsRows : [];
+    const settings = rows.reduce((merged, row) => ({ ...merged, ...((row?.settings ?? {}) as Record<string, unknown>) }), {} as Record<string, unknown>);
+    const popupKeys = ["home_nutrimix_popup_enabled", "home_nutrimix_product_name", "home_nutrimix_product_price", "home_nutrimix_product_old_price", "home_nutrimix_product_image", "home_nutrimix_popup_heading", "home_nutrimix_popup_description", "home_nutrimix_accept_text", "home_nutrimix_decline_text"];
+    for (const row of rows) { const rowSettings = (row?.settings ?? {}) as Record<string, unknown>; for (const key of popupKeys) if (key in rowSettings) settings[key] = rowSettings[key]; }
+    const { data: seedProducts, error: seedProductsError } = productsResult;
     if (seedProductsError) throw new Error("পণ্যের দাম যাচাই করা যায়নি");
     const seedProductMap = new Map((seedProducts ?? []).map((product) => [product.id, product]));
     const seedCategoryIds = new Set(["8a87866b-6556-4320-92aa-18e72d5b57da", "8e74bf59-fc97-4992-9f10-f9e7f5808c32", "5edc0b7e-73c7-4380-863d-73b79347ab72", "dbc8403f-96ce-4496-9ff0-dde0b16d4c92"]);
