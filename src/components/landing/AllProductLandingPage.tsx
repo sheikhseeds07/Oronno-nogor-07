@@ -47,7 +47,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   const landingCheckoutSessionRef = useRef<string | null>(null);
   const landingInitiateCheckoutRef = useRef(false);
   const [formInView, setFormInView] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });\n  const [paymentMethod, setPaymentMethod] = useState<"cod" | "uddoktapay">("cod");
   const [formErrors, setFormErrors] = useState<{name?:string;phone?:string;address?:string}>({});
   // The route loader already fetched this row fresh on the server for this very
   // request, so hydration must not spend the visitor's bandwidth re-fetching it.
@@ -252,6 +252,13 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     }
   };
 
+  const startUddoktaPay = async (intentId: string, includeNutrimix: boolean) => {
+    const response = await fetch("/api/public/uddoktapay/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ intent_id: intentId, include_nutrimix: includeNutrimix }) });
+    const result = await response.json().catch(() => ({})) as { ok?: boolean; checkout_url?: string; message?: string };
+    if (!response.ok || !result.ok || !result.checkout_url) throw new Error(result.message || "পেমেন্ট লিংক তৈরি করা যায়নি");
+    window.location.assign(result.checkout_url);
+  };
+
   const placeWithNutrimix = async (include: boolean) => {
     setNutrimixOpen(false);
     if (orderInFlightRef.current) return;
@@ -313,6 +320,13 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     try {
       const items = [{ id: current.product_id || `offer-${selected}`, name: current.name, price: current.price, quantity: 1 }];
       trackInitiateCheckout(items, total);
+      if (paymentMethod === "uddoktapay") {
+        if (!landingCheckoutSessionRef.current) landingCheckoutSessionRef.current = crypto.randomUUID();
+        const intent = await runCreateLandingIntent({ data: { checkout_session_id: landingCheckoutSessionRef.current, customer_name: form.name, customer_phone: normalizedPhone, customer_address: form.address, delivery_fee: shipping, seed_items: items, notes: form.note || null, alternative_phone: form.altPhone || null, ...getFbContext(), source_url: window.location.href } });
+        landingIntentIdRef.current = intent.id;
+        await startUddoktaPay(intent.id, false);
+        return;
+      }
       const order = await runPlaceOrder({ data: { customer_name: form.name, customer_phone: normalizedPhone, customer_address: form.address, delivery_fee: shipping, items, notes: form.note || null, alternative_phone: form.altPhone || null, ...getFbContext() } });
       orderCreatedRef.current = true;
       trackPurchase(items, total, order.id, order.marketing_source);
@@ -681,10 +695,13 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-all-product-primary text-sm font-black text-all-product-primary-foreground">৩</span>
                 <h3 className="font-black">পেমেন্ট ও অর্ডার</h3>
               </div>
-              <div className="mb-4 flex items-center gap-3 rounded-md border border-all-product-primary/30 bg-all-product-soft p-3">
-                <Wallet className="h-5 w-5 text-all-product-primary" />
-                <div className="flex-1"><div className="text-sm font-black">ক্যাশ অন ডেলিভারি</div><div className="text-xs text-all-product-muted">পণ্য হাতে পেয়ে টাকা দিন</div></div>
-                <Check className="h-5 w-5 text-all-product-primary" />
+              <div className="mb-4 grid gap-2">
+                <button type="button" onClick={() => setPaymentMethod("cod")} aria-pressed={paymentMethod === "cod"} className={`flex items-center gap-3 rounded-md border p-3 text-left ${paymentMethod === "cod" ? "border-all-product-primary bg-all-product-soft" : "border-all-product-line bg-white"}`}>
+                  <Wallet className="h-5 w-5 text-all-product-primary" /><div className="flex-1"><div className="text-sm font-black">ক্যাশ অন ডেলিভারি</div><div className="text-xs text-all-product-muted">পণ্য হাতে পেয়ে টাকা দিন</div></div>{paymentMethod === "cod" && <Check className="h-5 w-5 text-all-product-primary" />}
+                </button>
+                <button type="button" onClick={() => setPaymentMethod("uddoktapay")} aria-pressed={paymentMethod === "uddoktapay"} className={`flex items-center gap-3 rounded-md border p-3 text-left ${paymentMethod === "uddoktapay" ? "border-all-product-primary bg-all-product-soft" : "border-all-product-line bg-white"}`}>
+                  <span className="font-black text-sm text-all-product-primary">৳</span><div className="flex-1"><div className="text-sm font-black">bKash / Nagad / অনলাইন পেমেন্ট</div><div className="text-xs text-all-product-muted">নিরাপদ পেমেন্ট গেটওয়ে</div></div>{paymentMethod === "uddoktapay" && <Check className="h-5 w-5 text-all-product-primary" />}
+                </button>
               </div>
               <div className="mb-4 divide-y divide-all-product-line rounded-md border border-all-product-line text-sm">
                 <div className="flex justify-between p-3"><span className="text-all-product-muted">পণ্যের মূল্য</span><b>{taka(subtotal)}</b></div>
