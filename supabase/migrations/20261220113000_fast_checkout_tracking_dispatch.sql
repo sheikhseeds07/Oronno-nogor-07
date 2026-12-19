@@ -94,7 +94,8 @@ DECLARE
   v_order public.orders%ROWTYPE;
   v_request_id bigint;
   v_meta_event jsonb;
-  v_meta_value numeric;
+  v_meta_body jsonb := p_meta_body;
+  v_tiktok_body jsonb := p_tiktok_body;
 BEGIN
   UPDATE public.orders SET marketing_source = v_source
    WHERE id = p_order_id AND source::text = 'web'
@@ -103,33 +104,29 @@ BEGIN
   RETURNING * INTO v_order;
   IF NOT FOUND THEN RETURN 'unknown'; END IF;
 
-  IF v_source = 'facebook_ads' AND p_meta_body IS NOT NULL THEN
-    v_meta_event := p_meta_body->'data'->0;
-    BEGIN
-      v_meta_value := NULLIF(v_meta_event->'custom_data'->>'value','')::numeric;
-    EXCEPTION WHEN OTHERS THEN
-      v_meta_value := NULL;
-    END;
-    IF jsonb_typeof(p_meta_body) = 'object'
-       AND jsonb_typeof(p_meta_body->'data') = 'array'
-       AND jsonb_array_length(p_meta_body->'data') = 1
+  IF v_source = 'facebook_ads' AND v_meta_body IS NOT NULL THEN
+    v_meta_event := v_meta_body->'data'->0;
+    -- Use the committed order total, not a potentially stale browser estimate.
+    v_meta_body := jsonb_set(v_meta_body, '{data,0,custom_data,value}', to_jsonb(COALESCE(v_order.total,0)), true);
+    IF jsonb_typeof(v_meta_body) = 'object'
+       AND jsonb_typeof(v_meta_body->'data') = 'array'
+       AND jsonb_array_length(v_meta_body->'data') = 1
        AND v_meta_event->>'event_name' = 'Purchase'
        AND v_meta_event->>'event_id' = p_order_id::text
-       AND v_meta_event->>'action_source' = 'website'
-       AND v_meta_value IS NOT NULL
-       AND abs(v_meta_value - COALESCE(v_order.total,0)) <= 0.01 THEN
-      IF NOT public.queue_meta_capi_purchase(p_order_id::text, p_meta_body) THEN
+       AND v_meta_event->>'action_source' = 'website' THEN
+      IF NOT public.queue_meta_capi_purchase(p_order_id::text, v_meta_body) THEN
         RAISE WARNING 'Meta Purchase was not queued for order %', p_order_id;
       END IF;
     ELSE
       RAISE WARNING 'Invalid Meta Purchase payload for order %', p_order_id;
     END IF;
-  ELSIF v_source = 'tiktok_ads' AND p_tiktok_body IS NOT NULL THEN
-    IF p_tiktok_body->>'event' = 'Purchase' AND p_tiktok_body->>'event_id' = p_order_id::text THEN
+  ELSIF v_source = 'tiktok_ads' AND v_tiktok_body IS NOT NULL THEN
+    IF v_tiktok_body->>'event' = 'Purchase' AND v_tiktok_body->>'event_id' = p_order_id::text THEN
+      v_tiktok_body := jsonb_set(v_tiktok_body, '{properties,value}', to_jsonb(COALESCE(v_order.total,0)), true);
       SELECT net.http_post(
         url := 'https://oronnonogor.com/api/public/tiktok-events',
         headers := jsonb_build_object('Content-Type', 'application/json'),
-        body := p_tiktok_body
+        body := v_tiktok_body
       ) INTO v_request_id;
     ELSE
       RAISE WARNING 'Invalid TikTok Purchase payload for order %', p_order_id;
