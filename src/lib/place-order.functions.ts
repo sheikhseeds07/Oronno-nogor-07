@@ -480,6 +480,7 @@ const HomeCheckoutIntentInputSchema = z.object({
   delivery_fee: z.number().min(0).max(10000),
   seed_items: z.array(ItemSchema).min(1).max(100),
   notes: z.string().max(2000).optional().nullable(),
+  skip_nutrimix: z.boolean().optional().default(false),
   fbp: z.string().max(200).optional().nullable(),
   fbc: z.string().max(500).optional().nullable(),
   source_url: z.string().max(2000).optional().nullable(),
