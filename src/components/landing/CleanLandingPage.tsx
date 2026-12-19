@@ -257,6 +257,10 @@ export function CleanLandingPage({slug}:{slug:string}){
   orderInFlightRef.current=true;
   setSubmitting(true);
   try{
+   if(paymentMethod==="uddoktapay"){
+    await startUddoktaPay(landingIntentIdRef.current,include);
+    return;
+   }
    const order=await runFinalizeLandingIntent({data:{intent_id:landingIntentIdRef.current,include_nutrimix:include,emit_purchase:true,...getFbContext()}});
    const purchaseItems=[{id:selected?.product_id||`addon-${selectedPkg}`,name:selected?.name||"Seed",price:selected?.price||0,quantity:1},...(include&&nutrimix?[{id:nutrimix.id,name:nutrimix.name,price:Number(nutrimix.sale_price??nutrimix.price),quantity:1}]:[])];
    const purchaseTotal=purchaseItems.reduce((sum,item)=>sum+item.price*item.quantity,0)+deliveryFee;
