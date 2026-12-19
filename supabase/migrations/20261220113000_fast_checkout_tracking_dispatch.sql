@@ -63,11 +63,14 @@ BEGIN
   ELSE
     v_order_id := public.finalize_landing_checkout_intent(p_intent_id, p_include_nutrimix);
   END IF;
-  SELECT COALESCE(marketing_source, 'unknown')
-    INTO v_marketing_source
+  SELECT COALESCE(marketing_source, 'unknown') INTO v_marketing_source
   FROM public.orders WHERE id = v_order_id;
   IF p_emit_purchase THEN
-    PERFORM public.dispatch_landing_purchase(p_intent_id, v_order_id);
+    BEGIN
+      PERFORM public.dispatch_landing_purchase(p_intent_id, v_order_id);
+    EXCEPTION WHEN OTHERS THEN
+      RAISE WARNING 'Checkout Purchase dispatch failed for order %: %', v_order_id, SQLERRM;
+    END;
   END IF;
   RETURN jsonb_build_object('id', v_order_id, 'marketing_source', COALESCE(v_marketing_source, 'unknown'));
 END;
@@ -105,40 +108,41 @@ BEGIN
   RETURNING * INTO v_order;
   IF NOT FOUND THEN RETURN 'unknown'; END IF;
 
-  IF v_source = 'facebook_ads' AND v_meta_body IS NOT NULL THEN
-    v_meta_event := v_meta_body->'data'->0;
-    -- Use the committed order total, not a potentially stale browser estimate.
-    v_meta_body := jsonb_set(v_meta_body, '{data,0,custom_data,value}', to_jsonb(COALESCE(v_order.total,0)), true);
-    IF jsonb_typeof(v_meta_body) = 'object'
-       AND jsonb_typeof(v_meta_body->'data') = 'array'
-       AND jsonb_array_length(v_meta_body->'data') = 1
-       AND v_meta_event->>'event_name' = 'Purchase'
-       AND v_meta_event->>'event_id' = p_order_id::text
-       AND v_meta_event->>'action_source' = 'website' THEN
-      v_meta_dispatched := public.dispatch_meta_capi_event(v_meta_body);
-      IF NOT COALESCE(v_meta_dispatched,false) THEN
-        IF NOT public.queue_meta_capi_purchase(p_order_id::text, v_meta_body) THEN
-          RAISE WARNING 'Meta Purchase was not queued for order %', p_order_id;
+  BEGIN
+    IF v_source = 'facebook_ads' AND v_meta_body IS NOT NULL THEN
+      v_meta_event := v_meta_body->'data'->0;
+      v_meta_body := jsonb_set(v_meta_body, '{data,0,custom_data,value}', to_jsonb(COALESCE(v_order.total,0)), true);
+      IF jsonb_typeof(v_meta_body) = 'object'
+         AND jsonb_typeof(v_meta_body->'data') = 'array'
+         AND jsonb_array_length(v_meta_body->'data') = 1
+         AND v_meta_event->>'event_name' = 'Purchase'
+         AND v_meta_event->>'event_id' = p_order_id::text
+         AND v_meta_event->>'action_source' = 'website' THEN
+        v_meta_dispatched := public.dispatch_meta_capi_event(v_meta_body);
+        IF NOT COALESCE(v_meta_dispatched,false) THEN
+          IF NOT public.queue_meta_capi_purchase(p_order_id::text, v_meta_body) THEN
+            RAISE WARNING 'Meta Purchase was not queued for order %', p_order_id;
+          END IF;
         END IF;
+      ELSE
+        RAISE WARNING 'Invalid Meta Purchase payload for order %', p_order_id;
       END IF;
-    ELSE
-      RAISE WARNING 'Invalid Meta Purchase payload for order %', p_order_id;
+    ELSIF v_source = 'tiktok_ads' AND v_tiktok_body IS NOT NULL THEN
+      IF v_tiktok_body->>'event' = 'Purchase' AND v_tiktok_body->>'event_id' = p_order_id::text THEN
+        v_tiktok_body := jsonb_set(v_tiktok_body, '{properties,value}', to_jsonb(COALESCE(v_order.total,0)), true);
+        SELECT net.http_post(
+          url := 'https://oronnonogor.com/api/public/tiktok-events',
+          headers := jsonb_build_object('Content-Type', 'application/json'),
+          body := v_tiktok_body
+        ) INTO v_request_id;
+      ELSE
+        RAISE WARNING 'Invalid TikTok Purchase payload for order %', p_order_id;
+      END IF;
     END IF;
-  ELSIF v_source = 'tiktok_ads' AND v_tiktok_body IS NOT NULL THEN
-    IF v_tiktok_body->>'event' = 'Purchase' AND v_tiktok_body->>'event_id' = p_order_id::text THEN
-      v_tiktok_body := jsonb_set(v_tiktok_body, '{properties,value}', to_jsonb(COALESCE(v_order.total,0)), true);
-      SELECT net.http_post(
-        url := 'https://oronnonogor.com/api/public/tiktok-events',
-        headers := jsonb_build_object('Content-Type', 'application/json'),
-        body := v_tiktok_body
-      ) INTO v_request_id;
-    ELSE
-      RAISE WARNING 'Invalid TikTok Purchase payload for order %', p_order_id;
-    END IF;
-  END IF;
-  RETURN v_source;
-EXCEPTION WHEN OTHERS THEN
-  RAISE WARNING 'Web order tracking finalization failed for %: %', p_order_id, SQLERRM;
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'Purchase dispatch failed for order %: %', p_order_id, SQLERRM;
+  END;
+
   RETURN v_source;
 END;
 $function$;
