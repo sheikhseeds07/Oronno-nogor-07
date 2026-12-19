@@ -63,35 +63,21 @@ async function saveLandingIntentTracking(input: {
 }
 
 async function dispatchLandingPurchase(intentId: string, orderId: string): Promise<boolean> {
-  const secret = process.env["LANDING_PURCHASE_DISPATCH_SECRET"]?.trim() ?? "";
-  if (!secret) {
-    logger.error("[landing purchase dispatch] private dispatch secret is not configured");
-    return false;
-  }
-
+  // This narrowly-scoped RPC validates the finalized intent/order pair and
+  // schedules Meta/TikTok delivery with pg_net. It returns no customer data,
+  // so use it directly instead of adding an extra Edge Function + secret lookup.
   try {
-    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/landing-purchase-dispatch`, {
-      method: "POST",
-      headers: {
-        apikey: LIVE_DATABASE_KEY,
-        "Content-Type": "application/json",
-        "x-landing-dispatch-secret": secret,
-      },
-      body: JSON.stringify({ intent_id: intentId, order_id: orderId }),
-      signal: AbortSignal.timeout(8_000),
-    });
-    const result = await response.json().catch(() => null) as {
-      ok?: boolean;
-      dispatched?: boolean;
-      error?: string;
-    } | null;
-    if (!response.ok || result?.ok !== true || result.dispatched !== true) {
-      logger.error("[landing purchase dispatch] private dispatch rejected", result?.error ?? `HTTP ${response.status}`);
+    const { data, error } = await supabaseAdmin.rpc("dispatch_landing_purchase" as never, {
+      p_intent_id: intentId,
+      p_order_id: orderId,
+    } as never);
+    if (error || data !== true) {
+      logger.error("[landing purchase dispatch] database dispatch rejected", error?.message ?? "not eligible");
       return false;
     }
     return true;
   } catch (error) {
-    logger.error("[landing purchase dispatch] private dispatch request failed", error);
+    logger.error("[landing purchase dispatch] database dispatch failed", error);
     return false;
   }
 }
@@ -459,13 +445,15 @@ export const finalizeHomeCheckoutIntent = createServerFn({ method: "POST" })
     }
     if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
 
-    if (data.emit_purchase !== false) {
-      const dispatched = await dispatchLandingPurchase(data.intent_id, orderId);
-      if (!dispatched) {
-        logger.error("[finalizeHomeCheckoutIntent] CAPI dispatch failed: private dispatch rejected");
-      }
+    const [dispatched, marketingSource] = await Promise.all([
+      data.emit_purchase !== false
+        ? dispatchLandingPurchase(data.intent_id, orderId)
+        : Promise.resolve(false),
+      getOrderMarketingSource(orderId),
+    ]);
+    if (data.emit_purchase !== false && !dispatched) {
+      logger.error("[finalizeHomeCheckoutIntent] Purchase dispatch failed; the database retry path will recover if queued");
     }
-    const marketingSource = await getOrderMarketingSource(orderId);
     return { id: orderId, marketing_source: marketingSource };
   });
 
