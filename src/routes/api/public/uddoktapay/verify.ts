@@ -114,11 +114,14 @@ export const Route = createFileRoute("/api/public/uddoktapay/verify")({
       POST: async ({ request }) => {
         try {
           const body = await request.json().catch(() => ({}));
-          const intentId = String(body?.intent_id ?? "");
+          let intentId = String(body?.intent_id ?? body?.metadata?.intent_id ?? "");
           const invoiceId = String(body?.invoice_id ?? "");
-          if (!/^[0-9a-f-]{36}$/i.test(intentId) || !invoiceId || invoiceId.length > 200) {
-            return Response.json({ ok: false }, { status: 400 });
+          if (!invoiceId || invoiceId.length > 200) return Response.json({ ok: false }, { status: 400 });
+          if (!/^[0-9a-f-]{36}$/i.test(intentId)) {
+            const { data: matched } = await supabaseAdmin.from("landing_checkout_intents").select("id").eq("payment_invoice_id", invoiceId).maybeSingle();
+            intentId = String(matched?.id ?? "");
           }
+          if (!/^[0-9a-f-]{36}$/i.test(intentId)) return Response.json({ ok: false }, { status: 404 });
           const result = await verifyInvoice(invoiceId, intentId);
           return Response.json({ ok: true, order_id: result.orderId });
         } catch (error) {
