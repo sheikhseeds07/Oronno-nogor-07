@@ -266,6 +266,10 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     orderInFlightRef.current = true;
     setSubmitting(true);
     try {
+      if (paymentMethod === "uddoktapay") {
+        await startUddoktaPay(landingIntentIdRef.current, Boolean(include));
+        return;
+      }
       const order = await runFinalizeLandingIntent({
         data: {
           intent_id: landingIntentIdRef.current,
