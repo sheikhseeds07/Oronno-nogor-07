@@ -1,11 +1,9 @@
+import { createHash } from "crypto";
 import { logger } from "@/lib/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
-import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
-import { sendPurchaseEvent } from "@/lib/facebook-capi.server";
-import { sendTikTokPurchase } from "@/lib/tiktok-events.server";
 import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE } from "@/lib/order-block";
 
 
@@ -19,76 +17,18 @@ const normalizeBdPhoneServer = (value: string) => {
 };
 const ORDER_DEVICE_COOKIE = "hng-device-id";
 
-async function saveLandingIntentTracking(input: {
-  intentId: string;
-  fbp?: string | null;
-  fbc?: string | null;
-  userAgent?: string | null;
-  sourceUrl?: string | null;
-  marketingSource?: string | null;
-}): Promise<boolean> {
-  const secret = process.env["LANDING_PURCHASE_DISPATCH_SECRET"]?.trim() ?? "";
-  if (!secret) {
-    logger.error("[landing intent tracking] private dispatch secret is not configured");
-    return false;
-  }
-  try {
-    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/landing-intent-tracking`, {
-      method: "POST",
-      headers: {
-        apikey: LIVE_DATABASE_KEY,
-        "Content-Type": "application/json",
-        "x-landing-dispatch-secret": secret,
-      },
-      body: JSON.stringify({
-        intent_id: input.intentId,
-        fbp: input.fbp ?? null,
-        fbc: input.fbc ?? null,
-        user_agent: input.userAgent ?? null,
-        source_url: input.sourceUrl ?? null,
-        marketing_source: input.marketingSource ?? null,
-      }),
-      signal: AbortSignal.timeout(8_000),
-    });
-    const result = await response.json().catch(() => null) as { ok?: boolean; error?: string } | null;
-    if (!response.ok || result?.ok !== true) {
-      logger.error("[landing intent tracking] private tracking rejected", result?.error ?? `HTTP ${response.status}`);
-      return false;
-    }
-    return true;
-  } catch (error) {
-    logger.error("[landing intent tracking] private tracking request failed", error);
-    return false;
-  }
-}
-
-async function dispatchLandingPurchase(intentId: string, orderId: string): Promise<boolean> {
-  // This narrowly-scoped RPC validates the finalized intent/order pair and
-  // schedules Meta/TikTok delivery with pg_net. It returns no customer data,
-  // so use it directly instead of adding an extra Edge Function + secret lookup.
-  try {
-    const { data, error } = await supabaseAdmin.rpc("dispatch_landing_purchase" as never, {
-      p_intent_id: intentId,
-      p_order_id: orderId,
-    } as never);
-    if (error || data !== true) {
-      logger.error("[landing purchase dispatch] database dispatch rejected", error?.message ?? "not eligible");
-      return false;
-    }
-    return true;
-  } catch (error) {
-    logger.error("[landing purchase dispatch] database dispatch failed", error);
-    return false;
-  }
-}
-
-
 function getOrderDeviceId(): string | null {
   const value = getCookie(ORDER_DEVICE_COOKIE)?.trim() ?? "";
   if (value.length >= 6 && value.length <= 80) return value;
   const id = crypto.randomUUID();
   setCookie(ORDER_DEVICE_COOKIE, id, { path: "/", maxAge: 31536000, sameSite: "lax" });
   return id;
+}
+
+async function assertCustomerDeviceNotBlocked(deviceId: string | null) {
+  const { data, error } = await supabaseAdmin.rpc("is_blocked_device" as never, { p_device_id: deviceId } as never);
+  if (error) throw new Error("অর্ডার ব্লক স্ট্যাটাস যাচাই করা যায়নি");
+  if (data === true) throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
 }
 
 async function assertCustomerNotBlocked(phone: string, deviceId: string | null) {
@@ -164,56 +104,70 @@ function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string 
   return "unknown";
 }
 
-async function callPrivateOrderAttribution(input: {
-  action: "set" | "get";
-  orderId: string;
-  marketingSource?: OrderMarketingSource;
-}): Promise<OrderMarketingSource> {
-  const secret = process.env["LANDING_PURCHASE_DISPATCH_SECRET"]?.trim() ?? "";
-  if (!secret) {
-    logger.error("[order attribution] private bridge secret is not configured");
-    return "unknown";
-  }
+const sha256Normalized = (value: string) => createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
+
+function safeTrackingSourceUrl(raw?: string | null): string | null {
+  if (!raw) return null;
   try {
-    const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/order-attribution`, {
-      method: "POST",
-      headers: {
-        apikey: LIVE_DATABASE_KEY,
-        "Content-Type": "application/json",
-        "x-landing-dispatch-secret": secret,
+    const url = new URL(raw);
+    const allowed = new Set(["sheikhseeds.com","www.sheikhseeds.com","oronnonogor.com","www.oronnonogor.com"]);
+    return allowed.has(url.hostname.toLowerCase()) ? url.toString().slice(0, 2000) : null;
+  } catch { return null; }
+}
+
+function buildOrderTrackingPayloads(input: {
+  orderId: string; value: number;
+  items: Array<{ id: string; name?: string; price: number; quantity: number }>;
+  phone: string; customerName: string; city?: string | null;
+  marketingSource: OrderMarketingSource; sourceUrl?: string | null;
+  clientIp?: string | null; userAgent?: string | null;
+  fbp?: string | null; fbc?: string | null; deviceId?: string | null;
+}) {
+  const sourceUrl = safeTrackingSourceUrl(input.sourceUrl);
+  const digits = input.phone.replace(/\D/g, "");
+  const e164 = digits.startsWith("880") ? digits : digits.replace(/^0/, "880");
+  const nameParts = input.customerName.trim().split(/\s+/).filter(Boolean);
+  const contents = input.items.map(item => ({ id: String(item.id), quantity: item.quantity, item_price: Number(item.price) }));
+  const metaBody = input.marketingSource === "facebook_ads" ? {
+    data: [{
+      event_name: "Purchase", event_time: Math.floor(Date.now()/1000),
+      event_id: input.orderId, action_source: "website",
+      ...(sourceUrl ? { event_source_url: sourceUrl } : {}),
+      user_data: {
+        ...(e164 ? { ph: [sha256Normalized(e164)] } : {}),
+        external_id: [sha256Normalized(e164 || input.orderId), sha256Normalized(input.orderId)],
+        ...(nameParts[0] ? { fn: [sha256Normalized(nameParts[0])] } : {}),
+        ...(nameParts.length>1 ? { ln: [sha256Normalized(nameParts.slice(1).join(" "))] } : {}),
+        country: [sha256Normalized("bd")],
+        ...(input.city ? { ct: [sha256Normalized(input.city.replace(/[^a-zA-Z\u0980-\u09FF]/g,""))] } : {}),
+        ...(input.fbp ? { fbp: input.fbp } : {}),
+        ...(input.fbc ? { fbc: input.fbc } : {}),
+        ...(input.clientIp ? { client_ip_address: input.clientIp } : {}),
+        ...(input.userAgent ? { client_user_agent: input.userAgent } : {}),
       },
-      body: JSON.stringify({
-        action: input.action,
-        order_id: input.orderId,
-        marketing_source: input.marketingSource ?? null,
-      }),
-      signal: AbortSignal.timeout(8_000),
-    });
-    const result = await response.json().catch(() => null) as {
-      ok?: boolean;
-      marketing_source?: string;
-      error?: string;
-    } | null;
-    const source = result?.marketing_source;
-    if (!response.ok || result?.ok !== true) {
-      logger.error("[order attribution] private bridge rejected", result?.error ?? `HTTP ${response.status}`);
-      return "unknown";
-    }
-    return source === "facebook_ads" || source === "tiktok_ads" || source === "organic" || source === "direct"
-      ? source : "unknown";
-  } catch (error) {
-    logger.error("[order attribution] private bridge request failed", error);
-    return "unknown";
-  }
-}
-
-async function saveOrderMarketingSource(orderId: string, inputSource?: string | null, sourceUrl?: string | null): Promise<OrderMarketingSource> {
-  const marketingSource = resolveMarketingSource(inputSource, sourceUrl);
-  return await callPrivateOrderAttribution({ action: "set", orderId, marketingSource });
-}
-
-async function getOrderMarketingSource(orderId: string): Promise<OrderMarketingSource> {
-  return await callPrivateOrderAttribution({ action: "get", orderId });
+      custom_data: {
+        currency: "BDT", value: Number(input.value.toFixed(2)), order_id: input.orderId,
+        contents, content_type: "product",
+        num_items: input.items.reduce((sum,item)=>sum+item.quantity,0),
+      },
+    }],
+  } : null;
+  let ttclid: string | null = getCookie("_ttclid") ?? null;
+  try { const fromUrl=sourceUrl?new URL(sourceUrl).searchParams.get("ttclid"):null; if(fromUrl)ttclid=fromUrl; } catch {}
+  const ttp = getCookie("_ttp") ?? null;
+  const tiktokBody = input.marketingSource === "tiktok_ads" ? {
+    event: "Purchase", event_id: input.orderId, event_time: Math.floor(Date.now()/1000),
+    ...(sourceUrl ? { event_source_url: sourceUrl } : {}),
+    properties: {
+      currency: "BDT", value: Number(input.value.toFixed(2)), order_id: input.orderId,
+      contents: input.items.map(item=>({content_id:String(item.id),quantity:item.quantity,price:Number(item.price)})),
+      content_type: "product",
+    },
+    ...(ttclid ? {ttclid}:{}), ...(ttp?{ttp}:{}),
+    externalId: input.deviceId || input.orderId, phone: input.phone,
+    ...(input.clientIp?{clientIp:input.clientIp}:{}), ...(input.userAgent?{userAgent:input.userAgent}:{}),
+  } : null;
+  return { metaBody, tiktokBody };
 }
 
 type LandingAddon = { product_id?: string | null; name?: string; price?: number; delivery_fee?: number | null };
@@ -342,121 +296,73 @@ export const saveIncompleteCheckout = createServerFn({ method: "POST" }).inputVa
 });
 
 
-export const createLandingCheckoutIntent = createServerFn({ method: "POST" }).inputValidator((input) => LandingIntentInputSchema.parse(input)).handler(async ({ data }) => {
-  const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
-  const deviceId = getOrderDeviceId();
-  await assertCustomerNotBlocked(data.customer_phone, deviceId);
-  const authoritativeSeedItems = await resolveSeedcombo48Items(data.seed_items, data.source_url);
-  const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent", {
-    p_checkout_session_id: data.checkout_session_id,
-    p_customer_name: data.customer_name,
-    p_customer_phone: data.customer_phone,
-    p_customer_address: data.customer_address,
-    p_delivery_fee: data.delivery_fee,
-    p_seed_items: authoritativeSeedItems,
-    p_nutrimix_item: data.nutrimix_item ?? null,
-    p_notes: data.notes ?? null,
-    p_client_ip: clientIp,
-    p_device_id: deviceId,
-    p_alternative_phone: data.alternative_phone ?? null,
-  } as never);
-  if (error) {
-    if (/blocked/i.test(error.message ?? "")) throw new Error(BLOCKED_ORDER_MESSAGE);
-    throw new Error(error.message || "Checkout intent create failed");
-  }
-  if (!intentId || typeof intentId !== "string") throw new Error("Checkout intent create failed");
-  // Persist ad-click details through the private service-role bridge so the
-  // public checkout request never needs EXECUTE on the privileged tracking RPC.
-  await saveLandingIntentTracking({
-    intentId,
-    fbp: data.fbp,
-    fbc: data.fbc,
-    userAgent: getRequestHeader("user-agent") ?? null,
-    sourceUrl: data.source_url,
-    marketingSource: data.marketing_source,
+
+export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
+  .inputValidator((input) => LandingIntentInputSchema.parse(input))
+  .handler(async ({ data }) => {
+    const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
+    const deviceId = getOrderDeviceId();
+    const [_, authoritativeSeedItems] = await Promise.all([
+      assertCustomerDeviceNotBlocked(deviceId),
+      resolveSeedcombo48Items(data.seed_items, data.source_url),
+    ]);
+    const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
+      p_checkout_session_id: data.checkout_session_id,
+      p_customer_name: data.customer_name,
+      p_customer_phone: data.customer_phone,
+      p_customer_address: data.customer_address,
+      p_delivery_fee: data.delivery_fee,
+      p_seed_items: authoritativeSeedItems,
+      p_nutrimix_item: data.nutrimix_item ?? null,
+      p_notes: data.notes ?? null,
+      p_client_ip: clientIp,
+      p_device_id: deviceId,
+      p_alternative_phone: data.alternative_phone ?? null,
+      p_fbp: data.fbp ?? null,
+      p_fbc: data.fbc ?? null,
+      p_user_agent: getRequestHeader("user-agent") ?? null,
+      p_source_url: data.source_url ?? null,
+      p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
+    } as never);
+    if (error) {
+      if (/blocked/i.test(error.message ?? "")) throw new Error(BLOCKED_ORDER_MESSAGE);
+      throw new Error(error.message || "Checkout intent create failed");
+    }
+    if (!intentId || typeof intentId !== "string") throw new Error("Checkout intent create failed");
+    return { id: intentId };
   });
-  return { id: intentId };
-});
 
-export const finalizeLandingCheckoutIntent = createServerFn({ method: "POST" }).inputValidator((input) => LandingFinalizeInputSchema.parse(input)).handler(async ({ data }) => {
-  const { data: intentBlocked, error: intentBlockError } = await supabaseAdmin.rpc("is_landing_checkout_intent_blocked" as never, {
-    p_intent_id: data.intent_id,
-  } as never);
-  if (intentBlockError) {
-    logger.error("[finalizeLandingCheckoutIntent] block check failed:", intentBlockError.message);
-    throw new Error("ডিভাইস ব্লক স্ট্যাটাস যাচাই করা যায়নি");
-  }
-  if (intentBlocked === true) throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
 
-  // The 48-seed price is already resolved before the checkout intent is created.
-  // Do not read landing_checkout_intents directly here: public checkout uses the
-  // dedicated RPC for this table, and direct REST access is not granted.
-
-  const { data: orderId, error } = await supabaseAdmin.rpc("finalize_landing_checkout_intent", {
-    p_intent_id: data.intent_id,
-    p_include_nutrimix: data.include_nutrimix,
+async function finalizeCheckoutIntent(input: { intentId: string; includeNutrimix: boolean; homeCheckout: boolean; emitPurchase: boolean }) {
+  const { data, error } = await supabaseAdmin.rpc("finalize_checkout_intent_fast" as never, {
+    p_intent_id: input.intentId,
+    p_include_nutrimix: input.includeNutrimix,
+    p_home_checkout: input.homeCheckout,
+    p_emit_purchase: input.emitPurchase,
   } as never);
   if (error) {
     if (/blocked/i.test(error.message ?? "")) throw new Error(BLOCKED_ORDER_MESSAGE);
     throw new Error(error.message || "Order create failed");
   }
-  if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  // finalize_landing_checkout_intent copies the durable attribution saved on
-  // the checkout intent. Do not overwrite it with a late "unknown" browser value.
+  const result = data as { id?: string; marketing_source?: string } | null;
+  if (!result?.id) throw new Error("Order create failed");
+  const source = result.marketing_source;
+  return { id: result.id, marketing_source: source === "facebook_ads" || source === "tiktok_ads" || source === "organic" || source === "direct" ? source as OrderMarketingSource : "unknown" as OrderMarketingSource };
+}
 
-  // The database reads the finalized intent/order and dispatches only when the
-  // supplied order ID is exactly linked to this intent. No private table reads
-  // or customer PII are exposed to the publishable-key server client.
-  const [dispatched, marketingSource] = await Promise.all([
-    data.emit_purchase !== false
-      ? dispatchLandingPurchase(data.intent_id, orderId)
-      : Promise.resolve(false),
-    getOrderMarketingSource(orderId),
-  ]);
-  if (data.emit_purchase !== false && !dispatched) {
-    logger.error("[finalizeLandingCheckoutIntent] CAPI dispatch failed: private dispatch rejected");
-  }
-  return { id: orderId, marketing_source: marketingSource };
-});
+export const finalizeLandingCheckoutIntent = createServerFn({ method: "POST" })
+  .inputValidator((input) => LandingFinalizeInputSchema.parse(input))
+  .handler(async ({ data }) => finalizeCheckoutIntent({
+    intentId: data.intent_id, includeNutrimix: data.include_nutrimix,
+    homeCheckout: false, emitPurchase: data.emit_purchase !== false,
+  }));
 
-
-// Home-store checkout uses a dedicated database finalizer that enforces the
-// minimum inside the same transaction that creates the order. Landing pages
-// continue using finalizeLandingCheckoutIntent and remain exempt.
 export const finalizeHomeCheckoutIntent = createServerFn({ method: "POST" })
   .inputValidator((input) => LandingFinalizeInputSchema.parse(input))
-  .handler(async ({ data }) => {
-    const { data: intentBlocked, error: intentBlockError } = await supabaseAdmin.rpc("is_landing_checkout_intent_blocked" as never, {
-      p_intent_id: data.intent_id,
-    } as never);
-    if (intentBlockError) {
-      logger.error("[finalizeHomeCheckoutIntent] block check failed:", intentBlockError.message);
-      throw new Error("ডিভাইস ব্লক স্ট্যাটাস যাচাই করা যায়নি");
-    }
-    if (intentBlocked === true) throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
-
-    const { data: orderId, error } = await supabaseAdmin.rpc("finalize_home_checkout_intent" as never, {
-      p_intent_id: data.intent_id,
-      p_include_nutrimix: data.include_nutrimix,
-    } as never);
-    if (error) {
-      if (/blocked/i.test(error.message ?? "")) throw new Error(BLOCKED_ORDER_MESSAGE);
-      throw new Error(error.message || "Order create failed");
-    }
-    if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-
-    const [dispatched, marketingSource] = await Promise.all([
-      data.emit_purchase !== false
-        ? dispatchLandingPurchase(data.intent_id, orderId)
-        : Promise.resolve(false),
-      getOrderMarketingSource(orderId),
-    ]);
-    if (data.emit_purchase !== false && !dispatched) {
-      logger.error("[finalizeHomeCheckoutIntent] Purchase dispatch failed; the database retry path will recover if queued");
-    }
-    return { id: orderId, marketing_source: marketingSource };
-  });
-
+  .handler(async ({ data }) => finalizeCheckoutIntent({
+    intentId: data.intent_id, includeNutrimix: data.include_nutrimix,
+    homeCheckout: true, emitPurchase: data.emit_purchase !== false,
+  }));
 
 const HomeCheckoutIntentInputSchema = z.object({
   checkout_session_id: z.string().uuid(),
@@ -477,7 +383,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
     const deviceId = getOrderDeviceId();
-    await assertCustomerNotBlocked(data.customer_phone, deviceId);
+    await assertCustomerDeviceNotBlocked(deviceId);
     const { data: settingsRows, error: settingsError } = await supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10);
     if (settingsError) throw new Error("অফার সেটিংস যাচাই করা যায়নি");
     const rows = Array.isArray(settingsRows) ? settingsRows : [];
@@ -509,13 +415,22 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       const price = item.is_freebie ? 0 : (Number.isFinite(salePrice) && salePrice > 0 ? salePrice : regularPrice);
       return { ...item, name: product.name, price, is_freebie: item.is_freebie === true };
     });
-    await assertMinimumHomeOrder(authoritativeSeedItems);
+    const canonicalSettings = (rows[0]?.settings ?? {}) as Record<string, unknown>;
+    if (canonicalSettings.minimum_home_order_enabled !== false) {
+      const configuredMinimum = Number(canonicalSettings.minimum_home_order ?? 200);
+      const minimum = Number.isFinite(configuredMinimum) ? Math.max(0, Math.floor(configuredMinimum)) : 200;
+      const subtotal = authoritativeSeedItems.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
+      const onlyFreeSeed = authoritativeSeedItems.length === 1 && authoritativeSeedItems[0].is_freebie === true && authoritativeSeedItems[0].quantity === 1;
+      if (!onlyFreeSeed && minimum > 0 && subtotal < minimum) {
+        throw new Error("ন্যূনতম ৳" + minimum + " টাকার পণ্য কিনতে হবে। আপনার বর্তমান মোট ৳" + subtotal + " — আরও ৳" + (minimum - subtotal) + " টাকার পণ্য যোগ করুন।");
+      }
+    }
     if (settings.home_nutrimix_popup_enabled !== true) throw new Error("NUTRIMIX অফারটি বর্তমানে চালু নেই");
     const name = String(settings.home_nutrimix_product_name || 'NUTRIMIX - "অনুখাদ্য" 200 GM').trim();
     const price = Number(settings.home_nutrimix_product_price ?? 200);
     if (!name || !Number.isFinite(price) || price <= 0 || price > 10000000) throw new Error("NUTRIMIX অফারের নাম বা দাম সঠিক নয়");
     const nutrimixItem = { id: "home-nutrimix-popup", name, price, quantity: 1 };
-    const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent", {
+    const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
       p_checkout_session_id: data.checkout_session_id,
       p_customer_name: data.customer_name.trim(),
       p_customer_phone: data.customer_phone,
@@ -527,16 +442,13 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       p_client_ip: clientIp,
       p_device_id: deviceId,
       p_alternative_phone: data.alternative_phone ?? null,
+      p_fbp: data.fbp ?? null,
+      p_fbc: data.fbc ?? null,
+      p_user_agent: getRequestHeader("user-agent") ?? null,
+      p_source_url: data.source_url ?? null,
+      p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
     } as never);
     if (error || !intentId || typeof intentId !== "string") throw new Error(error?.message || "Checkout intent create failed");
-    await saveLandingIntentTracking({
-      intentId,
-      fbp: data.fbp,
-      fbc: data.fbc,
-      userAgent: getRequestHeader("user-agent") ?? null,
-      sourceUrl: data.source_url,
-      marketingSource: data.marketing_source,
-    });
     return { id: intentId };
   });
 
@@ -713,24 +625,27 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     throw new Error(rpcMessage || "Order create failed");
   }
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  // Attribution persistence and the server Purchase dispatch are independent
-  // after the order has been committed. Run them together instead of serially.
+  // Persist attribution and hand Purchase delivery to database-backed queues.
+  // The browser never waits for Meta Graph API or TikTok Events API responses.
   const marketingSource = resolveMarketingSource(data.marketing_source, data.source_url);
   const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
-  const [savedMarketingSource] = await Promise.all([
-    saveOrderMarketingSource(orderId, data.marketing_source, data.source_url),
-    (async () => {
-      try {
-        const userAgent = getRequestHeader("user-agent") ?? null;
-        if (marketingSource === "facebook_ads") await sendPurchaseEvent({ orderId, value: total, currency: "BDT", phone: customerPhone, name: data.customer_name, city: data.district ?? data.thana ?? null, country: "bd", contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, fbp: data.fbp ?? null, fbc: data.fbc ?? null, eventSourceUrl: data.source_url ?? null } as never);
-        if (marketingSource === "tiktok_ads") {
-          await sendTikTokPurchase({ orderId, value: total, phone: customerPhone, contents: orderItems.map((i) => ({ id: i.id, quantity: i.quantity, price: i.price })), clientIp, userAgent, eventSourceUrl: data.source_url ?? null, ttclid: getCookie("_ttclid") ?? null, ttp: getCookie("_ttp") ?? null });
-        }
-      } catch (e) { logger.error("[placeOrder] CAPI dispatch failed:", e); }
-    })(),
-  ]);
-
-  return { id: orderId, marketing_source: savedMarketingSource || marketingSource };
+  const tracking = buildOrderTrackingPayloads({
+    orderId, value: total, items: orderItems, phone: customerPhone,
+    customerName: data.customer_name, city: data.district ?? data.thana ?? null,
+    marketingSource, sourceUrl: data.source_url ?? getRequestHeader("referer") ?? null,
+    clientIp, userAgent: getRequestHeader("user-agent") ?? null,
+    fbp: data.fbp ?? null, fbc: data.fbc ?? null, deviceId,
+  });
+  const { data: savedMarketingSource, error: trackingError } = await supabaseAdmin.rpc("finalize_web_order_tracking" as never, {
+    p_order_id: orderId, p_marketing_source: marketingSource,
+    p_meta_body: tracking.metaBody, p_tiktok_body: tracking.tiktokBody,
+  } as never);
+  if (trackingError) logger.error("[placeOrder] tracking queue failed:", trackingError.message);
+  return {
+    id: orderId,
+    marketing_source: savedMarketingSource === "facebook_ads" || savedMarketingSource === "tiktok_ads" || savedMarketingSource === "organic" || savedMarketingSource === "direct"
+      ? savedMarketingSource as OrderMarketingSource : marketingSource,
+  };
 });
 
 export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidator((input) => LandingOrderInputSchema.parse(input)).handler(async ({ data }) => {
@@ -740,7 +655,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   // Fraud checks and the landing-offer lookup are independent; overlap their
   // database round trips without weakening either validation.
   const [_, pageResult] = await Promise.all([
-    assertCustomerNotBlocked(customerPhone, deviceId),
+    assertCustomerDeviceNotBlocked(deviceId),
     supabaseAdmin
       .from("landing_pages")
       .select("product_id,sale_price,regular_price,main_delivery_fee,addons")
@@ -789,7 +704,8 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   if (!requested || !offer || offer.price < 0 || offer.deliveryFee < 0) throw new Error("ল্যান্ডিং পেজের প্যাকেজটি সঠিক নয়");
 
   const items = [{ id: offer.id, name: offer.name, price: offer.price, quantity: requested.quantity }];
-  const { data: intentId, error: intentError } = await supabaseAdmin.rpc("create_landing_checkout_intent" as never, {
+  const sourceUrl = data.source_url ?? getRequestHeader("referer") ?? null;
+  const { data: intentId, error: intentError } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
     p_checkout_session_id: crypto.randomUUID(),
     p_customer_name: data.customer_name.trim(),
     p_customer_phone: customerPhone,
@@ -801,41 +717,29 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     p_client_ip: clientIp,
     p_device_id: deviceId,
     p_alternative_phone: data.alternative_phone ?? null,
+    p_fbp: data.fbp ?? null,
+    p_fbc: data.fbc ?? null,
+    p_user_agent: getRequestHeader("user-agent") ?? null,
+    p_source_url: sourceUrl,
+    p_marketing_source: resolveMarketingSource(data.marketing_source, sourceUrl),
   } as never);
   if (intentError || !intentId || typeof intentId !== "string") {
     const rpcMessage = intentError?.message ?? "";
     if (/blocked/i.test(rpcMessage)) throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
     throw new Error(rpcMessage || "Checkout intent create failed");
   }
-  // This direct landing-order path also persists the original landing URL so
-  // the database finalizer can classify Meta/TikTok even if client state is lost.
-  await saveLandingIntentTracking({
-    intentId,
-    fbp: data.fbp,
-    fbc: data.fbc,
-    userAgent: getRequestHeader("user-agent") ?? null,
-    sourceUrl: data.source_url,
-    marketingSource: data.marketing_source,
-  });
 
-  const { data: orderId, error: orderError } = await supabaseAdmin.rpc("finalize_landing_checkout_intent" as never, {
-    p_intent_id: intentId,
-    p_include_nutrimix: false,
+  const { data: result, error: orderError } = await supabaseAdmin.rpc("finalize_checkout_intent_fast" as never, {
+    p_intent_id: intentId, p_include_nutrimix: false,
+    p_home_checkout: false, p_emit_purchase: true,
   } as never);
   if (orderError) {
     const rpcMessage = orderError.message ?? "";
     if (/blocked/i.test(rpcMessage)) throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
     throw new Error(rpcMessage || "Order create failed");
   }
-  if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
-  // The intent already contains the trusted click attribution. Hand Purchase
-  // delivery to the durable database timer queue instead of waiting for Meta /
-  // TikTok network calls inside the customer's checkout response.
-  const [dispatched, marketingSource] = await Promise.all([
-    dispatchLandingPurchase(intentId, orderId),
-    getOrderMarketingSource(orderId),
-  ]);
-  if (!dispatched) logger.error("[placeLandingOrder] durable Purchase dispatch was not queued", { orderId });
-
-  return { id: orderId, marketing_source: marketingSource };
+  const order = result as { id?: string; marketing_source?: string } | null;
+  if (!order?.id) throw new Error("Order create failed");
+  const source = order.marketing_source;
+  return { id: order.id, marketing_source: source === "facebook_ads" || source === "tiktok_ads" || source === "organic" || source === "direct" ? source as OrderMarketingSource : "unknown" };
 });
