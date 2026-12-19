@@ -6,9 +6,12 @@ export const Route = createFileRoute("/api/public/fb-pixel")({
     handlers: {
       GET: async () => {
         const config = await getPublicPixelConfig();
+        const enabled = config?.enabled === true && !!config.pixel_id;
         return Response.json(
-          { pixel_id: config?.pixel_id ?? null, enabled: !!config?.enabled && !!config?.pixel_id },
-          { headers: { "Cache-Control": "public, max-age=300, s-maxage=300" } },
+          { pixel_id: enabled ? config.pixel_id : null, enabled },
+          // Cache only a valid active Pixel config. A transient DB/config failure
+          // must not disable the homepage Pixel for five minutes at the CDN.
+          { headers: { "Cache-Control": enabled ? "public, max-age=300, s-maxage=300" : "no-store" } },
         );
       },
     },
