@@ -1,7 +1,7 @@
 import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
 import { SafeImage } from "@/components/SafeImage";
 import { FacebookPixel } from "@/components/layout/FacebookPixel";
-import { placeLandingOrder } from "@/lib/place-order.functions";
+import { placeLandingOrder, createLandingCheckoutIntent } from "@/lib/place-order.functions";
 import { getFbContext } from "@/lib/fb-context";
 import { notifyOrderError } from "@/lib/order-block";
 import { taka } from "@/lib/format";
@@ -30,8 +30,10 @@ const DEFAULT_FAQS = [
 export function MethiMixLandingPage({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const runPlaceOrder = useServerFn(placeLandingOrder);
+  const runCreateLandingIntent = useServerFn(createLandingCheckoutIntent);
   const [quantity, setQuantity] = useState(1);
   const [form, setForm] = useState({ name: "", phone: "", address: "" });
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "uddoktapay">("cod");
   const [submitting, setSubmitting] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [isCheckoutVisible, setIsCheckoutVisible] = useState(false);
@@ -76,6 +78,14 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
     try {
       const items = [{ id: chosen.id, name: `${page.title || "মেথি মিক্স"} — ${page.hero_subtitle || "১ ফাইল + ১ ফাইল ফ্রি"}`, price: chosen.price, quantity }];
       trackInitiateCheckout(items, total);
+      if (paymentMethod === "uddoktapay") {
+        const intent = await runCreateLandingIntent({ data: { checkout_session_id: crypto.randomUUID(), customer_name: form.name.trim(), customer_phone: form.phone.replace(/[\\s-]/g, ""), customer_address: form.address.trim(), delivery_fee: shipping, seed_items: items, source_url: window.location.href, ...getFbContext() } });
+        const response = await fetch("/api/public/uddoktapay/create", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ intent_id: intent.id, include_nutrimix: false }) });
+        const result = await response.json().catch(() => ({})) as { ok?: boolean; checkout_url?: string; message?: string };
+        if (!response.ok || !result.ok || !result.checkout_url) throw new Error(result.message || "পেমেন্ট লিংক তৈরি করা যায়নি");
+        window.location.assign(result.checkout_url);
+        return;
+      }
       const order = await runPlaceOrder({ data: {
         landing_slug: slug, customer_name: form.name.trim(),
         customer_phone: form.phone.replace(/[\\s-]/g, ""),
@@ -186,6 +196,13 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
             <input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder={page.name_placeholder || "আপনার নাম *"} className="w-full rounded-xl border border-[#c9ddc3] px-4 py-3 text-sm outline-none focus:border-[#477b4d]"/>
             <input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder={page.phone_placeholder || "মোবাইল নম্বর *"} inputMode="tel" className="w-full rounded-xl border border-[#c9ddc3] px-4 py-3 text-sm outline-none focus:border-[#477b4d]"/>
             <textarea required value={form.address} onChange={e=>setForm({...form,address:e.target.value})} placeholder={page.address_placeholder || "সম্পূর্ণ ঠিকানা *"} rows={2} className="w-full resize-y rounded-xl border border-[#c9ddc3] px-4 py-3 text-sm outline-none focus:border-[#477b4d]"/>
+            <div className="rounded-xl border border-[#c9ddc3] bg-white p-3 text-sm">
+              <div className="mb-2 text-xs font-extrabold text-[#24432d]">পেমেন্ট মাধ্যম</div>
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setPaymentMethod("cod")} aria-pressed={paymentMethod === "cod"} className={`rounded-lg border px-2 py-2 text-xs font-bold ${paymentMethod === "cod" ? "border-[#477b4d] bg-[#f3f8ef] text-[#24432d]" : "border-slate-200 text-slate-600"}`}>ক্যাশ অন ডেলিভারি</button>
+                <button type="button" onClick={() => setPaymentMethod("uddoktapay")} aria-pressed={paymentMethod === "uddoktapay"} className={`rounded-lg border px-2 py-2 text-xs font-bold ${paymentMethod === "uddoktapay" ? "border-[#477b4d] bg-[#f3f8ef] text-[#24432d]" : "border-slate-200 text-slate-600"}`}>bKash / Nagad</button>
+              </div>
+            </div>
             <div className="rounded-xl bg-[#f3f8ef] p-3 text-sm"><div className="flex justify-between"><span>{page.subtotal_label || "পণ্যের মূল্য"}</span><b>{taka(subtotal)}</b></div><div className="mt-1 flex justify-between"><span>{page.delivery_label || "ডেলিভারি চার্জ"}</span><b className="text-emerald-700">{shipping === 0 ? "ফ্রি" : taka(shipping)}</b></div><div className="mt-2 flex justify-between border-t border-[#c9ddc3] pt-2 font-bold"><span>{page.total_label || "সর্বমোট"}</span><span className="text-[#477b4d]">{taka(total)}</span></div></div>
             <button type="submit" disabled={submitting||!chosen||chosen.price<=0} className="w-full rounded-xl bg-[#477b4d] px-5 py-3.5 text-sm font-bold text-white shadow-sm disabled:opacity-50">{submitting?"অর্ডার প্রসেস হচ্ছে...":(page.cta_text || "অর্ডার কনফার্ম করুন")} <ArrowRight className="ml-1 inline" size={16}/></button>
           </form>
