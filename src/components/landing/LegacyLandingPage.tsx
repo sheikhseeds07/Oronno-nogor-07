@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, useMemo, useEffect, useRef } from "react";
-import { placeOrder } from "@/lib/place-order.functions";
+import { placeOrder, createLandingCheckoutIntent } from "@/lib/place-order.functions";
 import { useCheckoutAutofill } from "@/lib/useCheckoutAutofill";
 import { taka, bnDigits } from "@/lib/format";
 import { toast } from "sonner";
@@ -37,13 +37,13 @@ type SiteSettings = {
 export function LegacyLandingPage({ slug }: { slug: string }) {
   const navigate = useNavigate();
 
-  const runPlaceOrder = useServerFn(placeOrder);
+  const runPlaceOrder = useServerFn(placeOrder); const runCreateLandingIntent = useServerFn(createLandingCheckoutIntent);
   const [submitting, setSubmitting] = useState(false);
   const [activeImg, setActiveImg] = useState(0);
   const [selectedPkg, setSelectedPkg] = useState(0);
   const [showAlt, setShowAlt] = useState(false);
   const [showNote, setShowNote] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", alt_phone: "", note: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", alt_phone: "", note: "" }); const [paymentMethod,setPaymentMethod]=useState<"cod"|"uddoktapay">("cod");
   const [formInView, setFormInView] = useState(false);
   const [reviewIdx, setReviewIdx] = useState(0);
   const orderSectionRef = useRef<HTMLElement | null>(null);
@@ -171,6 +171,13 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
       if (form.note) noteParts.push(form.note);
       noteParts.push("সারাদেশে হোম ডেলিভারি");
       const fbCtx = getFbContext();
+      if(paymentMethod==="uddoktapay"){
+        const intent=await runCreateLandingIntent({data:{checkout_session_id:crypto.randomUUID(),customer_name:form.name,customer_phone:form.phone.replace(/[\\s-]/g,""),customer_address:form.address,delivery_fee:deliveryFee,seed_items:items,notes:noteParts.join(" | "),alternative_phone:form.alt_phone||null,...fbCtx,source_url:window.location.href}});
+        const response=await fetch("/api/public/uddoktapay/create",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({intent_id:intent.id,include_nutrimix:false})});
+        const result=await response.json().catch(()=>({})) as {ok?:boolean;checkout_url?:string;message?:string};
+        if(!response.ok||!result.ok||!result.checkout_url)throw new Error(result.message||"পেমেন্ট লিংক তৈরি করা যায়নি");
+        window.location.assign(result.checkout_url);return;
+      }
       const order = await runPlaceOrder({
         data: {
           customer_name: form.name,
@@ -467,7 +474,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
       <section id="order" ref={orderSectionRef} className="pt-2 pb-5 scroll-mt-20">
         <div className="container mx-auto px-4 max-w-2xl space-y-3">
           <LpOrderNote />
-          <LpCheckoutCard formId="lp-order-form" onSubmit={submit} values={{ name: form.name, phone: form.phone, address: form.address }} onChange={(k, v) => setForm({ ...form, [k]: v })} packages={packages} selectedPkg={selectedPkg} onSelectPkg={setSelectedPkg} themeColor={themeColor} subtotal={subtotal} deliveryFee={deliveryFee} total={total} submitting={submitting} packageTitle="পণ্য সিলেক্ট করুন" />
+          <LpCheckoutCard formId="lp-order-form" onSubmit={submit} values={{ name: form.name, phone: form.phone, address: form.address }} onChange={(k, v) => setForm({ ...form, [k]: v })} packages={packages} selectedPkg={selectedPkg} onSelectPkg={setSelectedPkg} themeColor={themeColor} subtotal={subtotal} deliveryFee={deliveryFee} total={total} submitting={submitting} paymentMethod={paymentMethod} onPaymentMethodChange={setPaymentMethod} packageTitle="পণ্য সিলেক্ট করুন" />
         </div>
       </section>
 
