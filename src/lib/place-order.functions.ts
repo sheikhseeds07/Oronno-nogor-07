@@ -421,14 +421,15 @@ export const finalizeLandingCheckoutIntent = createServerFn({ method: "POST" }).
   // The database reads the finalized intent/order and dispatches only when the
   // supplied order ID is exactly linked to this intent. No private table reads
   // or customer PII are exposed to the publishable-key server client.
-  if (data.emit_purchase !== false) {
-    const dispatched = await dispatchLandingPurchase(data.intent_id, orderId);
-    if (!dispatched) {
-      logger.error("[finalizeLandingCheckoutIntent] CAPI dispatch failed: private dispatch rejected");
-    }
+  const [dispatched, marketingSource] = await Promise.all([
+    data.emit_purchase !== false
+      ? dispatchLandingPurchase(data.intent_id, orderId)
+      : Promise.resolve(false),
+    getOrderMarketingSource(orderId),
+  ]);
+  if (data.emit_purchase !== false && !dispatched) {
+    logger.error("[finalizeLandingCheckoutIntent] CAPI dispatch failed: private dispatch rejected");
   }
-
-  const marketingSource = await getOrderMarketingSource(orderId);
   return { id: orderId, marketing_source: marketingSource };
 });
 
