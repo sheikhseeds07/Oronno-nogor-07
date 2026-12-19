@@ -289,6 +289,7 @@ const LandingIntentInputSchema = z.object({
   seed_items: z.array(ItemSchema).min(1).max(100),
   nutrimix_item: ItemSchema.optional().nullable(),
   notes: z.string().max(2000).optional().nullable(),
+  skip_nutrimix: z.boolean().optional().default(false),
   fbp: z.string().max(200).optional().nullable(),
   fbc: z.string().max(500).optional().nullable(),
   source_url: z.string().max(2000).optional().nullable(),
@@ -522,11 +523,14 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       return { ...item, name: product.name, price, is_freebie: item.is_freebie === true };
     });
     await assertMinimumHomeOrder(authoritativeSeedItems);
-    if (settings.home_nutrimix_popup_enabled !== true) throw new Error("NUTRIMIX অফারটি বর্তমানে চালু নেই");
-    const name = String(settings.home_nutrimix_product_name || 'NUTRIMIX - "অনুখাদ্য" 200 GM').trim();
-    const price = Number(settings.home_nutrimix_product_price ?? 200);
-    if (!name || !Number.isFinite(price) || price <= 0 || price > 10000000) throw new Error("NUTRIMIX অফারের নাম বা দাম সঠিক নয়");
-    const nutrimixItem = { id: "home-nutrimix-popup", name, price, quantity: 1 };
+    if (settings.home_nutrimix_popup_enabled !== true && !data.skip_nutrimix) throw new Error("NUTRIMIX অফারটি বর্তমানে চালু নেই");
+    let nutrimixItem: { id: string; name: string; price: number; quantity: number } | null = null;
+    if (settings.home_nutrimix_popup_enabled === true && !data.skip_nutrimix) {
+      const name = String(settings.home_nutrimix_product_name || 'NUTRIMIX - "অনুখাদ্য" 200 GM').trim();
+      const price = Number(settings.home_nutrimix_product_price ?? 200);
+      if (!name || !Number.isFinite(price) || price <= 0 || price > 10000000) throw new Error("NUTRIMIX অফারের নাম বা দাম সঠিক নয়");
+      nutrimixItem = { id: "home-nutrimix-popup", name, price, quantity: 1 };
+    }
     const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent", {
       p_checkout_session_id: data.checkout_session_id,
       p_customer_name: data.customer_name.trim(),
