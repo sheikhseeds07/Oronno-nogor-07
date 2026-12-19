@@ -91,6 +91,9 @@ export function FacebookPixel({ eager = true }: Props) {
       }
       const pixelId = typeof config?.pixel_id === "string" && config.enabled !== false ? config.pixel_id : null;
       if (!pixelId) {
+        // Do not leave the global owner lock stuck when config lookup fails.
+        // A later mount/navigation can then retry Pixel initialization.
+        runtime.__oronnoFacebookPixelOwner = false;
         window.removeEventListener("oronno:fb-pixel-ready", onPixelReady);
         return;
       }
