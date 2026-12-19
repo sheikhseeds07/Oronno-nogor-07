@@ -121,7 +121,7 @@ function Checkout() {
           alternative_phone: form.altPhone.trim() ? normalizeBdPhone(form.altPhone) : null,
           customer_address: form.address.trim(), delivery_fee: delivery,
           seed_items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity, is_freebie: i.is_freebie })),
-          notes: form.note?.trim() || null, ...getFbContext(),
+          notes: form.note?.trim() || null, source_url: window.location.href, ...getFbContext(),
         } });
         homeIntentIdRef.current = intent.id;
         setNutrimixPopupOpen(true);
@@ -136,7 +136,7 @@ function Checkout() {
           alternative_phone: form.altPhone.trim() ? normalizeBdPhone(form.altPhone) : null,
           customer_address: form.address.trim(), delivery_fee: delivery,
           seed_items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity, is_freebie: i.is_freebie })),
-          notes: form.note?.trim() || null, skip_nutrimix: true, ...getFbContext(),
+          notes: form.note?.trim() || null, source_url: window.location.href, skip_nutrimix: true, ...getFbContext(),
         } });
         homeIntentIdRef.current = intent.id;
         await startHomeUddoktaPay(intent.id, false);
