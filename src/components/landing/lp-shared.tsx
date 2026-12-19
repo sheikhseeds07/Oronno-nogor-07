@@ -125,10 +125,10 @@ export function LpOptionalOrderFields({ altPhone, note, onAltPhoneChange, onNote
   </div>;
 }
 
-export function LpCheckoutCard({ formId, onSubmit, values, onChange, packages, selectedPkg, onSelectPkg, themeColor, subtotal, deliveryFee, total, submitting, submitText = "অর্ডার কনফার্ম করুন", packageTitle = "প্যাকেজ সিলেক্ট করুন", hideSubmit = false }: {
+export function LpCheckoutCard({ formId, onSubmit, values, onChange, packages, selectedPkg, onSelectPkg, themeColor, subtotal, deliveryFee, total, submitting, submitText = "অর্ডার কনফার্ম করুন", packageTitle = "প্যাকেজ সিলেক্ট করুন", hideSubmit = false, paymentMethod = "cod", onPaymentMethodChange }: {
   formId: string; onSubmit: (e: React.FormEvent) => void; values: LpCheckoutValues; onChange: (k: keyof LpCheckoutValues, v: string) => void;
   packages: LpPackage[]; selectedPkg: number; onSelectPkg: (i: number) => void; themeColor: string;
-  subtotal: number; deliveryFee: number; total: number; submitting: boolean; submitText?: string; packageTitle?: string; hideSubmit?: boolean;
+  subtotal: number; deliveryFee: number; total: number; submitting: boolean; submitText?: string; packageTitle?: string; hideSubmit?: boolean; paymentMethod?: "cod" | "uddoktapay"; onPaymentMethodChange?: (value: "cod" | "uddoktapay") => void;
 }) {
   const themeBg10 = themeColor + "1A";
   const inputCls = "w-full border border-slate-200 rounded-lg pl-10 pr-3 py-2.5 text-sm bg-slate-50/60 outline-none focus:bg-white focus:border-emerald-500 transition";
@@ -141,11 +141,16 @@ export function LpCheckoutCard({ formId, onSubmit, values, onChange, packages, s
       <LpOptionalOrderFields altPhone={values.altPhone} note={values.note} onAltPhoneChange={value => onChange("altPhone", value)} onNoteChange={value => onChange("note", value)} themeColor={themeColor} />
       <LpPackageSelector packages={packages} selected={selectedPkg} onSelect={onSelectPkg} themeColor={themeColor} title={packageTitle} />
       <div className="lp-inline-selector"><div className="lp-inline-title">পেমেন্ট মাধ্যম</div><div className="lp-inline-options">
-        <div className="lp-inline-option w-full flex items-center gap-2 border text-left bg-white" style={{ borderColor: themeColor, background: themeColor + "0D", boxShadow: `0 0 0 1px ${themeColor}` }}>
+        <button type="button" onClick={() => onPaymentMethodChange?.("cod")} aria-pressed={paymentMethod === "cod"} className="lp-inline-option w-full flex items-center gap-2 border text-left bg-white" style={paymentMethod === "cod" ? { borderColor: themeColor, background: themeColor + "0D", boxShadow: `0 0 0 1px ${themeColor}` } : { borderColor: "#dcece0" }}>
           <span className="grid place-items-center w-8 h-8 rounded-lg shrink-0" style={{ background: themeBg10, color: themeColor }}><Wallet className="w-4 h-4" /></span>
           <div className="flex-1 min-w-0"><div className="lp-option-name font-semibold text-slate-900">ক্যাশ অন ডেলিভারি</div><div className="text-[10px] text-slate-500">পণ্য হাতে পেয়ে পেমেন্ট করুন</div></div>
-          <span className="grid place-items-center w-4 h-4 rounded-full border-2 shrink-0" style={{ background: themeColor, borderColor: themeColor }}><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>
-        </div>
+          {paymentMethod === "cod" && <span className="grid place-items-center w-4 h-4 rounded-full border-2 shrink-0" style={{ background: themeColor, borderColor: themeColor }}><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>}
+        </button>
+        <button type="button" onClick={() => onPaymentMethodChange?.("uddoktapay")} aria-pressed={paymentMethod === "uddoktapay"} className="lp-inline-option w-full flex items-center gap-2 border text-left bg-white" style={paymentMethod === "uddoktapay" ? { borderColor: themeColor, background: themeColor + "0D", boxShadow: `0 0 0 1px ${themeColor}` } : { borderColor: "#dcece0" }}>
+          <span className="grid place-items-center w-8 h-8 rounded-lg shrink-0 font-black" style={{ background: themeBg10, color: themeColor }}>৳</span>
+          <div className="flex-1 min-w-0"><div className="lp-option-name font-semibold text-slate-900">bKash / Nagad / অনলাইন পেমেন্ট</div><div className="text-[10px] text-slate-500">নিরাপদ পেমেন্ট গেটওয়ে</div></div>
+          {paymentMethod === "uddoktapay" && <span className="grid place-items-center w-4 h-4 rounded-full border-2 shrink-0" style={{ background: themeColor, borderColor: themeColor }}><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>}
+        </button>
       </div></div>
       <div className="lp-inline-summary text-sm divide-y divide-slate-100 overflow-hidden">
         <div className="flex justify-between px-3.5"><span className="text-slate-500">সাবটোটাল</span><span className="font-semibold text-slate-900">{taka(subtotal)}</span></div>
