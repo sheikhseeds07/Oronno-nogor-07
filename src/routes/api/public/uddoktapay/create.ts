@@ -88,7 +88,7 @@ export const Route = createFileRoute("/api/public/uddoktapay/create")({
                 full_name: row.customer_name,
                 email: "orders@sheikhseeds.com",
                 amount: amount.toFixed(2),
-                metadata: { intent_id: intentId, checkout: "sheikh-seeds" },
+                metadata: { intent_id: intentId, checkout: "sheikh-seeds", include_nutrimix: includeNutrimix },
                 redirect_url: redirectUrl.toString(),
                 return_type: "GET",
                 cancel_url: cancelUrl.toString(),
