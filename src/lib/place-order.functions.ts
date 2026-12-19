@@ -463,49 +463,39 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
   const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
   const deviceId = getOrderDeviceId();
 
-  // Landing pages own their delivery charge. Resolve it server-side from the
-  // landing configuration so a generic checkout fallback (e.g. ৳50) can never
-  // overwrite an explicitly configured free-delivery offer.
-  let effectiveDeliveryFee = data.delivery_fee;
-  try {
-    const source = data.source_url ? new URL(data.source_url) : null;
-    const match = source?.pathname.match(/^\/landing\/([^/]+)\/?$/);
-    if (match) {
-      const slug = decodeURIComponent(match[1]);
-      const { data: landing } = await supabaseAdmin
-        .from("landing_pages")
-        .select("main_delivery_fee,delivery_inside,addons")
-        .eq("slug", slug)
-        .eq("is_published", true)
-        .maybeSingle();
-      if (landing) {
-        const addons = Array.isArray(landing.addons) ? landing.addons as LandingAddon[] : [];
-        const requested = data.items[0];
-        const addon = requested
-          ? addons.find((item) => item.product_id === requested.id || item.name === requested.name)
-          : undefined;
-        effectiveDeliveryFee = addon
-          ? Number(addon.delivery_fee ?? landing.main_delivery_fee ?? landing.delivery_inside ?? 70)
-          : Number(landing.main_delivery_fee ?? landing.delivery_inside ?? 70);
-      }
-    }
-  } catch {
-    // Keep the submitted fee if the landing configuration cannot be resolved.
-  }
+  // Resolve the landing delivery rule, fraud checks and seed-combo editor
+  // price concurrently. None of these independent checks needs to block another.
+  const sourceUrl = data.source_url ?? getRequestHeader("referer") ?? null;
+  const source = sourceUrl ? (() => { try { return new URL(sourceUrl); } catch { return null; } })() : null;
+  const landingMatch = source?.pathname.match(/^\\/landing\\/([^/]+)\\/?$/);
+  const landingLookup = landingMatch
+    ? supabaseAdmin.from("landing_pages").select("main_delivery_fee,delivery_inside,addons")
+        .eq("slug", decodeURIComponent(landingMatch[1])).eq("is_published", true).maybeSingle()
+    : Promise.resolve({ data: null, error: null });
+  const [_, landingResult, resolvedItems] = await Promise.all([
+    assertCustomerNotBlocked(customerPhone, deviceId),
+    landingLookup,
+    resolveSeedcombo48Items(data.items, sourceUrl),
+  ]);
 
-  // Checkout runs through the server, so use the server/admin client for both
-  // RPCs. This avoids the browser client's RLS/session state from turning a
-  // valid checkout submission into a failed server action/navigation.
-  // Mobile carriers frequently share one public IP between many unrelated
-  // customers. Blocking checkout by phone keeps the fraud block precise and
-  // prevents one customer's IP from locking out innocent visitors.
-  await assertCustomerNotBlocked(customerPhone, deviceId);
+  let effectiveDeliveryFee = data.delivery_fee;
+  if (!landingResult.error && landingResult.data) {
+    const landing = landingResult.data;
+    const addons = Array.isArray(landing.addons) ? landing.addons as LandingAddon[] : [];
+    const requested = resolvedItems[0];
+    const addon = requested
+      ? addons.find((item) => item.product_id === requested.id || item.name === requested.name)
+      : undefined;
+    effectiveDeliveryFee = addon
+      ? Number(addon.delivery_fee ?? landing.main_delivery_fee ?? landing.delivery_inside ?? 70)
+      : Number(landing.main_delivery_fee ?? landing.delivery_inside ?? 70);
+  }
 
   // Home NUTRIMIX is an independent, settings-backed order line. Never trust
   // the browser's name or price, and never resolve it through public.products.
   const HOME_NUTRIMIX_ITEM_ID = "home-nutrimix-popup";
   const requestedHomeNutrimix = data.items.filter((item) => item.id === HOME_NUTRIMIX_ITEM_ID);
-  let orderItems = data.items;
+  let orderItems = resolvedItems;
   if (requestedHomeNutrimix.length > 0) {
     if (requestedHomeNutrimix.length !== 1 || requestedHomeNutrimix[0].quantity !== 1) {
       throw new Error("NUTRIMIX অফারটি সঠিক নয়");
@@ -531,10 +521,6 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
       ? { ...item, name: offerName, price: offerPrice, quantity: 1 }
       : item);
   }
-
-  // Apply the current editor price to the 48-seed item even when NUTRIMIX
-  // or another line is present in the same checkout. Other pages are untouched.
-  orderItems = await resolveSeedcombo48Items(orderItems, data.source_url);
 
   // Shop checkout: validate the one-free-seed offer and every catalog price
   // against Supabase. Never trust a browser-supplied zero price or freebie flag.
