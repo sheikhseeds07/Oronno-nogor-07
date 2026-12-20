@@ -298,7 +298,7 @@ export function CleanLandingPage({slug}:{slug:string}){
    <section aria-label="কাস্টমার রিভিউ" className="mx-auto mb-2 mt-3 w-full max-w-3xl px-2">
     {(C.customer_review_title ?? "").trim() && <h2 className="mb-2 text-center text-base font-extrabold leading-snug text-slate-900"><span className="inline-block rounded-lg bg-yellow-300 px-3 py-1.5">{C.customer_review_title}</span></h2>}
     <div className="flex flex-col items-center gap-1">
-     {(Array.isArray(C.customer_review_images) ? C.customer_review_images : []).map((image, index) => <img key={`${image}-${index}`} src={image} alt={`কাস্টমার রিভিউ ${index + 1}`} loading="lazy" decoding="async" className="mx-auto block h-auto w-auto max-w-full" style={{ width: "auto", height: "auto", maxWidth: "100%" }} />)}
+     {(Array.isArray(C.customer_review_images) ? C.customer_review_images : []).map((image, index) => <SafeImage key={`${image}-${index}`} src={image} alt={`কাস্টমার রিভিউ ${index + 1}`} loading="lazy" decoding="async" className="mx-auto block h-auto w-auto max-w-full object-contain" style={{ width: "auto", height: "auto", maxWidth: "100%" }} />)}
     </div>
    </section>
   )}
