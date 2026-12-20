@@ -718,8 +718,22 @@ function LandingPagesAdmin() {
                   <EditorCard enabled={C.template === "all-product"} title="আমাদের থেকে কেন কিনবেন" description="কেনার কারণ ও সুবিধার পয়েন্টগুলো সম্পাদনা করুন">
                   <div className="pt-1"><div className="font-semibold text-sm mb-2">আমাদের থেকে কেনো কিনবে (টেবিল)</div><RepeatList<WhyItem> items={editing.why_choose_us || []} onChange={(why_choose_us) => set({ why_choose_us })} empty={{ title: "", text: "" }} render={(w, upd) => (<><input placeholder="পয়েন্ট (যেমন: অরিজিনাল গ্যারান্টি)" value={w.title} onChange={(e) => upd({ ...w, title: e.target.value })} className="w-full border rounded-lg px-3 py-2 mb-2" /><input placeholder="বিস্তারিত" value={w.text ?? ""} onChange={(e) => upd({ ...w, text: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm" /></>)} /></div>
                   </EditorCard>
-                  <EditorCard enabled={C.template === "all-product"} title="কাস্টমার রিভিউ" description="রিভিউয়ের নাম, রেটিং ও মতামত সম্পাদনা করুন">
-                  <div className="pt-1"><div className="font-semibold text-sm mb-2">কাস্টমার রিভিউ</div><RepeatList<Review> items={editing.reviews || []} onChange={(reviews) => set({ reviews })} empty={{ name: "", rating: 5, text: "" }} render={(r, upd) => (<><div className="grid grid-cols-3 gap-2 mb-2"><input placeholder="নাম" value={r.name} onChange={(e) => upd({ ...r, name: e.target.value })} className="col-span-2 border rounded-lg px-3 py-2" /><input type="number" min={1} max={5} value={r.rating} onChange={(e) => upd({ ...r, rating: Number(e.target.value) })} className="border rounded-lg px-3 py-2" /></div><textarea placeholder="রিভিউ" rows={2} value={r.text} onChange={(e) => upd({ ...r, text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></>)} /></div>
+                  <EditorCard enabled={C.template === "all-product" || editing.slug === "seedcombo-copy-mwanao76"} title="কাস্টমার রিভিউ" description="রিভিউ সেকশনের হেডলাইন ও ছবি সম্পাদনা করুন">
+                    {editing.slug === "seedcombo-copy-mwanao76" ? (
+                      <div className="space-y-3">
+                        <EditorCard enabled={true} title="হেডলাইন টেক্সট" description="রিভিউ ছবিগুলোর উপরে হলুদ ব্যাকগ্রাউন্ডে দেখাবে">
+                          <Field label="রিভিউ হেডলাইন">
+                            <input value={C.customer_review_title ?? ""} onChange={(e) => setC({ customer_review_title: e.target.value })} placeholder="যেমন: আমাদের কাস্টমাররা যা বলছেন" className="w-full border rounded-lg px-3 py-2" />
+                          </Field>
+                        </EditorCard>
+                        <EditorCard enabled={true} title="ইমেজ আপলোড" description="এক বা একাধিক কাস্টমার রিভিউয়ের ছবি আপলোড করুন">
+                          <p className="text-xs text-muted-foreground">ছবির আসল অনুপাত অপরিবর্তিত থাকবে; Crop করা হবে না।</p>
+                          <ImageList items={C.customer_review_images ?? []} onChange={(customer_review_images) => setC({ customer_review_images })} uploadImage={uploadImage} />
+                        </EditorCard>
+                      </div>
+                    ) : (
+                      <div className="pt-1"><div className="font-semibold text-sm mb-2">কাস্টমার রিভিউ</div><RepeatList<Review> items={editing.reviews || []} onChange={(reviews) => set({ reviews })} empty={{ name: "", rating: 5, text: "" }} render={(r, upd) => (<><div className="grid grid-cols-3 gap-2 mb-2"><input placeholder="নাম" value={r.name} onChange={(e) => upd({ ...r, name: e.target.value })} className="col-span-2 border rounded-lg px-3 py-2" /><input type="number" min={1} max={5} value={r.rating} onChange={(e) => upd({ ...r, rating: Number(e.target.value) })} className="border rounded-lg px-3 py-2" /></div><textarea placeholder="রিভিউ" rows={2} value={r.text} onChange={(e) => upd({ ...r, text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></>)} /></div>
+                    )}
                   </EditorCard>
                     </>
                   )}
@@ -728,20 +742,6 @@ function LandingPagesAdmin() {
               )}
               {tab === "content" && (C.template as string) !== "all" && (
                 <>
-                  {editing.slug === "seedcombo-copy-mwanao76" && (
-                    <EditorCard enabled={true} title="কাস্টমার রিভিউ" description="চেকআউটের ঠিক উপরে কাস্টমার রিভিউয়ের হেডলাইন ও ছবি দেখান">
-                      <div className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3 space-y-3">
-                        <Field label="রিভিউ সেকশনের হেডলাইন">
-                          <input value={C.customer_review_title ?? ""} onChange={(e) => setC({ customer_review_title: e.target.value })} placeholder="যেমন: আমাদের কাস্টমাররা যা বলছেন" className="w-full border rounded-lg px-3 py-2" />
-                        </Field>
-                        <div>
-                          <div className="mb-1 text-sm font-bold">কাস্টমার রিভিউয়ের ছবি</div>
-                          <p className="mb-2 text-xs text-muted-foreground">ছবি আপলোড বা URL যোগ করুন। লাইভ পেজে ছবির আসল অনুপাত বজায় থাকবে; Crop করা হবে না।</p>
-                          <ImageList items={C.customer_review_images ?? []} onChange={(customer_review_images) => setC({ customer_review_images })} uploadImage={uploadImage} />
-                        </div>
-                      </div>
-                    </EditorCard>
-                  )}
                   {editing.slug === "methi-mix" ? (
                     <div className="space-y-4">
                       <Field label="ইমেজের নিচের সতর্কবার্তা"><textarea rows={3} value={editing.description ?? "দীর্ঘদিন ধরে পেটের অস্বস্তি, বদহজম বা অস্বাভাবিক উপসর্গ থাকলে অবহেলা না করে চিকিৎসকের পরামর্শ নিন।"} onChange={(e)=>set({description:e.target.value})} className="w-full border rounded-lg px-3 py-2" /></Field>
