@@ -49,5 +49,10 @@
         "bucket_name": "sheikhseeds-private-preview-20261214"
       }
     ]
+  },
+  "images": {
+    "url_transformations": {
+      "enabled": true
+    }
   }
 }
