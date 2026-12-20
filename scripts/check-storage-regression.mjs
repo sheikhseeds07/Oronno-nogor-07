@@ -25,7 +25,7 @@ function loader(overrides = {}) {
     const absolute = path.resolve(root, file);
     if (modules.has(absolute)) return modules.get(absolute).exports;
     const module = { exports: {} }; modules.set(absolute, module);
-    const source = fs.readFileSync(absolute, 'utf8').replaceAll('import.meta.env.VITE_R2_PUBLIC_URL', JSON.stringify('/media'));
+    const source = fs.readFileSync(absolute, 'utf8').replaceAll('import.meta.env.VITE_R2_PUBLIC_URL', JSON.stringify('/media')).replaceAll('import.meta.env.DEV', 'true');
     const code = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX } }).outputText;
     function require(id) {
       if (Object.hasOwn(overrides.imports ?? {}, id)) return overrides.imports[id];
