@@ -23,6 +23,9 @@ export type LandingContent = {
   hero_image_2?: string;
   /** Additional hero images rotated by the shared All Product landing template. */
   hero_gallery_images?: string[];
+  /** Seed-combo-copy customer review gallery shown immediately above checkout. */
+  customer_review_title?: string;
+  customer_review_images?: string[];
   /** NUTRIMIX-only image shown above the usage benefits section. */
   extra_image?: string;
   gift_cta_text: string;
