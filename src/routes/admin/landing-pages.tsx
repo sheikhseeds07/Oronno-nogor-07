@@ -781,6 +781,7 @@ function LandingPagesAdmin() {
                     </div>
                   ) : <>
                   <div className="text-xs text-muted-foreground">পেজের প্রতিটি টেক্সট ও ইমেজ এখান থেকে বদলানো যাবে। খালি রাখলে সেই অংশ পেজে দেখাবে না।</div>
+                  <EditorCard enabled={true} title="গ্যারান্টি কার্ড পপআপ" description="পপআপ চালু/বন্ধ, লেখা ও ছবি সম্পাদনা করুন">
                   <div className="rounded-lg border p-3 space-y-3">
                     <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="text-sm font-bold text-slate-800">গ্যারান্টি কার্ড পপআপ</div><div className="text-xs text-muted-foreground mt-0.5">ON করলে পেজে প্রবেশের পর পপআপ দেখাবে, OFF করলে দেখাবে না।</div></div><div className="inline-flex rounded-xl border bg-muted/40 p-1 gap-1"><button type="button" aria-pressed={C.show_popup !== false} onClick={() => setC({ show_popup: true })} className={`min-w-16 rounded-lg px-4 py-2 text-sm font-extrabold transition ${C.show_popup !== false ? "bg-emerald-600 text-white shadow-sm" : "text-muted-foreground hover:bg-background"}`}>ON</button><button type="button" aria-pressed={C.show_popup === false} onClick={() => setC({ show_popup: false })} className={`min-w-16 rounded-lg px-4 py-2 text-sm font-extrabold transition ${C.show_popup === false ? "bg-rose-600 text-white shadow-sm" : "text-muted-foreground hover:bg-background"}`}>OFF</button></div></div>
                     {editing.slug === "seedcombo" && (
@@ -808,7 +809,11 @@ function LandingPagesAdmin() {
                     )}
                     <Field label="কত মিলিসেকেন্ড পরে দেখাবে"><input type="number" value={C.popup_delay} onChange={(e) => setC({ popup_delay: Number(e.target.value) })} className="w-full border rounded-lg px-3 py-2" /></Field>
                   </div>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="উপরের স্ক্রলিং টেক্সট" description="হেডারের স্ক্রলিং বার্তাগুলো সম্পাদনা করুন">
                   <Field label="উপরের স্ক্রলিং টেক্সট (এক লাইনে একটি)"><textarea rows={5} value={C.promo_messages.join("\n")} onChange={(e) => setC({ promo_messages: e.target.value.split("\n").filter((x) => x.trim()) })} className="w-full border rounded-lg px-3 py-2 text-sm" /></Field>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="হেডার ও অফার ব্যাজ" description="হেডারের বাটন, ব্যাজ ও মূল্য-সংক্রান্ত শব্দ পরিবর্তন করুন">
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="হেডারের বাটন টেক্সট"><input value={C.header_cta_text} onChange={(e) => setC({ header_cta_text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
                     <Field label="অফার ব্যাজ (BEST OFFER)"><input value={C.offer_badge_text} onChange={(e) => setC({ offer_badge_text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
@@ -817,7 +822,11 @@ function LandingPagesAdmin() {
                   </div>
                   <Field label="হিরো কার্ডের নিচের লাইন"><input value={C.hero_note} onChange={(e) => setC({ hero_note: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
                   <Field label="লাল অর্ডার বাটনের টেক্সট"><input value={C.red_cta_text} onChange={(e) => setC({ red_cta_text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="হিরো ইমেজের নিচের ছবি" description="হিরো অংশের নিচে এক বা একাধিক ছবি আপলোড করুন">
                   <div className="pt-3 border-t"><div className="font-semibold text-sm mb-2">অতিরিক্ত ইমেজ (হিরো ইমেজের নিচে)</div><ImageList items={C.gallery_images} onChange={(gallery_images) => setC({ gallery_images })} uploadImage={uploadImage} /></div>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="ফ্রি গিফট সেকশন" description="গিফটের লেখা, ছবি ও পয়েন্ট সম্পাদনা করুন">
                   <div className="pt-3 border-t space-y-3">
                     <div className="font-semibold text-sm">ফ্রি গিফট সেকশন</div>
                     <Field label="উপরের লাল বাটনের টেক্সট"><input value={C.gift_cta_text} onChange={(e) => setC({ gift_cta_text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
@@ -826,16 +835,27 @@ function LandingPagesAdmin() {
                     <Field label="গিফট ইমেজ"><input type="file" accept="image/*" onChange={async (e) => { const f = e.target.files?.[0]; if (!f) return; const url = await uploadImage(f); if (url) setC({ gift_image: url }); }} /><input value={C.gift_image} onChange={(e) => setC({ gift_image: e.target.value })} placeholder="অথবা URL পেস্ট" className="w-full border rounded-lg px-3 py-2 text-sm mt-2" />{C.gift_image && <SafeImage src={C.gift_image} className="mt-2 w-full max-h-48 object-cover rounded" alt="" />}</Field>
                     <Field label="গিফট বুলেট পয়েন্ট (এক লাইনে একটি)"><textarea rows={4} value={C.gift_bullets.join("\n")} onChange={(e) => setC({ gift_bullets: e.target.value.split("\n").filter((x) => x.trim()) })} className="w-full border rounded-lg px-3 py-2 text-sm" /></Field>
                   </div>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="বীজের তালিকা" description="বীজের নাম, পরিমাণ ও ছবি যোগ বা সম্পাদনা করুন">
                   <div className="pt-3 border-t space-y-3">
                     <div className="font-semibold text-sm">{editing.slug === "methi-mix" ? "মেথি মিক্সের ১৭টি উপাদান" : "বীজের তালিকা (টেবিল)"}</div>
                     <div className="grid grid-cols-2 gap-3"><Field label="ছোট হেডিং"><input value={C.seed_kicker} onChange={(e) => setC({ seed_kicker: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="বড় হেডিং"><input value={C.seed_title} onChange={(e) => setC({ seed_title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="কলাম ১ নাম"><input value={C.seed_col_1} onChange={(e) => setC({ seed_col_1: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="কলাম ২ নাম"><input value={C.seed_col_2} onChange={(e) => setC({ seed_col_2: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field></div>
                     <p className="text-xs text-muted-foreground">নিচের + বোতামে নতুন বীজ যোগ করুন, ডিলিট আইকনে বাদ দিন। যত রো থাকবে, ল্যান্ডিং পেজে ঠিক তত লাইনই দেখাবে।</p>
                     <RepeatList<SeedRow> items={C.seed_table} onChange={(seed_table) => setC({ seed_table })} empty={{ name: "", qty: "", image: "" }} render={(s, upd) => (<div className="pr-6 space-y-2"><div className="grid grid-cols-2 gap-2"><input placeholder={editing.slug === "methi-mix" ? "উপাদানের নাম" : "বীজের নাম"} value={s.name} onChange={(e) => upd({ ...s, name: e.target.value })} className="border rounded-lg px-3 py-2 text-sm" /><input placeholder="পরিমাণ" value={s.qty} onChange={(e) => upd({ ...s, qty: e.target.value })} className="border rounded-lg px-3 py-2 text-sm" /></div><div className="flex items-center gap-2">{s.image ? <SafeImage src={s.image} alt={s.name} className="w-12 h-12 object-cover rounded-lg border" /> : <div className="w-12 h-12 rounded-lg border bg-muted flex items-center justify-center text-lg">🌱</div>}<input type="file" accept="image/*" onChange={async (ev) => { const fl = ev.target.files?.[0]; if (!fl) return; const url = await uploadImage(fl); if (url) upd({ ...s, image: url }); }} className="text-xs flex-1" />{s.image && <button type="button" onClick={() => upd({ ...s, image: "" })} className="text-xs text-destructive font-semibold">সরান</button>}</div></div>)} />
                   </div>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="কাউন্টডাউন টাইমার" description="টাইমার দেখানো ও সময় নির্ধারণ করুন">
                   <div className="pt-3 border-t space-y-3"><label className="flex items-center gap-2 font-semibold text-sm"><input type="checkbox" checked={C.show_countdown !== false} onChange={(e) => setC({ show_countdown: e.target.checked })} />কাউন্টডাউন টাইমার দেখান</label><div className="grid grid-cols-2 gap-3"><Field label="টাইমারের টেক্সট"><input value={C.countdown_title} onChange={(e) => setC({ countdown_title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="কত ঘণ্টা"><input type="number" min={1} value={C.countdown_hours} onChange={(e) => setC({ countdown_hours: Number(e.target.value) || 1 })} className="w-full border rounded-lg px-3 py-2" /></Field></div></div>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="সেকশন হেডিং" description="বৈশিষ্ট্য, কেন কিনবেন, রিভিউ ও প্যাকেজের শিরোনাম">
                   <div className="pt-3 border-t space-y-3"><div className="font-semibold text-sm">সেকশন হেডিং</div><div className="grid grid-cols-2 gap-3"><Field label="বৈশিষ্ট্য — ছোট"><input value={C.features_kicker} onChange={(e) => setC({ features_kicker: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="বৈশিষ্ট্য — বড়"><input value={C.features_title} onChange={(e) => setC({ features_title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="কেন কিনবেন — ছোট"><input value={C.why_kicker} onChange={(e) => setC({ why_kicker: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="কেন কিনবেন — বড়"><input value={C.why_title} onChange={(e) => setC({ why_title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="রিভিউ — ছোট"><input value={C.reviews_kicker} onChange={(e) => setC({ reviews_kicker: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="রিভিউ — বড়"><input value={C.reviews_title} onChange={(e) => setC({ reviews_title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="প্যাকেজ — ছোট"><input value={C.package_kicker} onChange={(e) => setC({ package_kicker: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="প্যাকেজ — বড়"><input value={C.package_title} onChange={(e) => setC({ package_title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field></div></div>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="চেকআউট ফর্মের লেখা" description="নাম, ফোন, ঠিকানা ও অর্ডার বাটনের লেবেল">
                   <div className="pt-3 border-t space-y-3"><div className="grid grid-cols-2 gap-3"><Field label="নামের লেবেল"><input value={C.name_label} onChange={(e) => setC({ name_label: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="ফোনের লেবেল"><input value={C.phone_label} onChange={(e) => setC({ phone_label: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="ঠিকানার লেবেল"><input value={C.address_label} onChange={(e) => setC({ address_label: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field><Field label="সাবমিট বাটন"><input value={C.submit_text} onChange={(e) => setC({ submit_text: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field></div><Field label="ফর্মের নিচের ছোট নোট"><input value={C.cod_note} onChange={(e) => setC({ cod_note: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field></div>
+                  </EditorCard>
+                  <EditorCard enabled={true} title="কনটেন্ট রিসেট" description="এই ল্যান্ডিং পেজের অতিরিক্ত কনটেন্ট ডিফল্টে ফেরত নিন">
                   <button type="button" onClick={() => setEditing({ ...editing, planting_steps: { ...DEFAULT_CONTENT } })} className="text-xs underline text-muted-foreground">সব কনটেন্ট ডিফল্টে ফিরিয়ে নিন</button>
+                  </EditorCard>
                   </>}
                 </>
               )}
