@@ -728,6 +728,20 @@ function LandingPagesAdmin() {
               )}
               {tab === "content" && (C.template as string) !== "all" && (
                 <>
+                  {editing.slug === "seedcombo-copy-mwanao76" && (
+                    <EditorCard enabled={true} title="কাস্টমার রিভিউ" description="চেকআউটের ঠিক উপরে কাস্টমার রিভিউয়ের হেডলাইন ও ছবি দেখান">
+                      <div className="rounded-xl border-2 border-amber-200 bg-amber-50/60 p-3 space-y-3">
+                        <Field label="রিভিউ সেকশনের হেডলাইন">
+                          <input value={C.customer_review_title ?? ""} onChange={(e) => setC({ customer_review_title: e.target.value })} placeholder="যেমন: আমাদের কাস্টমাররা যা বলছেন" className="w-full border rounded-lg px-3 py-2" />
+                        </Field>
+                        <div>
+                          <div className="mb-1 text-sm font-bold">কাস্টমার রিভিউয়ের ছবি</div>
+                          <p className="mb-2 text-xs text-muted-foreground">ছবি আপলোড বা URL যোগ করুন। লাইভ পেজে ছবির আসল অনুপাত বজায় থাকবে; Crop করা হবে না।</p>
+                          <ImageList items={C.customer_review_images ?? []} onChange={(customer_review_images) => setC({ customer_review_images })} uploadImage={uploadImage} />
+                        </div>
+                      </div>
+                    </EditorCard>
+                  )}
                   {editing.slug === "methi-mix" ? (
                     <div className="space-y-4">
                       <Field label="ইমেজের নিচের সতর্কবার্তা"><textarea rows={3} value={editing.description ?? "দীর্ঘদিন ধরে পেটের অস্বস্তি, বদহজম বা অস্বাভাবিক উপসর্গ থাকলে অবহেলা না করে চিকিৎসকের পরামর্শ নিন।"} onChange={(e)=>set({description:e.target.value})} className="w-full border rounded-lg px-3 py-2" /></Field>
