@@ -27,8 +27,17 @@ function resolveImage(value: string, depth = 0): string {
   } catch { return IMAGE_PLACEHOLDER; }
 }
 
-export function toImg(url: string | null | undefined, _opts: { w?: number; h?: number; q?: number } = {}): string {
-  return typeof url === "string" && url.trim() ? resolveImage(url.trim()) : IMAGE_PLACEHOLDER;
+export function toImg(url: string | null | undefined, opts: { w?: number; h?: number; q?: number } = {}): string {
+  if (typeof url !== "string" || !url.trim()) return IMAGE_PLACEHOLDER;
+  const source = resolveImage(url.trim());
+  // Resize only same-zone R2 media URLs. Keep external, data, blob and legacy
+  // non-R2 URLs unchanged so existing image sources remain compatible.
+  if (import.meta.env.DEV || !source.startsWith("/media?asset=")) return source;
+  const width = Number.isFinite(opts.w) ? Math.min(2400, Math.max(64, Math.round(opts.w!))) : undefined;
+  const height = Number.isFinite(opts.h) ? Math.min(2400, Math.max(64, Math.round(opts.h!))) : undefined;
+  const quality = Number.isFinite(opts.q) ? Math.min(90, Math.max(40, Math.round(opts.q!))) : 75;
+  const parameters = ["format=auto", width ? `width=${width}` : "", height ? `height=${height}` : "", `quality=${quality}`].filter(Boolean).join(",");
+  return `/cdn-cgi/image/${parameters}${source}`;
 }
 
 export function imgSrcSet(url: string | null | undefined, widths: number[], _q = 75): string {
