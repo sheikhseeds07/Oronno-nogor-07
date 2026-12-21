@@ -237,14 +237,28 @@ export function AdminLayout({ children, headerExtra }: { children: React.ReactNo
   const navigate = useNavigate(); const loc = useLocation();
   const [open, setOpen] = useState(false); const [mounted, setMounted] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  const { data: brandRow, isFetched: brandSettingsFetched } = useQuery(publicSiteSettingsQuery);
+  const { data: brandRow } = useQuery(publicSiteSettingsQuery);
   const brand = (brandRow?.settings as SiteSettings) ?? {};
-  // Derive the announcement from the same settings row instead of issuing a
-  // second PostgREST request; realtime broadcasts still update it immediately.
-  const announcementRow = brandRow?.settings
-    ? { text: brand.admin_header_announcement ?? null, enabled: brand.admin_header_announcement_enabled ?? null }
+  // Load the header notice independently for each signed-in staff account.
+  // This avoids a shared public-settings cache/RSC hydration miss hiding the
+  // notice in Employee sessions while keeping the request limited to one row.
+  const { data: headerAnnouncementSettings } = useQuery({
+    queryKey: ["admin-header-announcement", user?.id ?? "signed-out"],
+    enabled: !!user?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase.from("site_settings").select("settings").order("id", { ascending: true }).limit(10);
+      if (error) throw error;
+      return (data ?? []).reduce((merged, row) => ({ ...merged, ...((row.settings as SiteSettings | null) ?? {}) }), {} as SiteSettings);
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+  const announcementSettings = headerAnnouncementSettings ?? brand;
+  const announcementRow = headerAnnouncementSettings || brandRow?.settings
+    ? { text: announcementSettings.admin_header_announcement ?? null, enabled: announcementSettings.admin_header_announcement_enabled ?? null }
     : null;
-  const announcementFetched = brandSettingsFetched;
+  const announcementFetched = !!headerAnnouncementSettings || !!brandRow?.settings;
   useEffect(() => {
     const channel = supabase.channel("admin-header-announcement-settings")
       .on("broadcast", { event: "settings-updated" }, ({ payload }) => {
