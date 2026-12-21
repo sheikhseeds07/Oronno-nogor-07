@@ -13,7 +13,7 @@ import { clearCheckoutSessionId, useCheckoutAutofill } from "@/lib/useCheckoutAu
 import { toast } from "sonner";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/fbq";
 import { getFbContext } from "@/lib/fb-context";
-import { BLOCKED_ORDER_MESSAGE, isBlockedOrderError } from "@/lib/order-block";
+import { BLOCKED_ORDER_MESSAGE, isBlockedOrderError, notifyOrderError } from "@/lib/order-block";
 import { normalizeBdPhone, toAsciiDigits } from "@/lib/bd-phone";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
 import { Minus, Plus, Trash2, ShieldCheck, Truck, ShoppingBag, X, CheckCircle2 } from "lucide-react";
@@ -60,6 +60,7 @@ function Checkout() {
     } catch (err) {
       submitLockRef.current = false;
       setSubmitting(false);
+      if (err instanceof Error && err.message.includes("COURIER_HISTORY_BLOCKED")) { notifyOrderError(err); return; }
       if (isBlockedOrderError(err)) { setBlockedOpen(true); return; }
       toast.error("অর্ডার করতে সমস্যা: " + (err instanceof Error ? err.message : "অজানা"));
     }
@@ -123,6 +124,7 @@ function Checkout() {
     } catch (err) {
       submitLockRef.current = false;
       setSubmitting(false);
+      if (err instanceof Error && err.message.includes("COURIER_HISTORY_BLOCKED")) { notifyOrderError(err); return; }
       if (isBlockedOrderError(err)) { setBlockedOpen(true); return; }
       const message = err instanceof Error ? err.message : "অজানা";
       const waitSeconds = parseRepeatWait(message);
