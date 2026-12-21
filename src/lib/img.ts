@@ -40,17 +40,30 @@ export function toImg(url: string | null | undefined, opts: { w?: number; h?: nu
   return `/cdn-cgi/image/${parameters}${source}`;
 }
 
-export function imgSrcSet(url: string | null | undefined, widths: number[], _q = 75): string {
+export function imgSrcSet(url: string | null | undefined, widths: number[], q = 75): string {
   if (!url || widths.length === 0) return "";
-  const source = toImg(url);
-  return source === IMAGE_PLACEHOLDER ? "" : `${source} ${Math.max(...widths)}w`;
+  const candidates = [...new Set(widths)]
+    .filter((w) => Number.isFinite(w) && w > 0)
+    .sort((a, b) => a - b)
+    .map((w) => {
+      const source = toImg(url, { w, q });
+      return source === IMAGE_PLACEHOLDER ? "" : `${source} ${Math.round(w)}w`;
+    })
+    .filter(Boolean);
+  return candidates.join(", ");
 }
 
 export function safeImageSrcSet(value: string | undefined): string | undefined {
   if (!value || value.includes("data:")) return undefined;
-  const candidates = value.split(",").map(candidate => {
-    const [source, descriptor, ...extra] = candidate.trim().split(/\s+/);
-    if (!source || extra.length || (descriptor && !/^(?:\d+w|\d+(?:\.\d+)?x)$/.test(descriptor))) return "";
+  // Cloudflare transform URLs contain commas inside the path
+  // (/cdn-cgi/image/format=auto,width=500,quality=75/media?...), so candidates
+  // must be split on the width/density descriptor, never on commas.
+  const matches = [...value.matchAll(/(\S+)\s+(\d+w|\d+(?:\.\d+)?x)(?=\s*(?:,|$))/g)];
+  const parsed: Array<[string, string | undefined]> = matches.length
+    ? matches.map((m) => [m[1], m[2]] as [string, string])
+    : [[value.trim(), undefined]];
+  const candidates = parsed.map(([source, descriptor]) => {
+    if (!source || /\s/.test(source)) return "";
     const normalized = toImg(source);
     return normalized === IMAGE_PLACEHOLDER ? "" : `${normalized}${descriptor ? ` ${descriptor}` : ""}`;
   }).filter(Boolean);
