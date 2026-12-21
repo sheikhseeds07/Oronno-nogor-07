@@ -54,43 +54,67 @@ async function assertCustomerNotBlocked(phone: string, deviceId: string | null) 
 type CourierOverall = { total: number; success: number };
 
 function parseCourierOverall(payload: unknown): CourierOverall {
-  const found = new Map<string, { total: number; success: number }>();
-  const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
-  const norm = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const totalKeys = new Set(["totalparcels","totaldelivery","totalparcel","total","totalparcelscount","totalorders","parcelcount","ordercount","allparcels"]);
-  const successKeys = new Set(["deliveredparcels","successfuldelivery","successparcel","success","delivered","deliveredparcel","totaldelivered","deliveredcount","deliveredorders","successfulorders","successcount"]);
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { total: 0, success: 0 };
+  const found = new Map<string, CourierOverall>();
+  const normalizeKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const totalKeys = new Set([
+    "totalparcels","totaldelivery","totalparcel","total","totalparcelcount","totalparcelscount",
+    "totalorders","parcelcount","ordercount","totalcount","allparcels",
+  ]);
+  const successKeys = new Set([
+    "deliveredparcels","successfuldelivery","successparcel","success","delivered","deliveredparcel",
+    "totaldelivered","deliveredcount","deliveredorders","successfulorders","successcount","completed","completedorders",
+  ]);
+  const cancelledKeys = new Set([
+    "canceledparcels","canceleddelivery","cancelledparcels","cancelledparcel","cancelledparcelscount",
+    "canceledparcel","cancelled","canceled","cancel","totalcancelled","cancelledcount","cancelledorders","canceledorders","cancelcount",
+  ]);
+  const nameKeys = new Set(["name","courier","couriername","provider","carrier","service","title"]);
   const skip = new Set(["data","summary","summaries","courierdata","couriers","courier","root","total","totals","overall","meta","result","response","payload","info","status","message","report","reports","details"]);
+  const readNumber = (sources: Record<string, unknown>[], aliases: Set<string>) => {
+    for (const source of sources) for (const [key,value] of Object.entries(source)) {
+      if (aliases.has(normalizeKey(key)) && value !== null && value !== undefined && value !== "") {
+        const n = Number(value);
+        if (Number.isFinite(n)) return n;
+      }
+    }
+    return 0;
+  };
   const visit = (key: string, value: unknown, depth: number) => {
     if (!value || typeof value !== "object" || depth > 8) return;
-    if (Array.isArray(value)) { for (const e of value) visit(key, e, depth + 1); return; }
-    const row = value as Record<string, unknown>;
-    const nested = [row.summary, row.stats, row.data, row.result].filter((i): i is Record<string, unknown> => !!i && typeof i === "object" && !Array.isArray(i));
-    const sources = [row, ...nested];
-    const read = (aliases: Set<string>) => {
-      for (const src of sources) for (const [k, v] of Object.entries(src)) {
-        if (aliases.has(norm(k)) && v !== null && v !== undefined && v !== "") return num(v);
+    if (Array.isArray(value)) {
+      for (const entry of value) if (entry && typeof entry === "object" && !Array.isArray(entry)) {
+        const row = entry as Record<string, unknown>;
+        visit(typeof row.name === "string" ? row.name : typeof row.courier === "string" ? row.courier : key, row, depth + 1);
       }
-      return 0;
-    };
-    const total = read(totalKeys);
-    const success = read(successKeys);
-    const hasCounts = sources.some((src) => Object.keys(src).some((k) => totalKeys.has(norm(k)) || successKeys.has(norm(k))));
+      return;
+    }
+    const row = value as Record<string, unknown>;
+    const nested = [row.summary,row.stats,row.data,row.result]
+      .filter((item): item is Record<string, unknown> => !!item && typeof item === "object" && !Array.isArray(item));
+    const sources = [row,...nested];
+    const total = readNumber(sources,totalKeys);
+    const success = readNumber(sources,successKeys);
+    const cancelled = readNumber(sources,cancelledKeys);
+    const hasCounts = sources.some(source => Object.keys(source).some(k => totalKeys.has(normalizeKey(k)) || successKeys.has(normalizeKey(k)) || cancelledKeys.has(normalizeKey(k))));
     let rawName = "";
-    for (const src of sources) {
-      const hit = Object.entries(src).find(([k, v]) => ["name","courier","couriername","provider","carrier","service","title"].includes(norm(k)) && typeof v === "string" && v.trim());
+    for (const source of sources) {
+      const hit = Object.entries(source).find(([k,v]) => nameKeys.has(normalizeKey(k)) && typeof v === "string" && v.trim());
       if (hit) { rawName = String(hit[1]).trim(); break; }
     }
-    if (!rawName && !skip.has(norm(key)) && key !== "root") rawName = key;
-    if (hasCounts && rawName && !skip.has(norm(rawName)) && (total > 0 || success > 0)) {
-      const id = norm(rawName);
-      const prev = found.get(id);
-      if (!prev || total > prev.total) found.set(id, { total, success });
+    if (!rawName && !skip.has(normalizeKey(key)) && key !== "root") rawName = key;
+    const normalizedName = normalizeKey(rawName);
+    if (hasCounts && rawName && !skip.has(normalizedName)) {
+      const previous = found.get(normalizedName);
+      if (!previous || total > previous.total || (total === previous.total && success > previous.success)) {
+        found.set(normalizedName,{total,success});
+      }
     }
-    for (const [k, v] of Object.entries(row)) if (v && typeof v === "object") visit(k, v, depth + 1);
+    for (const [childKey,child] of Object.entries(row)) if (child && typeof child === "object") visit(childKey,child,depth+1);
   };
-  visit("root", payload, 0);
+  visit("root",payload,0);
   let total = 0, success = 0;
-  for (const s of found.values()) { total += s.total; success += s.success; }
+  for (const stat of found.values()) { total += stat.total; success += stat.success; }
   return { total, success };
 }
 
