@@ -122,7 +122,7 @@ function parseCourierOverall(payload: unknown): CourierOverall {
 async function fetchCourierOverall(phone: string): Promise<CourierOverall | null> {
   // The checkout's publishable key cannot read RLS-protected courier tables.
   // Delegate lookup to the service-role Edge Function using a dedicated secret.
-  const internalToken = String(process.env.COURIER_GUARD_INTERNAL_SECRET ?? "").trim();
+  const internalToken = String(process.env.LANDING_PURCHASE_DISPATCH_SECRET ?? "").trim();
   if (!internalToken) return null;
   const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/courier-history-bridge`, {
     method: "POST",
