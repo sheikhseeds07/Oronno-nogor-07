@@ -47,7 +47,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
   const landingCheckoutSessionRef = useRef<string | null>(null);
   const landingInitiateCheckoutRef = useRef(false);
   const [formInView, setFormInView] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", altPhone: "", note: "", email: "" });
   const [formErrors, setFormErrors] = useState<{name?:string;phone?:string;address?:string}>({});
   // The route loader already fetched this row fresh on the server for this very
   // request, so hydration must not spend the visitor's bandwidth re-fetching it.
@@ -231,6 +231,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
           customer_name: form.name,
           customer_phone: form.phone.replace(/[\s-]/g, ""),
           customer_address: form.address,
+          customer_email: form.email.trim() || null,
           delivery_fee: shipping,
           seed_items: [seedItem],
           nutrimix_item: nutrimixItem,
@@ -311,9 +312,14 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
     orderInFlightRef.current = true;
     setSubmitting(true);
     try {
-      const items = [{ id: current.product_id || `offer-${selected}`, name: current.name, price: current.price, quantity: 1 }];
-      trackInitiateCheckout(items, total);
-      const order = await runPlaceOrder({ data: { customer_name: form.name, customer_phone: normalizedPhone, customer_address: form.address, delivery_fee: shipping, items, notes: form.note || null, alternative_phone: form.altPhone || null, ...getFbContext() } });
+      // Canonical item ID, matching openNutrimix/placeWithNutrimix: the old
+      // `offer-${selected}` ID made this submit look like a different product.
+      const items = [{ id: current.product_id || `landing-offer:${page.id}:${selected || "unknown"}`, name: current.name, price: current.price, quantity: 1 }];
+      if (!landingInitiateCheckoutRef.current) {
+        landingInitiateCheckoutRef.current = true;
+        trackInitiateCheckout(items, total);
+      }
+      const order = await runPlaceOrder({ data: { customer_name: form.name, customer_phone: normalizedPhone, customer_address: form.address, customer_email: form.email.trim() || null, delivery_fee: shipping, items, notes: form.note || null, alternative_phone: form.altPhone || null, ...getFbContext() } });
       orderCreatedRef.current = true;
       trackPurchase(items, total, order.id, order.marketing_source);
       toast.success("অর্ডার সফল হয়েছে!");
@@ -589,7 +595,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 </div>
               </div>
               <div className="mt-4">
-                <LpOptionalOrderFields altPhone={form.altPhone} note={form.note} onAltPhoneChange={value => setForm(current => ({ ...current, altPhone: value }))} onNoteChange={value => setForm(current => ({ ...current, note: value }))} themeColor="var(--all-product-primary)" twoColumns />
+                <LpOptionalOrderFields altPhone={form.altPhone} note={form.note} email={form.email} onAltPhoneChange={value => setForm(current => ({ ...current, altPhone: value }))} onNoteChange={value => setForm(current => ({ ...current, note: value }))} onEmailChange={value => setForm(current => ({ ...current, email: value }))} themeColor="var(--all-product-primary)" twoColumns />
               </div>
             </div>
 

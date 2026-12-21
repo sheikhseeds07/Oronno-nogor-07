@@ -70,7 +70,7 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
 
   const qty = 1;
   const [submitting, setSubmitting] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", note: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", note: "", email: "" });
   const [formInView, setFormInView] = useState(false);
   const goOrder = () => document.getElementById("lp-order")?.scrollIntoView({ behavior: "smooth" });
   useEffect(() => { const html = document.documentElement; const body = document.body; const previous = { htmlOverflowY: html.style.overflowY, bodyOverflowY: body.style.overflowY, htmlTouchAction: html.style.touchAction, bodyTouchAction: body.style.touchAction, htmlHeight: html.style.height, bodyHeight: body.style.height }; html.style.overflowY = "auto"; body.style.overflowY = "auto"; html.style.touchAction = "pan-y"; body.style.touchAction = "pan-y"; html.style.height = "auto"; body.style.height = "auto"; return () => { html.style.overflowY = previous.htmlOverflowY; body.style.overflowY = previous.bodyOverflowY; html.style.touchAction = previous.htmlTouchAction; body.style.touchAction = previous.bodyTouchAction; html.style.height = previous.htmlHeight; body.style.height = previous.bodyHeight; }; }, []);
@@ -112,7 +112,7 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
     try {
       const items = [{ id: selectedPackage.product_id, name: selectedPackage.name, price: selectedPackage.price, quantity: qty }];
       trackInitiateCheckout(items, total);
-      const order = await runPlaceOrder({ data: { landing_slug: slug, customer_name: form.name, customer_phone: form.phone.replace(/[\s-]/g, ""), customer_address: form.address, delivery_fee: shipping, items, notes: form.note || null, ...getFbContext() } });
+      const order = await runPlaceOrder({ data: { landing_slug: slug, customer_name: form.name, customer_phone: form.phone.replace(/[\s-]/g, ""), customer_address: form.address, customer_email: form.email.trim() || null, delivery_fee: shipping, items, notes: form.note || null, ...getFbContext() } });
       trackPurchase(items, total, order.id, order.marketing_source);
       toast.success("অর্ডার সফল হয়েছে!");
       navigate({ to: "/order/$id", params: { id: order.id } });
@@ -184,7 +184,7 @@ export function ShahiGotaMoshlaLandingPage({ slug }: Props) {
 
       {variant !== "spice" && (<section className="space-y-3"><div className="text-center"><div className="text-xs font-black uppercase tracking-widest" style={{ color: theme }}>{C.reviews_kicker || "কাস্টমার ফিডব্যাক"}</div><h2 className="text-2xl font-black">{C.reviews_title || "ক্রেতারা যা বলছেন"}</h2></div><div className="grid md:grid-cols-3 gap-3">{reviews.map((r, i) => <article key={i} className="bg-white border rounded-2xl p-4"><div className="flex gap-1 text-amber-400">{Array.from({ length: Math.max(1, Math.min(5, Number(r.rating) || 5)) }).map((_, j) => <Star key={j} className="w-4 h-4 fill-current"/>)}</div><p className="text-sm leading-relaxed mt-3 text-slate-600">“{r.text}”</p><div className="font-bold text-sm mt-3">{r.name}</div></article>)}</div></section>)}
 
-      <section id="lp-order" className="scroll-mt-24 space-y-3">{variant !== "spice" && <LpOrderNote />}<LpCheckoutCard formId="lp-order-form-pro" onSubmit={submit} values={{ name: form.name, phone: form.phone, address: form.address }} onChange={(k, v) => setForm({ ...form, [k]: v })} packages={packages} selectedPkg={0} onSelectPkg={() => undefined} themeColor={theme} subtotal={subtotal} deliveryFee={shipping} total={total} submitting={submitting} submitText={C.submit_text || page.cta_text || "অর্ডার কনফার্ম করুন"} hideSubmit /></section>
+      <section id="lp-order" className="scroll-mt-24 space-y-3">{variant !== "spice" && <LpOrderNote />}<LpCheckoutCard formId="lp-order-form-pro" onSubmit={submit} values={{ name: form.name, phone: form.phone, address: form.address, note: form.note, email: form.email }} onChange={(k, v) => setForm({ ...form, [k]: v })} packages={packages} selectedPkg={0} onSelectPkg={() => undefined} themeColor={theme} subtotal={subtotal} deliveryFee={shipping} total={total} submitting={submitting} submitText={C.submit_text || page.cta_text || "অর্ডার কনফার্ম করুন"} hideSubmit /></section>
     </main>
     {variant === "spice" ? <div className="relative z-10 mx-auto max-w-5xl px-4 pb-24 pt-3 text-center text-xs text-[#89684d]">© {new Date().getFullYear()} {brand} · শাহী গোটা মসলা · সারা দেশে ফ্রি ডেলিভারি</div> : <div className="pb-24"><Footer /></div>}
     <LpFloatingCta formInView={formInView} formId="lp-order-form-pro" submitting={submitting} total={total} subtotal={subtotal} regular={regularPrice} productName={packages[0]?.name || brand} ctaText={page.cta_text || "এখনই অর্ডার করুন"} themeColor={theme} onScrollToOrder={goOrder} />

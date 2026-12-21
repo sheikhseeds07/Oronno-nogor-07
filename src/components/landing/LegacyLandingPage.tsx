@@ -43,7 +43,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
   const [selectedPkg, setSelectedPkg] = useState(0);
   const [showAlt, setShowAlt] = useState(false);
   const [showNote, setShowNote] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", alt_phone: "", note: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", alt_phone: "", note: "", email: "" });
   const [formInView, setFormInView] = useState(false);
   const [reviewIdx, setReviewIdx] = useState(0);
   const orderSectionRef = useRef<HTMLElement | null>(null);
@@ -176,6 +176,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
           customer_name: form.name,
           customer_phone: form.phone.replace(/[\s-]/g, ""),
           customer_address: form.address,
+          customer_email: form.email.trim() || null,
           delivery_fee: deliveryFee,
           items,
           notes: noteParts.join(" | "),
@@ -467,7 +468,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
       <section id="order" ref={orderSectionRef} className="pt-2 pb-5 scroll-mt-20">
         <div className="container mx-auto px-4 max-w-2xl space-y-3">
           <LpOrderNote />
-          <LpCheckoutCard formId="lp-order-form" onSubmit={submit} values={{ name: form.name, phone: form.phone, address: form.address }} onChange={(k, v) => setForm({ ...form, [k]: v })} packages={packages} selectedPkg={selectedPkg} onSelectPkg={setSelectedPkg} themeColor={themeColor} subtotal={subtotal} deliveryFee={deliveryFee} total={total} submitting={submitting} packageTitle="পণ্য সিলেক্ট করুন" />
+          <LpCheckoutCard formId="lp-order-form" onSubmit={submit} values={{ name: form.name, phone: form.phone, address: form.address, altPhone: form.alt_phone, note: form.note, email: form.email }} onChange={(k, v) => setForm({ ...form, [k]: v })} packages={packages} selectedPkg={selectedPkg} onSelectPkg={setSelectedPkg} themeColor={themeColor} subtotal={subtotal} deliveryFee={deliveryFee} total={total} submitting={submitting} packageTitle="পণ্য সিলেক্ট করুন" />
         </div>
       </section>
 

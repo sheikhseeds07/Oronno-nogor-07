@@ -146,16 +146,24 @@ export function flushFbqQueue() {
 }
 
 function sessionDedupeHit(event: string, params?: Record<string, unknown>): boolean {
-  // InitiateCheckout must fire once per checkout intent per session: form-in-view
-  // observers, remounts, package changes and submit retries were re-firing it.
+  // InitiateCheckout fires once per session, full stop: the key deliberately
+  // excludes pathname and content_ids, because form-in-view observers, package
+  // changes, remounts and submit retries (sometimes with a different item ID
+  // for the same offer) were each re-firing it within one session.
+  // AddToCart is deduped for 20s per product to stop double-taps/effect
+  // re-runs inflating the count, while still counting a genuine later re-add.
   // ViewContent is deduped for 30s per product to stop effect re-runs.
   if (typeof window === "undefined") return false;
-  if (event !== "InitiateCheckout" && event !== "ViewContent") return false;
+  if (event !== "InitiateCheckout" && event !== "AddToCart" && event !== "ViewContent") return false;
   try {
     const ids = Array.isArray(params?.content_ids) ? (params.content_ids as unknown[]).join(",") : "";
-    const key = `${event}:${window.location.pathname}:${ids}`;
+    const key = event === "InitiateCheckout"
+      ? "InitiateCheckout"
+      : event === "AddToCart"
+        ? `AddToCart:${ids}`
+        : `${event}:${window.location.pathname}:${ids}`;
     const store = JSON.parse(sessionStorage.getItem(SESSION_DEDUPE_KEY) ?? "{}") as Record<string, number>;
-    const ttl = event === "InitiateCheckout" ? Number.POSITIVE_INFINITY : 30_000;
+    const ttl = event === "InitiateCheckout" ? Number.POSITIVE_INFINITY : event === "AddToCart" ? 20_000 : 30_000;
     if (store[key] && Date.now() - store[key] < ttl) return true;
     store[key] = Date.now();
     sessionStorage.setItem(SESSION_DEDUPE_KEY, JSON.stringify(store));

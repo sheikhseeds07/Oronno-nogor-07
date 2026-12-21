@@ -31,7 +31,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
   const navigate = useNavigate();
   const runPlaceOrder = useServerFn(placeLandingOrder);
   const [quantity, setQuantity] = useState(1);
-  const [form, setForm] = useState({ name: "", phone: "", address: "" });
+  const [form, setForm] = useState({ name: "", phone: "", address: "", email: "" });
   const [submitting, setSubmitting] = useState(false);
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [isCheckoutVisible, setIsCheckoutVisible] = useState(false);
@@ -79,7 +79,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
       const order = await runPlaceOrder({ data: {
         landing_slug: slug, customer_name: form.name.trim(),
         customer_phone: form.phone.replace(/[\\s-]/g, ""),
-        customer_address: form.address.trim(), delivery_fee: shipping, items,
+        customer_address: form.address.trim(), customer_email: form.email.trim() || null, delivery_fee: shipping, items,
         source_url: typeof window !== "undefined" ? window.location.href : null,
         ...getFbContext(),
       } });
@@ -186,6 +186,7 @@ export function MethiMixLandingPage({ slug }: { slug: string }) {
             <input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder={page.name_placeholder || "আপনার নাম *"} className="w-full rounded-xl border border-[#c9ddc3] px-4 py-3 text-sm outline-none focus:border-[#477b4d]"/>
             <input required value={form.phone} onChange={e=>setForm({...form,phone:e.target.value})} placeholder={page.phone_placeholder || "মোবাইল নম্বর *"} inputMode="tel" className="w-full rounded-xl border border-[#c9ddc3] px-4 py-3 text-sm outline-none focus:border-[#477b4d]"/>
             <textarea required value={form.address} onChange={e=>setForm({...form,address:e.target.value})} placeholder={page.address_placeholder || "সম্পূর্ণ ঠিকানা *"} rows={2} className="w-full resize-y rounded-xl border border-[#c9ddc3] px-4 py-3 text-sm outline-none focus:border-[#477b4d]"/>
+            <input value={form.email} onChange={e=>setForm({...form,email:e.target.value})} placeholder="ইমেইল (ঐচ্ছিক)" type="text" inputMode="email" autoComplete="email" maxLength={255} className="w-full rounded-xl border border-[#c9ddc3] px-4 py-3 text-sm outline-none focus:border-[#477b4d]"/>
             <div className="rounded-xl bg-[#f3f8ef] p-3 text-sm"><div className="flex justify-between"><span>{page.subtotal_label || "পণ্যের মূল্য"}</span><b>{taka(subtotal)}</b></div><div className="mt-1 flex justify-between"><span>{page.delivery_label || "ডেলিভারি চার্জ"}</span><b className="text-emerald-700">{shipping === 0 ? "ফ্রি" : taka(shipping)}</b></div><div className="mt-2 flex justify-between border-t border-[#c9ddc3] pt-2 font-bold"><span>{page.total_label || "সর্বমোট"}</span><span className="text-[#477b4d]">{taka(total)}</span></div></div>
             <button type="submit" disabled={submitting||!chosen||chosen.price<=0} className="w-full rounded-xl bg-[#477b4d] px-5 py-3.5 text-sm font-bold text-white shadow-sm disabled:opacity-50">{submitting?"অর্ডার প্রসেস হচ্ছে...":(page.cta_text || "অর্ডার কনফার্ম করুন")} <ArrowRight className="ml-1 inline" size={16}/></button>
           </form>
