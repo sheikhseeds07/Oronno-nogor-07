@@ -55,14 +55,13 @@ async function assertCustomerNotBlocked(phone: string, deviceId: string | null) 
 type CourierOverall = { total: number; success: number; cancelled: number };
 
 function parseCourierOverall(payload: unknown): CourierOverall {
-  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { total: 0, success: 0 };
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { total: 0, success: 0, cancelled: 0 };
   const found = new Map<string, CourierOverall>();
   const normalizeKey = (key: string) => key.toLowerCase().replace(/[^a-z0-9]/g, "");
   const totalKeys = new Set([
     "totalparcels","totaldelivery","totalparcel","total","totalparcelcount","totalparcelscount",
     "totalorders","parcelcount","ordercount","totalcount","allparcels",
   ]);
-  const cancelledKeys = new Set(["canceledparcels","canceleddelivery","cancelledparcels","cancelledparcel","cancelledparcelscount","canceledparcel","cancelled","canceled","cancel","totalcancelled","cancelledcount","cancelledorders","canceledorders","cancelcount"]);
   const successKeys = new Set([
     "deliveredparcels","successfuldelivery","successparcel","success","delivered","deliveredparcel",
     "totaldelivered","deliveredcount","deliveredorders","successfulorders","successcount","completed","completedorders",
@@ -109,14 +108,14 @@ function parseCourierOverall(payload: unknown): CourierOverall {
     if (hasCounts && rawName && !skip.has(normalizedName)) {
       const previous = found.get(normalizedName);
       if (!previous || total > previous.total || (total === previous.total && success > previous.success)) {
-        found.set(normalizedName,{total,success});
+        found.set(normalizedName,{total,success,cancelled});
       }
     }
     for (const [childKey,child] of Object.entries(row)) if (child && typeof child === "object") visit(childKey,child,depth+1);
   };
   visit("root",payload,0);
-  let total = 0, success = 0;
-  for (const stat of found.values()) { total += stat.total; success += stat.success; }
+  let total = 0, success = 0, cancelled = 0;
+  for (const stat of found.values()) { total += stat.total; success += stat.success; cancelled += stat.cancelled; }
   return { total, success, cancelled };
 }
 
