@@ -327,7 +327,7 @@ Deno.serve(async (req) => {
 
   if (courierGuardToken) {
     const { data: secretRow, error: secretError } = await admin.from("system_job_secrets")
-      .select("secret").eq("name", "courier_guard_worker").maybeSingle();
+      .select("secret").eq("name", "landing_purchase_dispatch").maybeSingle();
     const stored = String(secretRow?.secret ?? "");
     const expectedHash = stored.startsWith("sha256:") ? stored.slice(7) : "";
     const suppliedHash = await sha256Hex(courierGuardToken);
