@@ -728,7 +728,7 @@ function OrdersTable({
     // For unsearched lists, wait for the grouped status-count RPC and reuse
     // its exact totals instead of running an expensive COUNT(*) on every page.
     // If the RPC fails, fall back to the original exact-count query.
-    enabled: !isIncomplete && (!!debouncedSearch.trim() || counts !== undefined || countsError),
+    enabled: !isIncomplete,
     staleTime: 5 * 60_000,
     placeholderData: keepPreviousData,
     queryFn: () => fetchOrdersPage(page),
@@ -750,11 +750,11 @@ function OrdersTable({
     enabled: visibleOrderIds.length > 0 && !!statusViewer?.id,
     // Reuse recent statuses on navigation and avoid an extra focus-triggered
     // request; the live status refresh continues on a 60-second interval.
-    // Call outcome badges are informational; a two-minute refresh keeps them
-    // current while avoiding repeated authenticated Edge Function + DB reads.
-    staleTime: 90_000,
+    // Call outcome badges are informational; refresh every five minutes to
+    // reduce repeated authenticated Edge Function + DB reads.
+    staleTime: 5 * 60_000,
     refetchOnWindowFocus: false,
-    refetchInterval: 120_000,
+    refetchInterval: 5 * 60_000,
     refetchIntervalInBackground: false,
     retry: 2,
     queryFn: async () => {
