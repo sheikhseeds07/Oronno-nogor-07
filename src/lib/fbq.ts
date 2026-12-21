@@ -127,11 +127,9 @@ export function flushFbqQueue() {
   const sentIds = new Set(readSentIds());
 
   queue.forEach((item) => {
-    // Purchase is server-authoritative through CAPI. Never replay a persisted
-    // browser Purchase: old sessions may contain synthetic/stale event IDs that
-    // cannot be safely deduplicated against the order UUID. Drop every queued
-    // Purchase; only a live checkout may send the browser copy immediately. 
-    if (item.event === "Purchase") return;
+    // Queued Purchases carry the order UUID as eventID, so replaying them
+    // after fbq loads is safe: Meta deduplicates against the server CAPI
+    // event with the same event_id, and sentIds below blocks local repeats.
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
@@ -153,11 +151,10 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   if (!eventID && recent && now - recent.at < DUPLICATE_WINDOW_MS) return recent.id;
 
   const id = eventID ?? uuid();
-  // Meta Purchase is strictly limited to orders whose server-returned source
-  // is Facebook Ads. Organic, direct, unknown and TikTok orders must never
-  // enter the browser Pixel queue or be sent to Meta.
+  // Every web order sends a browser Purchase (no marketing-source gate);
+  // the order UUID eventID deduplicates it against the server CAPI event.
+  // The source is kept only to decide the TikTok bridge below.
   const purchaseSource = event === "Purchase" ? verifiedPurchaseSource ?? "unknown" : null;
-  if (event === "Purchase" && purchaseSource !== "facebook_ads") return id;
   if (inFlight.has(id) || readSentIds().includes(id)) return id;
   inFlight.add(id);
   recentEvents.set(signature, { id, at: now });
@@ -170,9 +167,8 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
     if (fbq) {
       if (sendBrowser(item, fbq)) markSent(id);
       else enqueue(item);
-    } else if (event !== "Purchase") {
-      // Do not persist Purchase for a later page-load replay. The server CAPI
-      // dispatch remains authoritative when the browser Pixel is not ready.
+    } else {
+      // fbq not loaded yet: queue (including Purchase) for flush on ready.
       enqueue(item);
     }
   }
@@ -216,8 +212,7 @@ export function trackPurchase(items: PixelItem[], value: number, eventID?: strin
     num_items: items.reduce((s, i) => s + (i.quantity ?? 1), 0),
     value: Number(value.toFixed(2)),
     currency: "BDT",
+    order_id: id,
   };
-  // Only server-confirmed Facebook Ads orders are eligible for Meta Purchase.
-  // Server CAPI independently applies the same Facebook Ads attribution gate.
   return fbqTrack("Purchase", params, id, marketingSource ?? "unknown");
 }

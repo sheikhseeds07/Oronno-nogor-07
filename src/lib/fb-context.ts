@@ -89,17 +89,23 @@ export function captureMarketingSource(): MarketingSource {
   // Orders placed from the admin landing-page preview are internal tests,
   // not customer traffic. Ignore stale ad/referrer cookies for this session.
   if (isAdminLandingPreview()) return "direct";
+  // Capture/refresh _fbp and _fbc (from fbclid) on every landing hit, before
+  // navigation can drop the query string.
+  ensureFbp();
+  ensureFbc();
+  const saved = readCookie(MARKETING_SOURCE_COOKIE) as MarketingSource | null;
   const fromUrl = readMarketingSourceFromUrl();
   // Save the original ad/referral URL before the visitor navigates to /checkout.
   // The checkout URL itself is not the acquisition source.
   if (fromUrl) {
+    // An organic referrer must not overwrite a saved paid Facebook touch.
+    if (fromUrl.source === "organic" && saved === "facebook_ads") return saved;
     writeCookie(MARKETING_SOURCE_COOKIE, fromUrl.source, 7);
     writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url, 7);
     return fromUrl.source;
   }
   // Keep the latest known source across navigation; never let an older
   // platform click cookie override a more recent TikTok/Facebook visit.
-  const saved = readCookie(MARKETING_SOURCE_COOKIE) as MarketingSource | null;
   if (saved && ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(saved)) return saved;
   // Click-id cookies are a fallback only. The saved source represents the
   // most recent classified visit and must win over stale cookies from another ad network.

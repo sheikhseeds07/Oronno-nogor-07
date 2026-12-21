@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { setCachedPixelId, flushFbqQueue, trackPageView } from "@/lib/fbq";
+import { getCachedPixelId, setCachedPixelId, flushFbqQueue, trackPageView } from "@/lib/fbq";
 import { captureMarketingSource } from "@/lib/fb-context";
 
 type Props = { eager?: boolean };
@@ -82,14 +82,21 @@ export function FacebookPixel({ eager = true }: Props) {
       const onPixelReady = () => flushFbqQueue();
       window.addEventListener("oronno:fb-pixel-ready", onPixelReady);
 
-      const response = await fetch("/api/public/fb-pixel", { headers: { Accept: "application/json" } }).catch(() => null);
-      const config = response?.ok ? await response.json().catch(() => null) : null;
+      const fetchConfig = async () => {
+        const response = await fetch("/api/public/fb-pixel", { headers: { Accept: "application/json" } }).catch(() => null);
+        return response?.ok ? await response.json().catch(() => null) : null;
+      };
+      let config = await fetchConfig();
+      if (!config?.pixel_id) config = await fetchConfig(); // retry once on config failure
       if (cancelled || typeof window === "undefined") {
         runtime.__oronnoFacebookPixelOwner = false;
         window.removeEventListener("oronno:fb-pixel-ready", onPixelReady);
         return;
       }
-      const pixelId = typeof config?.pixel_id === "string" && config.enabled !== false ? config.pixel_id : null;
+      // Fall back to the last known Pixel ID when config lookup fails (but
+      // never override an explicit enabled=false from the server).
+      const pixelId = config?.enabled === false ? null
+        : (typeof config?.pixel_id === "string" ? config.pixel_id : getCachedPixelId());
       if (!pixelId) {
         // Do not leave the global owner lock stuck when config lookup fails.
         // A later mount/navigation can then retry Pixel initialization.
