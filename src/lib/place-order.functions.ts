@@ -489,6 +489,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
       p_user_agent: getRequestHeader("user-agent") ?? null,
       p_source_url: data.source_url ?? null,
       p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
+      p_customer_email: data.customer_email ?? null,
     } as never);
     if (error) {
       if (/blocked/i.test(error.message ?? "")) throw new Error(BLOCKED_ORDER_MESSAGE);
@@ -621,6 +622,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       p_user_agent: getRequestHeader("user-agent") ?? null,
       p_source_url: data.source_url ?? null,
       p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
+      p_customer_email: data.customer_email ?? null,
     } as never);
     if (error || !intentId || typeof intentId !== "string") throw new Error(error?.message || "Checkout intent create failed");
     return { id: intentId };
@@ -884,6 +886,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     p_user_agent: getRequestHeader("user-agent") ?? null,
     p_source_url: sourceUrl,
     p_marketing_source: resolveMarketingSource(data.marketing_source, sourceUrl),
+    p_customer_email: data.customer_email ?? null,
   } as never);
   if (intentError || !intentId || typeof intentId !== "string") {
     const rpcMessage = intentError?.message ?? "";

@@ -49,6 +49,12 @@ export const Route = createFileRoute("/api/public/fb-capi")({
         try {
           const body = BodySchema.parse(await request.json());
           const event = body.event;
+          // Purchase is never accepted through the browser mirror endpoint,
+          // even from stale cached JS: the order backend is the single
+          // server authority, so mirroring would duplicate the CAPI event.
+          if (event.event_name === "Purchase") {
+            return Response.json({ ok: true, ignored: "purchase_mirror_disabled", revision: CAPI_REVISION });
+          }
           const cookieHeader = getRequestHeader("cookie");
           const result = await sendServerEvent({
             event_name: event.event_name,
