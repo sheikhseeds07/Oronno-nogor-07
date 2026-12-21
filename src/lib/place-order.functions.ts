@@ -128,7 +128,9 @@ function buildOrderTrackingPayloads(input: {
   const e164 = digits.startsWith("880") ? digits : digits.replace(/^0/, "880");
   const nameParts = input.customerName.trim().split(/\s+/).filter(Boolean);
   const contents = input.items.map(item => ({ id: String(item.id), quantity: item.quantity, item_price: Number(item.price) }));
-  const metaBody = input.marketingSource === "facebook_ads" ? {
+  // Every web order gets a server CAPI Purchase (no marketing-source gate);
+  // event_id = order UUID deduplicates against the browser Purchase.
+  const metaBody = {
     data: [{
       event_name: "Purchase", event_time: Math.floor(Date.now()/1000),
       event_id: input.orderId, action_source: "website",
@@ -151,7 +153,7 @@ function buildOrderTrackingPayloads(input: {
         num_items: input.items.reduce((sum,item)=>sum+item.quantity,0),
       },
     }],
-  } : null;
+  };
   let ttclid: string | null = getCookie("_ttclid") ?? null;
   try { const fromUrl=sourceUrl?new URL(sourceUrl).searchParams.get("ttclid"):null; if(fromUrl)ttclid=fromUrl; } catch {}
   const ttp = getCookie("_ttp") ?? null;
