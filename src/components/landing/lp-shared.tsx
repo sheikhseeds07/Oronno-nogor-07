@@ -87,7 +87,7 @@ export function LpFloatingCta({ formInView, formId, submitting, total, subtotal,
         </div>
         <button onClick={onScrollToOrder} style={{ background: themeColor }} className="lp-floating-offer-button lp-pulse shrink-0 text-white px-6 py-3 rounded-xl font-extrabold text-[15px] flex items-center justify-center gap-2 transition hover:brightness-95"><ShoppingCart className="w-[18px] h-[18px]" />{ctaText}</button>
       </div> : <div className="pointer-events-auto">
-        <button type="submit" form={formId} disabled={submitting} className="lp-confirm-cta"><ShieldCheck className="w-[18px] h-[18px]" />{submitting ? "অর্ডার হচ্ছে..." : <>অর্ডার টি কনফার্ম করুন <span className="lp-confirm-amount">{taka(total)}</span></>}</button>
+        <button type="submit" form={formId} disabled={submitting} aria-busy={submitting} className="lp-confirm-cta">{submitting ? <span className="h-[18px] w-[18px] animate-spin rounded-full border-[3px] border-white/30 border-t-white" aria-hidden="true" /> : <ShieldCheck className="w-[18px] h-[18px]" />}{submitting ? "অর্ডার হচ্ছে..." : <>অর্ডার টি কনফার্ম করুন <span className="lp-confirm-amount">{taka(total)}</span></>}</button>
       </div>}
     </div>
   </div>;
@@ -152,7 +152,7 @@ export function LpCheckoutCard({ formId, onSubmit, values, onChange, packages, s
         <div className="flex justify-between px-3.5"><span className="text-slate-500">ডেলিভারি ফি</span><span className="font-semibold text-slate-900">{deliveryFee === 0 ? "ফ্রি" : taka(deliveryFee)}</span></div>
         <div className="flex justify-between px-3.5 bg-emerald-50/60"><span className="font-bold text-slate-900">সর্বমোট</span><span className="font-bold text-[16px]" style={{ color: themeColor }}>{taka(total)}</span></div>
       </div>
-      {!hideSubmit && <button type="submit" disabled={submitting} style={{ background: themeColor }} className="w-full text-white py-4 rounded-xl font-extrabold text-[17px] disabled:opacity-60 transition hover:brightness-95 inline-flex items-center justify-center gap-2 shadow-lg"><ShieldCheck className="w-[18px] h-[18px]" />{submitting ? "অর্ডার হচ্ছে..." : `${submitText} — ${taka(total)}`}</button>}
+      {!hideSubmit && <button type="submit" disabled={submitting} aria-busy={submitting} style={{ background: themeColor }} className="w-full text-white py-4 rounded-xl font-extrabold text-[17px] disabled:opacity-60 transition hover:brightness-95 inline-flex items-center justify-center gap-2 shadow-lg"><ShieldCheck className="w-[18px] h-[18px]" />{submitting ? "অর্ডার হচ্ছে..." : `${submitText} — ${taka(total)}`}</button>}
     </form>
   </div></div>;
 }

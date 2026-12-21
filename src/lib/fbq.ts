@@ -18,6 +18,7 @@ const SENT_KEY = "oronno_fb_sent_ids_v1";
 const MAX_QUEUE = 500;
 const MAX_SENT_IDS = 200;
 const DUPLICATE_WINDOW_MS = 750;
+const SESSION_DEDUPE_KEY = "oronno_fb_session_events_v1";
 let memoryQueue: QueuedEvent[] = [];
 let mirrorEnabled = true;
 const inFlight = new Set<string>();
@@ -144,11 +145,31 @@ export function flushFbqQueue() {
   writeQueue(remaining);
 }
 
+function sessionDedupeHit(event: string, params?: Record<string, unknown>): boolean {
+  // InitiateCheckout must fire once per checkout intent per session: form-in-view
+  // observers, remounts, package changes and submit retries were re-firing it.
+  // ViewContent is deduped for 30s per product to stop effect re-runs.
+  if (typeof window === "undefined") return false;
+  if (event !== "InitiateCheckout" && event !== "ViewContent") return false;
+  try {
+    const ids = Array.isArray(params?.content_ids) ? (params.content_ids as unknown[]).join(",") : "";
+    const key = `${event}:${window.location.pathname}:${ids}`;
+    const store = JSON.parse(sessionStorage.getItem(SESSION_DEDUPE_KEY) ?? "{}") as Record<string, number>;
+    const ttl = event === "InitiateCheckout" ? Number.POSITIVE_INFINITY : 30_000;
+    if (store[key] && Date.now() - store[key] < ttl) return true;
+    store[key] = Date.now();
+    sessionStorage.setItem(SESSION_DEDUPE_KEY, JSON.stringify(store));
+  } catch { /* dedupe is best-effort */ }
+  return false;
+}
+
 export function fbqTrack(event: string, params?: Record<string, unknown>, eventID?: string, verifiedPurchaseSource?: MarketingSource) {
   const now = Date.now();
-  const signature = `${event}:${JSON.stringify(params ?? {})}`;
+  const signature = `${event}:${typeof window !== "undefined" ? window.location.pathname + window.location.search : ""}:${JSON.stringify(params ?? {})}`;
   const recent = recentEvents.get(signature);
-  if (!eventID && recent && now - recent.at < DUPLICATE_WINDOW_MS) return recent.id;
+  const windowMs = event === "PageView" ? 2_000 : DUPLICATE_WINDOW_MS;
+  if (!eventID && recent && now - recent.at < windowMs) return recent.id;
+  if (!eventID && sessionDedupeHit(event, params)) return recent?.id ?? "";
 
   const id = eventID ?? uuid();
   // Every web order sends a browser Purchase (no marketing-source gate);
@@ -214,5 +235,10 @@ export function trackPurchase(items: PixelItem[], value: number, eventID?: strin
     currency: "BDT",
     order_id: id,
   };
+  try {
+    // Seed the thank-you page so it renders instantly without a spinner
+    // while the order details load in the background.
+    sessionStorage.setItem("oronno_last_order_v1", JSON.stringify({ id, total: params.value, items: items.map((i) => ({ name: i.name ?? "", price: i.price ?? 0, quantity: i.quantity ?? 1 })) }));
+  } catch { /* best-effort */ }
   return fbqTrack("Purchase", params, id, marketingSource ?? "unknown");
 }

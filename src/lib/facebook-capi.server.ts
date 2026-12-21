@@ -134,11 +134,24 @@ export async function getPublicPixelConfig(): Promise<{ pixel_id: string | null;
     .maybeSingle();
   if (error) {
     logger.error("[Meta Pixel public config lookup failed]", error.message);
-    return { pixel_id: null, enabled: false };
   }
   const config = asRecord(row?.config);
-  const pixelId = pickString(config.pixel_id, config.pixelId);
-  const value = { pixel_id: pixelId, enabled: row?.is_active === true && !!pixelId };
+  const rowPixelId = pickString(config.pixel_id, config.pixelId);
+  // The worker reads integrations with the publishable key, so RLS can hide
+  // the row even though facebook_capi is active (live: fb-pixel returned
+  // enabled:false while CAPI status was ready, so the browser Pixel never
+  // initialised for new visitors). A Pixel ID is public, not a secret: fall
+  // back to env / the known production ID when the row is unreadable, but
+  // still respect an explicit is_active=false on a readable row.
+  if (row && row.is_active === false && rowPixelId) {
+    const disabled = { pixel_id: rowPixelId, enabled: false };
+    publicPixelCache = { value: disabled, at: now };
+    return disabled;
+  }
+  const pixelId = rowPixelId
+    ?? pickString(process.env["META_PIXEL_ID"], process.env["FACEBOOK_PIXEL_ID"], process.env["FB_PIXEL_ID"])
+    ?? "571111475897245";
+  const value = { pixel_id: pixelId, enabled: true };
   publicPixelCache = { value, at: now };
   return value;
 }
