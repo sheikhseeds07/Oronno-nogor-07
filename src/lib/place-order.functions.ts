@@ -158,8 +158,8 @@ async function assertCourierGuard(input: {
     if (settings.courier_guard_enabled === false) return;
     const thresholdRaw = Number(settings.courier_guard_success_percent ?? 60);
     const threshold = Number.isFinite(thresholdRaw) ? Math.max(0, Math.min(100, thresholdRaw)) : 60;
-    const minRaw = Number(settings.courier_guard_min_parcels ?? 3);
-    const minParcels = Number.isFinite(minRaw) ? Math.max(1, Math.floor(minRaw)) : 3;
+    const minRaw = Number(settings.courier_guard_min_parcels ?? 5);
+    const minParcels = Number.isFinite(minRaw) ? Math.max(1, Math.floor(minRaw)) : 5;
     if (threshold <= 0) return;
     const overall = await fetchCourierOverall(input.phone);
     if (!overall || overall.total < minParcels) return; // new / low-history customer passes
