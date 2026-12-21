@@ -1,7 +1,8 @@
 import { createHash } from "crypto";
 import { logger } from "@/lib/logger";
 import { createServerFn } from "@tanstack/react-start";
-import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/react-start/server";
+import { getCookie, getRequestHeader, setCookie } from "@tanstack/react-start/server";
+import { getClientIp } from "@/lib/client-ip.server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
@@ -173,7 +174,7 @@ async function assertCourierGuard(input: {
     const subtotal = input.items.reduce((sum, item) => sum + (item.is_freebie ? 0 : Number(item.price ?? 0) * Number(item.quantity ?? 1)), 0);
     await supabaseAdmin.rpc("upsert_incomplete_checkout", {
       p_phone: input.phone,
-      p_ip: getRequestIP({ xForwardedFor: true }) ?? null,
+      p_ip: getClientIp(),
       p_customer_name: input.name ?? null,
       p_customer_address: input.address ?? null,
       p_delivery_zone: null,
@@ -214,7 +215,18 @@ const BdPhoneSchema = z.preprocess(
   (value) => typeof value === "string" ? normalizeBdPhoneServer(value) : value,
   z.string().regex(PHONE_RE, "সঠিক ১১ ডিজিটের বাংলাদেশি মোবাইল নাম্বার দিন (01XXXXXXXXX)"),
 );
-const InputSchema = z.object({ customer_name: z.string().min(1).max(255), customer_phone: BdPhoneSchema, alternative_phone: BdPhoneSchema.optional().nullable(), customer_address: z.string().min(1).max(1000), district: z.string().max(100).optional().nullable(), thana: z.string().max(100).optional().nullable(), notes: z.string().max(2000).optional().nullable(), delivery_fee: z.number().min(0).max(10000).default(50), items: z.array(ItemSchema).min(1).max(100), created_by: z.string().uuid().optional().nullable(), fbp: z.string().max(200).optional().nullable(), fbc: z.string().max(500).optional().nullable(), source_url: z.string().max(2000).optional().nullable(), marketing_source: z.enum(["facebook_ads","tiktok_ads","organic","direct","unknown"]).optional(), checkout_session_id: z.string().max(200).optional().nullable(), is_store_checkout: z.boolean().optional() });
+// Optional email: empty or malformed input is dropped to null instead of
+// rejecting the order — it only enriches Meta matching (hashed `em`) when the
+// customer actually provides a usable address.
+const OptionalEmailSchema = z.preprocess(
+  (value) => {
+    if (typeof value !== "string") return null;
+    const email = value.trim().toLowerCase();
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) && email.length <= 255 ? email : null;
+  },
+  z.string().email().max(255).nullable(),
+);
+const InputSchema = z.object({ customer_name: z.string().min(1).max(255), customer_phone: BdPhoneSchema, alternative_phone: BdPhoneSchema.optional().nullable(), customer_address: z.string().min(1).max(1000), customer_email: OptionalEmailSchema.optional(), district: z.string().max(100).optional().nullable(), thana: z.string().max(100).optional().nullable(), notes: z.string().max(2000).optional().nullable(), delivery_fee: z.number().min(0).max(10000).default(50), items: z.array(ItemSchema).min(1).max(100), created_by: z.string().uuid().optional().nullable(), fbp: z.string().max(200).optional().nullable(), fbc: z.string().max(500).optional().nullable(), source_url: z.string().max(2000).optional().nullable(), marketing_source: z.enum(["facebook_ads","tiktok_ads","organic","direct","unknown"]).optional(), checkout_session_id: z.string().max(200).optional().nullable(), is_store_checkout: z.boolean().optional() });
 type Input = z.infer<typeof InputSchema>;
 const LandingOrderInputSchema = InputSchema.extend({ landing_slug: z.string().min(1).max(200) });
 
@@ -267,7 +279,7 @@ function safeTrackingSourceUrl(raw?: string | null): string | null {
 function buildOrderTrackingPayloads(input: {
   orderId: string; value: number;
   items: Array<{ id: string; name?: string; price: number; quantity: number }>;
-  phone: string; customerName: string; city?: string | null;
+  phone: string; customerName: string; city?: string | null; email?: string | null;
   marketingSource: OrderMarketingSource; sourceUrl?: string | null;
   clientIp?: string | null; userAgent?: string | null;
   fbp?: string | null; fbc?: string | null; deviceId?: string | null;
@@ -286,6 +298,7 @@ function buildOrderTrackingPayloads(input: {
       ...(sourceUrl ? { event_source_url: sourceUrl } : {}),
       user_data: {
         ...(e164 ? { ph: [sha256Normalized(e164)] } : {}),
+        ...(input.email ? { em: [sha256Normalized(input.email)] } : {}),
         external_id: [sha256Normalized(e164 || input.orderId), sha256Normalized(input.orderId)],
         ...(nameParts[0] ? { fn: [sha256Normalized(nameParts[0])] } : {}),
         ...(nameParts.length>1 ? { ln: [sha256Normalized(nameParts.slice(1).join(" "))] } : {}),
@@ -376,6 +389,7 @@ const LandingIntentInputSchema = z.object({
   customer_phone: BdPhoneSchema,
   alternative_phone: BdPhoneSchema.optional().nullable(),
   customer_address: z.string().min(1).max(1000),
+  customer_email: OptionalEmailSchema.optional(),
   delivery_fee: z.number().min(0).max(10000),
   seed_items: z.array(ItemSchema).min(1).max(100),
   nutrimix_item: ItemSchema.optional().nullable(),
@@ -414,7 +428,7 @@ export const lookupCustomerByPhone = createServerFn({ method: "POST" }).inputVal
 });
 
 export const saveIncompleteCheckout = createServerFn({ method: "POST" }).inputValidator((input) => IncompleteInputSchema.parse(input)).handler(async ({ data }) => {
-  const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
+  const clientIp = getClientIp();
   // Keep incomplete-order snapshots aligned with the current 48-seed landing offer,
   // rather than the stale base products.price still carried by older browser carts.
   const authoritativeItems = await resolveSeedcombo48Items(data.items, data.source_url);
@@ -451,7 +465,7 @@ export const saveIncompleteCheckout = createServerFn({ method: "POST" }).inputVa
 export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
   .inputValidator((input) => LandingIntentInputSchema.parse(input))
   .handler(async ({ data }) => {
-    const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
+    const clientIp = getClientIp();
     const deviceId = getOrderDeviceId();
     const [_, authoritativeSeedItems] = await Promise.all([
       assertCustomerDeviceNotBlocked(deviceId),
@@ -522,6 +536,7 @@ const HomeCheckoutIntentInputSchema = z.object({
   customer_phone: BdPhoneSchema,
   alternative_phone: BdPhoneSchema.optional().nullable(),
   customer_address: z.string().min(1).max(1000),
+  customer_email: OptionalEmailSchema.optional(),
   delivery_fee: z.number().min(0).max(10000),
   seed_items: z.array(ItemSchema).min(1).max(100),
   notes: z.string().max(2000).optional().nullable(),
@@ -533,7 +548,7 @@ const HomeCheckoutIntentInputSchema = z.object({
 export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
   .inputValidator((input) => HomeCheckoutIntentInputSchema.parse(input))
   .handler(async ({ data }) => {
-    const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
+    const clientIp = getClientIp();
     const deviceId = getOrderDeviceId();
     const requestedFreebies = data.seed_items.filter((item) => item.is_freebie === true);
     const requestedFreebieCount = requestedFreebies.reduce((sum, item) => sum + item.quantity, 0);
@@ -613,7 +628,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
 
 export const placeOrder = createServerFn({ method: "POST" }).inputValidator((input: Input) => InputSchema.parse(input)).handler(async ({ data }) => {
   const customerPhone = data.customer_phone;
-  const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
+  const clientIp = getClientIp();
   const deviceId = getOrderDeviceId();
 
   // Resolve the landing delivery rule, fraud checks and seed-combo editor
@@ -777,7 +792,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
   const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
   const tracking = buildOrderTrackingPayloads({
     orderId, value: total, items: orderItems, phone: customerPhone,
-    customerName: data.customer_name, city: data.district ?? data.thana ?? null,
+    customerName: data.customer_name, city: data.district ?? data.thana ?? null, email: data.customer_email ?? null,
     marketingSource, sourceUrl: data.source_url ?? getRequestHeader("referer") ?? null,
     clientIp, userAgent: getRequestHeader("user-agent") ?? null,
     fbp: data.fbp ?? null, fbc: data.fbc ?? null, deviceId,
@@ -796,7 +811,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
 
 export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidator((input) => LandingOrderInputSchema.parse(input)).handler(async ({ data }) => {
   const customerPhone = data.customer_phone;
-  const clientIp = getRequestIP({ xForwardedFor: true }) ?? null;
+  const clientIp = getClientIp();
   const deviceId = getOrderDeviceId();
   // Fraud checks and the landing-offer lookup are independent; overlap their
   // database round trips without weakening either validation.

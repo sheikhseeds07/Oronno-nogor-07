@@ -1,6 +1,6 @@
 import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
-import { getRequestIP } from "@tanstack/react-start/server";
+import { getClientIp, normalizeIp } from "@/lib/client-ip.server";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 
 export const Route = createFileRoute("/api/public/incomplete")({
@@ -10,7 +10,7 @@ export const Route = createFileRoute("/api/public/incomplete")({
         try {
           const body = await request.json();
           const phone = String(body?.phone ?? "");
-          const ip = getRequestIP({ xForwardedFor: true }) ?? String(body?.ip ?? "");
+          const ip = getClientIp() ?? normalizeIp(typeof body?.ip === "string" ? body.ip : null) ?? "";
           const items = Array.isArray(body?.items) ? body.items.slice(0, 50) : [];
           if (!/^01[3-9][0-9]{8}$/.test(phone) || !items.length) {
             return Response.json({ ok: false }, { status: 400 });

@@ -1,6 +1,7 @@
 import { logger } from "@/lib/logger";
 import { createFileRoute } from "@tanstack/react-router";
-import { getRequestHeader, getRequestIP } from "@tanstack/react-start/server";
+import { getRequestHeader } from "@tanstack/react-start/server";
+import { getClientIp } from "@/lib/client-ip.server";
 import { z } from "zod";
 import { getCapiStatus, sendServerEvent } from "@/lib/facebook-capi.server";
 
@@ -56,7 +57,7 @@ export const Route = createFileRoute("/api/public/fb-capi")({
             event_source_url: event.event_source_url,
             user_data: event.user_data,
             custom_data: event.custom_data,
-            clientIp: getRequestIP({ xForwardedFor: true }) ?? null,
+            clientIp: getClientIp(),
             userAgent: getRequestHeader("user-agent") ?? null,
             fbp: event.fbp || readCookie(cookieHeader, "_fbp"),
             fbc: event.fbc || readCookie(cookieHeader, "_fbc") || fbcFromUrl(event.event_source_url),
