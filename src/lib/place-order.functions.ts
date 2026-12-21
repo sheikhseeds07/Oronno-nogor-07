@@ -4,7 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
-import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE } from "@/lib/order-block";
+import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE, COURIER_GUARD_CODE, COURIER_GUARD_MESSAGE } from "@/lib/order-block";
 
 
 const PHONE_RE = /^01[3-9][0-9]{8}$/;
@@ -40,6 +40,127 @@ async function assertCustomerNotBlocked(phone: string, deviceId: string | null) 
   if (phoneResult.error || deviceResult.error) throw new Error("অর্ডার ব্লক স্ট্যাটাস যাচাই করা যায়নি");
   if (phoneResult.data === true || deviceResult.data === true) {
     throw new Error(`${BLOCKED_ORDER_CODE}: ${BLOCKED_ORDER_MESSAGE}`);
+  }
+}
+
+
+// --- Courier history guard (Hoorin) ---
+// Binary rule, admin-configured in Order Security settings: when the phone has
+// at least `courier_guard_min_parcels` parcels and its delivered ratio is below
+// `courier_guard_success_percent`, the order is not accepted. The attempt is
+// saved as an incomplete lead (team can call) and no Purchase event fires.
+// New customers (no history) always pass. Any lookup failure fails open so a
+// Hoorin outage never blocks legitimate orders.
+type CourierOverall = { total: number; success: number };
+
+function parseCourierOverall(payload: unknown): CourierOverall {
+  const found = new Map<string, { total: number; success: number }>();
+  const num = (v: unknown) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
+  const norm = (k: string) => k.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const totalKeys = new Set(["totalparcels","totaldelivery","totalparcel","total","totalparcelscount","totalorders","parcelcount","ordercount","allparcels"]);
+  const successKeys = new Set(["deliveredparcels","successfuldelivery","successparcel","success","delivered","deliveredparcel","totaldelivered","deliveredcount","deliveredorders","successfulorders","successcount"]);
+  const skip = new Set(["data","summary","summaries","courierdata","couriers","courier","root","total","totals","overall","meta","result","response","payload","info","status","message","report","reports","details"]);
+  const visit = (key: string, value: unknown, depth: number) => {
+    if (!value || typeof value !== "object" || depth > 8) return;
+    if (Array.isArray(value)) { for (const e of value) visit(key, e, depth + 1); return; }
+    const row = value as Record<string, unknown>;
+    const nested = [row.summary, row.stats, row.data, row.result].filter((i): i is Record<string, unknown> => !!i && typeof i === "object" && !Array.isArray(i));
+    const sources = [row, ...nested];
+    const read = (aliases: Set<string>) => {
+      for (const src of sources) for (const [k, v] of Object.entries(src)) {
+        if (aliases.has(norm(k)) && v !== null && v !== undefined && v !== "") return num(v);
+      }
+      return 0;
+    };
+    const total = read(totalKeys);
+    const success = read(successKeys);
+    const hasCounts = sources.some((src) => Object.keys(src).some((k) => totalKeys.has(norm(k)) || successKeys.has(norm(k))));
+    let rawName = "";
+    for (const src of sources) {
+      const hit = Object.entries(src).find(([k, v]) => ["name","courier","couriername","provider","carrier","service","title"].includes(norm(k)) && typeof v === "string" && v.trim());
+      if (hit) { rawName = String(hit[1]).trim(); break; }
+    }
+    if (!rawName && !skip.has(norm(key)) && key !== "root") rawName = key;
+    if (hasCounts && rawName && !skip.has(norm(rawName)) && (total > 0 || success > 0)) {
+      const id = norm(rawName);
+      const prev = found.get(id);
+      if (!prev || total > prev.total) found.set(id, { total, success });
+    }
+    for (const [k, v] of Object.entries(row)) if (v && typeof v === "object") visit(k, v, depth + 1);
+  };
+  visit("root", payload, 0);
+  let total = 0, success = 0;
+  for (const s of found.values()) { total += s.total; success += s.success; }
+  return { total, success };
+}
+
+async function fetchCourierOverall(phone: string): Promise<CourierOverall | null> {
+  const admin = supabaseAdmin as any;
+  // Fresh persistent cache first (same table the admin bridge maintains).
+  try {
+    const { data: cached } = await admin.from("courier_history_cache")
+      .select("configured,stats,error,expires_at").eq("phone", phone).maybeSingle();
+    if (cached?.configured && !cached.error && cached.expires_at && new Date(cached.expires_at).getTime() > Date.now()) {
+      const stats = Array.isArray(cached.stats) ? cached.stats : [];
+      const overallRow = stats.find((r: any) => String(r?.name).toLowerCase() === "overall");
+      if (overallRow) return { total: Number(overallRow.total) || 0, success: Number(overallRow.success) || 0 };
+      return stats.reduce((acc: CourierOverall, r: any) => ({ total: acc.total + (Number(r?.total) || 0), success: acc.success + (Number(r?.success) || 0) }), { total: 0, success: 0 });
+    }
+  } catch { /* fall through to live lookup */ }
+  const { data: integration } = await admin.from("integrations").select("config,is_active").eq("name", "all_api_hoorin").maybeSingle();
+  const cfg = (integration?.config ?? {}) as Record<string, unknown>;
+  const apiKey = String(cfg.api_key ?? "").trim();
+  if (!integration?.is_active || !apiKey) return null;
+  const rawEndpoint = String(cfg.endpoint ?? "").trim();
+  const endpoint = (!rawEndpoint || /dash\.hoorin\.com/i.test(rawEndpoint) || !/\/v1\/search/i.test(rawEndpoint))
+    ? "https://plugin.hoorin.com/courier/api/v1/search" : rawEndpoint;
+  const url = `${endpoint}?apiKey=${encodeURIComponent(apiKey)}&searchTerm=${encodeURIComponent(phone)}&view=full&cache=off`;
+  const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4000) });
+  if (!res.ok) return null;
+  const payload = await res.json().catch(() => null);
+  if (!payload) return null;
+  return parseCourierOverall(payload);
+}
+
+async function assertCourierGuard(input: {
+  phone: string; name?: string | null; address?: string | null;
+  deliveryFee: number; items: Array<Record<string, unknown>>;
+  notes?: string | null; sourceUrl?: string | null; marketingSource?: string;
+}) {
+  try {
+    const { data: rows } = await supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10);
+    const settings = (Array.isArray(rows) ? rows : []).reduce(
+      (merged, row) => ({ ...merged, ...((row?.settings ?? {}) as Record<string, unknown>) }), {} as Record<string, unknown>);
+    if (settings.courier_guard_enabled === false) return;
+    const thresholdRaw = Number(settings.courier_guard_success_percent ?? 60);
+    const threshold = Number.isFinite(thresholdRaw) ? Math.max(0, Math.min(100, thresholdRaw)) : 60;
+    const minRaw = Number(settings.courier_guard_min_parcels ?? 3);
+    const minParcels = Number.isFinite(minRaw) ? Math.max(1, Math.floor(minRaw)) : 3;
+    if (threshold <= 0) return;
+    const overall = await fetchCourierOverall(input.phone);
+    if (!overall || overall.total < minParcels) return; // new / low-history customer passes
+    const ratio = overall.total > 0 ? (overall.success / overall.total) * 100 : 100;
+    if (ratio >= threshold) return;
+    // Blocked: keep as incomplete lead for a call, never create order/Purchase.
+    const subtotal = input.items.reduce((sum, item) => sum + (item.is_freebie ? 0 : Number(item.price ?? 0) * Number(item.quantity ?? 1)), 0);
+    await supabaseAdmin.rpc("upsert_incomplete_checkout", {
+      p_phone: input.phone,
+      p_ip: getRequestIP({ xForwardedFor: true }) ?? null,
+      p_customer_name: input.name ?? null,
+      p_customer_address: input.address ?? null,
+      p_delivery_zone: null,
+      p_delivery_fee: input.deliveryFee,
+      p_subtotal: subtotal,
+      p_total: subtotal + input.deliveryFee,
+      p_note: input.notes ?? null,
+      p_items: input.items,
+      p_marketing_source: resolveMarketingSource(input.marketingSource as never, input.sourceUrl),
+      p_source_url: input.sourceUrl ?? null,
+    } as never).then(() => undefined, () => undefined);
+    throw new Error(`${COURIER_GUARD_CODE}: ${COURIER_GUARD_MESSAGE}`);
+  } catch (err) {
+    if (err instanceof Error && err.message.includes(COURIER_GUARD_CODE)) throw err;
+    logger.warn("[courierGuard] lookup failed, allowing order:", err instanceof Error ? err.message : String(err));
   }
 }
 
@@ -308,6 +429,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
       assertCustomerDeviceNotBlocked(deviceId),
       resolveSeedcombo48Items(data.seed_items, data.source_url),
     ]);
+    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
     const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
       p_checkout_session_id: data.checkout_session_id,
       p_customer_name: data.customer_name,
@@ -433,6 +555,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
         throw new Error("ন্যূনতম ৳" + minimum + " টাকার পণ্য কিনতে হবে। আপনার বর্তমান মোট ৳" + subtotal + " — আরও ৳" + (minimum - subtotal) + " টাকার পণ্য যোগ করুন।");
       }
     }
+    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
     if (settings.home_nutrimix_popup_enabled !== true) throw new Error("NUTRIMIX অফারটি বর্তমানে চালু নেই");
     const name = String(settings.home_nutrimix_product_name || 'NUTRIMIX - "অনুখাদ্য" 200 GM').trim();
     const price = Number(settings.home_nutrimix_product_price ?? 200);
@@ -479,6 +602,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     landingLookup,
     resolveSeedcombo48Items(data.items, sourceUrl),
   ]);
+  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: resolvedItems as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
 
   let effectiveDeliveryFee = data.delivery_fee;
   if (!landingResult.error && landingResult.data) {
@@ -699,6 +823,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
 
   const items = [{ id: offer.id, name: offer.name, price: offer.price, quantity: requested.quantity }];
   const sourceUrl = data.source_url ?? getRequestHeader("referer") ?? null;
+  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: offer.deliveryFee, items: items as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
   const { data: intentId, error: intentError } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
     p_checkout_session_id: crypto.randomUUID(),
     p_customer_name: data.customer_name.trim(),
