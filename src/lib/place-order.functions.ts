@@ -52,7 +52,7 @@ async function assertCustomerNotBlocked(phone: string, deviceId: string | null) 
 // saved as an incomplete lead (team can call) and no Purchase event fires.
 // New customers (no history) always pass. Any lookup failure fails open so a
 // Hoorin outage never blocks legitimate orders.
-type CourierOverall = { total: number; success: number };
+type CourierOverall = { total: number; success: number; cancelled: number };
 
 function parseCourierOverall(payload: unknown): CourierOverall {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return { total: 0, success: 0 };
@@ -62,6 +62,7 @@ function parseCourierOverall(payload: unknown): CourierOverall {
     "totalparcels","totaldelivery","totalparcel","total","totalparcelcount","totalparcelscount",
     "totalorders","parcelcount","ordercount","totalcount","allparcels",
   ]);
+  const cancelledKeys = new Set(["canceledparcels","canceleddelivery","cancelledparcels","cancelledparcel","cancelledparcelscount","canceledparcel","cancelled","canceled","cancel","totalcancelled","cancelledcount","cancelledorders","canceledorders","cancelcount"]);
   const successKeys = new Set([
     "deliveredparcels","successfuldelivery","successparcel","success","delivered","deliveredparcel",
     "totaldelivered","deliveredcount","deliveredorders","successfulorders","successcount","completed","completedorders",
@@ -116,7 +117,7 @@ function parseCourierOverall(payload: unknown): CourierOverall {
   visit("root",payload,0);
   let total = 0, success = 0;
   for (const stat of found.values()) { total += stat.total; success += stat.success; }
-  return { total, success };
+  return { total, success, cancelled };
 }
 
 async function fetchCourierOverall(phone: string): Promise<CourierOverall | null> {
@@ -132,15 +133,15 @@ async function fetchCourierOverall(phone: string): Promise<CourierOverall | null
       "x-courier-guard-token": internalToken,
     },
     body: JSON.stringify({ phone }),
-    signal: AbortSignal.timeout(9000),
+    signal: AbortSignal.timeout(4500),
   });
   if (!response.ok) return null;
   const result = await response.json().catch(() => null) as {
     configured?: boolean; error?: string | null;
-    overall?: { total?: number; success?: number };
+    overall?: { total?: number; success?: number; cancelled?: number };
   } | null;
   if (!result?.configured || result.error || !result.overall) return null;
-  return { total: Number(result.overall.total) || 0, success: Number(result.overall.success) || 0 };
+  return { total: Number(result.overall.total) || 0, success: Number(result.overall.success) || 0, cancelled: Number(result.overall.cancelled) || 0 };
 }
 
 async function assertCourierGuard(input: {
@@ -149,19 +150,26 @@ async function assertCourierGuard(input: {
   notes?: string | null; sourceUrl?: string | null; marketingSource?: string;
 }) {
   try {
-    const { data: rows } = await supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10);
-    const settings = (Array.isArray(rows) ? rows : []).reduce(
+    const [settingsResult, overall] = await Promise.all([
+      supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10),
+      fetchCourierOverall(input.phone),
+    ]);
+    const settings = (Array.isArray(settingsResult.data) ? settingsResult.data : []).reduce(
       (merged, row) => ({ ...merged, ...((row?.settings ?? {}) as Record<string, unknown>) }), {} as Record<string, unknown>);
-    if (settings.courier_guard_enabled === false) return;
+    if (settings.courier_guard_enabled === false || !overall) return;
     const thresholdRaw = Number(settings.courier_guard_success_percent ?? 60);
     const threshold = Number.isFinite(thresholdRaw) ? Math.max(0, Math.min(100, thresholdRaw)) : 60;
     const minRaw = Number(settings.courier_guard_min_parcels ?? 5);
     const minParcels = Number.isFinite(minRaw) ? Math.max(1, Math.floor(minRaw)) : 5;
-    if (threshold <= 0) return;
-    const overall = await fetchCourierOverall(input.phone);
-    if (!overall || overall.total < minParcels) return; // new / low-history customer passes
-    const ratio = overall.total > 0 ? (overall.success / overall.total) * 100 : 100;
-    if (ratio >= threshold) return;
+    const allCancelled = overall.total > 0 && overall.cancelled >= overall.total && overall.success === 0;
+    const blockAll3 = settings.courier_guard_block_all_cancelled_3 !== false;
+    const blockAll4 = settings.courier_guard_block_all_cancelled_4 !== false;
+    const smallHistoryBlock = (overall.total === 3 && blockAll3) || (overall.total === 4 && blockAll4);
+    if (!(allCancelled && smallHistoryBlock)) {
+      if (overall.total < minParcels || threshold <= 0) return;
+      const ratio = (overall.success / overall.total) * 100;
+      if (ratio >= threshold) return;
+    }
     // Blocked: keep as incomplete lead for a call, never create order/Purchase.
     const subtotal = input.items.reduce((sum, item) => sum + (item.is_freebie ? 0 : Number(item.price ?? 0) * Number(item.quantity ?? 1)), 0);
     await supabaseAdmin.rpc("upsert_incomplete_checkout", {
