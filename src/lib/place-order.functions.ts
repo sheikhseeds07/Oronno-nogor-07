@@ -4,6 +4,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeader, getRequestIP, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
+import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
 import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE, COURIER_GUARD_CODE, COURIER_GUARD_MESSAGE } from "@/lib/order-block";
 
 
@@ -119,31 +120,27 @@ function parseCourierOverall(payload: unknown): CourierOverall {
 }
 
 async function fetchCourierOverall(phone: string): Promise<CourierOverall | null> {
-  const admin = supabaseAdmin as any;
-  // Fresh persistent cache first (same table the admin bridge maintains).
-  try {
-    const { data: cached } = await admin.from("courier_history_cache")
-      .select("configured,stats,error,expires_at").eq("phone", phone).maybeSingle();
-    if (cached?.configured && !cached.error && cached.expires_at && new Date(cached.expires_at).getTime() > Date.now()) {
-      const stats = Array.isArray(cached.stats) ? cached.stats : [];
-      const overallRow = stats.find((r: any) => String(r?.name).toLowerCase() === "overall");
-      if (overallRow) return { total: Number(overallRow.total) || 0, success: Number(overallRow.success) || 0 };
-      return stats.reduce((acc: CourierOverall, r: any) => ({ total: acc.total + (Number(r?.total) || 0), success: acc.success + (Number(r?.success) || 0) }), { total: 0, success: 0 });
-    }
-  } catch { /* fall through to live lookup */ }
-  const { data: integration } = await admin.from("integrations").select("config,is_active").eq("name", "all_api_hoorin").maybeSingle();
-  const cfg = (integration?.config ?? {}) as Record<string, unknown>;
-  const apiKey = String(cfg.api_key ?? "").trim();
-  if (!integration?.is_active || !apiKey) return null;
-  const rawEndpoint = String(cfg.endpoint ?? "").trim();
-  const endpoint = (!rawEndpoint || /dash\.hoorin\.com/i.test(rawEndpoint) || !/\/v1\/search/i.test(rawEndpoint))
-    ? "https://plugin.hoorin.com/courier/api/v1/search" : rawEndpoint;
-  const url = `${endpoint}?apiKey=${encodeURIComponent(apiKey)}&searchTerm=${encodeURIComponent(phone)}&view=full&cache=off`;
-  const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(4000) });
-  if (!res.ok) return null;
-  const payload = await res.json().catch(() => null);
-  if (!payload) return null;
-  return parseCourierOverall(payload);
+  // The checkout's publishable key cannot read RLS-protected courier tables.
+  // Delegate lookup to the service-role Edge Function using a dedicated secret.
+  const internalToken = String(process.env.LANDING_PURCHASE_DISPATCH_SECRET ?? "").trim();
+  if (!internalToken) return null;
+  const response = await fetch(`${LIVE_DATABASE_URL}/functions/v1/courier-history-bridge`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: LIVE_DATABASE_KEY,
+      "x-courier-guard-token": internalToken,
+    },
+    body: JSON.stringify({ phone }),
+    signal: AbortSignal.timeout(9000),
+  });
+  if (!response.ok) return null;
+  const result = await response.json().catch(() => null) as {
+    configured?: boolean; error?: string | null;
+    overall?: { total?: number; success?: number };
+  } | null;
+  if (!result?.configured || result.error || !result.overall) return null;
+  return { total: Number(result.overall.total) || 0, success: Number(result.overall.success) || 0 };
 }
 
 async function assertCourierGuard(input: {
@@ -158,8 +155,8 @@ async function assertCourierGuard(input: {
     if (settings.courier_guard_enabled === false) return;
     const thresholdRaw = Number(settings.courier_guard_success_percent ?? 60);
     const threshold = Number.isFinite(thresholdRaw) ? Math.max(0, Math.min(100, thresholdRaw)) : 60;
-    const minRaw = Number(settings.courier_guard_min_parcels ?? 3);
-    const minParcels = Number.isFinite(minRaw) ? Math.max(1, Math.floor(minRaw)) : 3;
+    const minRaw = Number(settings.courier_guard_min_parcels ?? 5);
+    const minParcels = Number.isFinite(minRaw) ? Math.max(1, Math.floor(minRaw)) : 5;
     if (threshold <= 0) return;
     const overall = await fetchCourierOverall(input.phone);
     if (!overall || overall.total < minParcels) return; // new / low-history customer passes

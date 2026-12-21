@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.order-attribution]
 verify_jwt = false
+
+[functions.courier-history-bridge]
+verify_jwt = false

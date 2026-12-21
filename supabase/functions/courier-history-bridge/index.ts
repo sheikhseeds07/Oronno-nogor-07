@@ -303,15 +303,38 @@ async function fetchHoorin(admin: ReturnType<typeof createClient>, phone: string
   return { configured: true, stats: [], error: lastError };
 }
 
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let index = 0; index < a.length; index += 1) difference |= a.charCodeAt(index) ^ b.charCodeAt(index);
+  return difference === 0;
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceKey) return json({ error: "Server configuration missing" }, 500);
-  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\\s+/i, "").trim();
   const internalWorkerToken = req.headers.get("x-crisal-worker-token") || "";
+  const courierGuardToken = req.headers.get("x-courier-guard-token") || "";
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  if (internalWorkerToken) {
+
+  if (courierGuardToken) {
+    const { data: secretRow, error: secretError } = await admin.from("system_job_secrets")
+      .select("secret").eq("name", "landing_purchase_dispatch").maybeSingle();
+    const stored = String(secretRow?.secret ?? "");
+    const expectedHash = stored.startsWith("sha256:") ? stored.slice(7) : "";
+    const suppliedHash = await sha256Hex(courierGuardToken);
+    if (secretError || !expectedHash || !constantTimeEqual(suppliedHash, expectedHash)) {
+      return json({ error: "Unauthorized" }, 403);
+    }
+  } else if (internalWorkerToken) {
     const { data: config, error: configError } = await admin.from("crisal_ai_webhook_config")
       .select("worker_token").eq("id", true).maybeSingle();
     if (configError || !config?.worker_token || internalWorkerToken !== config.worker_token) {
