@@ -59,7 +59,8 @@ function initPixel(pixelId: string) {
 export function FacebookPixel({ eager = true }: Props) {
   useEffect(() => {
     let cancelled = false;
-    let lastPath = "";
+    const runtime0 = window as unknown as Record<string, unknown>;
+    let lastPath = typeof runtime0.__oronnoFbLastPath === "string" ? runtime0.__oronnoFbLastPath : "";
     let cleanup: (() => void) | undefined;
 
     const start = async () => {
@@ -69,6 +70,10 @@ export function FacebookPixel({ eager = true }: Props) {
       runtime.__oronnoFacebookPixelOwner = true;
 
       captureMarketingSource();
+      // Returning visitors: initialise from the cached Pixel ID immediately
+      // instead of waiting on the config request (which delayed PageView).
+      const cachedPixelId = getCachedPixelId();
+      if (cachedPixelId) initPixel(cachedPixelId);
       const pageView = () => {
         // Capture ad/referrer attribution on every SPA navigation before the
         // route can drop query parameters; the first paid touch stays durable.
@@ -76,6 +81,7 @@ export function FacebookPixel({ eager = true }: Props) {
         const path = window.location.pathname + window.location.search;
         if (window.location.pathname.startsWith("/admin") || path === lastPath) return;
         lastPath = path;
+        (window as unknown as Record<string, unknown>).__oronnoFbLastPath = path;
         trackPageView();
       };
 

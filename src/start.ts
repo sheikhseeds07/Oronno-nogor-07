@@ -6,7 +6,7 @@ import { attachSupabaseAuth } from "@/lib/personal-supabase/auth-attacher";
 
 const NO_STORE = "private, no-store";
 const PUBLIC_CACHE = "public, max-age=60, s-maxage=300, stale-while-revalidate=600";
-const LANDING_CACHE = "public, max-age=0, must-revalidate, s-maxage=10, stale-while-revalidate=0, stale-if-error=300";
+const LANDING_CACHE = "public, max-age=0, must-revalidate, s-maxage=60, stale-while-revalidate=600, stale-if-error=86400";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -41,7 +41,7 @@ const dynamicCacheMiddleware = createMiddleware().server(async ({ request, next 
   // /media validates the Supabase Storage bucket itself and sets the correct
   // cache headers. Let those headers reach Cloudflare unchanged so the /media
   // Cache Rule can actually cache public image responses at the edge.
-  if (pathname === "/media" || pathname === "/api/public/pg") {
+  if (pathname === "/media" || pathname === "/api/public/pg" || pathname === "/api/public/fb-pixel") {
     return result;
   }
 
