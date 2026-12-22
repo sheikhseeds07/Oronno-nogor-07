@@ -134,7 +134,10 @@ async function flushCapiRetryQueue() {
     const now = Date.now();
     const queue = readCapiRetryQueue().filter((x) => now - x.createdAt < CAPI_RETRY_TTL && x.attempts < 12);
     const pending: CapiRetryItem[] = [];
+    const processedIds = new Set<string>();
     for (let i = 0; i < queue.length; i++) {
+      const eventId = String(queue[i].body.event.event_id);
+      processedIds.add(eventId);
       const item = queue[i];
       if (item.nextAt > Date.now()) { pending.push(item); continue; }
       try {
@@ -153,9 +156,12 @@ async function flushCapiRetryQueue() {
         }
       }
     }
-    writeCapiRetryQueue(pending);
-    if (pending.length) {
-      const next = Math.max(1000, Math.min(...pending.map((x) => Math.max(0, x.nextAt - Date.now()))));
+    // Merge events added while this flush was in flight; never overwrite a newer enqueue.
+    const newlyQueued = readCapiRetryQueue().filter((x) => !processedIds.has(String(x.body.event.event_id)));
+    const merged = [...pending, ...newlyQueued].slice(-CAPI_RETRY_MAX);
+    writeCapiRetryQueue(merged);
+    if (merged.length) {
+      const next = Math.max(1000, Math.min(...merged.map((x) => Math.max(0, x.nextAt - Date.now()))));
       scheduleCapiRetry(next);
     }
   } finally { capiRetryRunning = false; }
