@@ -64,9 +64,9 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
     const paidMedium = /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium);
     if (params.get("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
     if (params.get("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
-    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
+    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
     const host = url.hostname.toLowerCase();
-    // Non-paid platform referrals are grouped into Direct by source policy.
+    // Unpaid search and social referrals are Organic, not Direct.
     if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
     if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
   } catch { /* Ignore malformed URLs. */ }
@@ -166,10 +166,25 @@ export function captureMarketingSource(): MarketingSource {
     if (typeof window !== "undefined") writeCookie(ATTRIBUTION_URL_COOKIE, isMetaTestSession() ? addMetaTestMarker(window.location.href) : window.location.href, 7);
     return "direct";
   }
-  if (saved === "organic") {
-    writeCookie(MARKETING_SOURCE_COOKIE, "direct", 7);
-    return "direct";
+  // Recover a recent Facebook click captured in this same browser session,
+  // even if SPA navigation reached checkout before the source URL was persisted.
+  if (sameSession && saved === "direct") {
+    const fbc = ensureFbc();
+    const parts = fbc?.split(".");
+    const clickTime = parts?.length === 4 ? Number(parts[2]) : NaN;
+    const clickId = parts?.length === 4 ? parts[3] : "";
+    if (clickId && Number.isFinite(clickTime) && Date.now() - clickTime >= 0 && Date.now() - clickTime <= 7 * 24 * 60 * 60 * 1000) {
+      const savedUrl = readCookie(ATTRIBUTION_URL_COOKIE);
+      try {
+        const attributionUrl = new URL(isOwnTrackingUrl(savedUrl) ? savedUrl as string : window.location.href);
+        attributionUrl.searchParams.set("fbclid", clickId);
+        writeCookie(MARKETING_SOURCE_COOKIE, "facebook_ads", 7);
+        writeCookie(ATTRIBUTION_URL_COOKIE, attributionUrl.toString(), 7);
+        return "facebook_ads";
+      } catch { /* Keep Direct if the URL cannot be safely recovered. */ }
+    }
   }
+  if (saved === "organic") return "organic";
   if (saved && ["facebook_ads", "tiktok_ads", "direct"].includes(saved)) return saved;
   return "direct";
 }
