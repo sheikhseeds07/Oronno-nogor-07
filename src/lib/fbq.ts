@@ -304,6 +304,7 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   // Meta Purchase requires both the server-confirmed source and fresh click
   // evidence. TikTok Purchase remains exclusive to the TikTok bridge.
   const sendToMeta = event !== "Purchase"
+    || isMetaTestSession()
     || (purchaseSource === "facebook_ads" && hasVerifiedFacebookAdClick());
   const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
   if (event === "Purchase" && !sendToMeta && !sendToTikTok) return "";
