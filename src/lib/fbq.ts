@@ -97,26 +97,101 @@ function getStableExternalId(): string | null {
   } catch { return null; }
 }
 
+type CapiRetryItem = {
+  body: { event: Record<string, unknown> };
+  attempts: number;
+  createdAt: number;
+  nextAt: number;
+};
+const CAPI_RETRY_KEY = "oronno_meta_capi_retry_v1";
+const CAPI_RETRY_MAX = 250;
+const CAPI_RETRY_TTL = 7 * 24 * 60 * 60 * 1000;
+let capiRetryRunning = false;
+let capiRetryTimer: number | null = null;
+
+function readCapiRetryQueue(): CapiRetryItem[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const value = JSON.parse(localStorage.getItem(CAPI_RETRY_KEY) ?? "[]");
+    return Array.isArray(value) ? value.filter((x) => x && x.body?.event?.event_id && Number.isFinite(x.createdAt) && Number.isFinite(x.nextAt)).slice(-CAPI_RETRY_MAX) : [];
+  } catch { return []; }
+}
+function writeCapiRetryQueue(queue: CapiRetryItem[]) {
+  if (typeof window === "undefined") return;
+  try { localStorage.setItem(CAPI_RETRY_KEY, JSON.stringify(queue.slice(-CAPI_RETRY_MAX))); } catch { /* storage may be unavailable */ }
+}
+function scheduleCapiRetry(delay = 1000) {
+  if (typeof window === "undefined" || capiRetryTimer !== null) return;
+  capiRetryTimer = window.setTimeout(() => {
+    capiRetryTimer = null;
+    void flushCapiRetryQueue();
+  }, delay);
+}
+async function flushCapiRetryQueue() {
+  if (typeof window === "undefined" || capiRetryRunning || !mirrorEnabled || isPixelTrackingBlocked()) return;
+  capiRetryRunning = true;
+  try {
+    const now = Date.now();
+    const queue = readCapiRetryQueue().filter((x) => now - x.createdAt < CAPI_RETRY_TTL && x.attempts < 12);
+    const pending: CapiRetryItem[] = [];
+    const processedIds = new Set<string>();
+    for (let i = 0; i < queue.length; i++) {
+      const eventId = String(queue[i].body.event.event_id);
+      processedIds.add(eventId);
+      const item = queue[i];
+      if (item.nextAt > Date.now()) { pending.push(item); continue; }
+      try {
+        const response = await fetch("/api/public/fb-capi", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          keepalive: true,
+          body: JSON.stringify(item.body),
+        });
+        if (!response.ok) throw new Error(`CAPI HTTP ${response.status}`);
+      } catch {
+        const attempts = item.attempts + 1;
+        if (attempts < 12 && Date.now() - item.createdAt < CAPI_RETRY_TTL) {
+          const delay = Math.min(30 * 60 * 1000, 5000 * 2 ** Math.min(attempts - 1, 9));
+          pending.push({ ...item, attempts, nextAt: Date.now() + delay });
+        }
+      }
+    }
+    // Merge events added while this flush was in flight; never overwrite a newer enqueue.
+    const newlyQueued = readCapiRetryQueue().filter((x) => !processedIds.has(String(x.body.event.event_id)));
+    const merged = [...pending, ...newlyQueued].slice(-CAPI_RETRY_MAX);
+    writeCapiRetryQueue(merged);
+    if (merged.length) {
+      const next = Math.max(1000, Math.min(...merged.map((x) => Math.max(0, x.nextAt - Date.now()))));
+      scheduleCapiRetry(next);
+    }
+  } finally { capiRetryRunning = false; }
+}
 function mirrorToCapi(item: QueuedEvent) {
   if (!mirrorEnabled || typeof window === "undefined" || item.event === "Purchase" || isPixelTrackingBlocked()) return;
   const ctx = getFbContext();
-  void fetch("/api/public/fb-capi", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    keepalive: true,
-    body: JSON.stringify({
-      event: {
-        event_name: item.event,
-        event_id: item.eventID,
-        event_time: Math.floor(Date.now() / 1000),
-        event_source_url: ctx.source_url ?? window.location.href,
-        custom_data: item.params ?? {},
-        fbp: ctx.fbp,
-        fbc: ctx.fbc,
-        external_id: getStableExternalId(),
-      },
-    }),
-  }).catch(() => undefined);
+  const body = { event: {
+    event_name: item.event,
+    event_id: item.eventID,
+    event_time: Math.floor(Date.now() / 1000),
+    event_source_url: ctx.source_url ?? window.location.href,
+    custom_data: item.params ?? {},
+    fbp: ctx.fbp,
+    fbc: ctx.fbc,
+    external_id: getStableExternalId(),
+  }};
+  const queue = readCapiRetryQueue();
+  if (!queue.some((x) => x.body.event.event_id === item.eventID)) {
+    queue.push({ body, attempts: 0, createdAt: Date.now(), nextAt: Date.now() });
+    writeCapiRetryQueue(queue);
+  }
+  void flushCapiRetryQueue();
+}
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => void flushCapiRetryQueue());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") void flushCapiRetryQueue();
+  });
+  scheduleCapiRetry(1500);
 }
 
 function sendBrowser(item: QueuedEvent, fbq: Fbq) {
