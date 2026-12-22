@@ -233,7 +233,7 @@ const LandingOrderInputSchema = InputSchema.extend({ landing_slug: z.string().mi
 
 type OrderMarketingSource = "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown";
 
-function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" | "tiktok_ads" | "direct" | null {
+function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" | "tiktok_ads" | "organic" | "direct" | null {
   if (!rawUrl) return null;
   try {
     const url = new URL(rawUrl);
@@ -243,7 +243,7 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
     const paidMedium = /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium);
     if (params.get("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
     if (params.get("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
-    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
+    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
     const host = url.hostname.toLowerCase();
     if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
     if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
