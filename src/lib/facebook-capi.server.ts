@@ -184,6 +184,7 @@ export type ServerEventPayload = {
   fbp?: string | null;
   fbc?: string | null;
   externalId?: string | null;
+  testMode?: boolean;
 };
 
 function buildUserData(payload: ServerEventPayload) {
@@ -214,6 +215,7 @@ export async function sendServerEvent(payload: ServerEventPayload): Promise<{ ok
       user_data: buildUserData(payload),
       ...(payload.custom_data ? { custom_data: payload.custom_data } : {}),
     }],
+    ...(payload.testMode && payload.event_name === "AddToCart" ? { test_mode: true } : {}),
   };
 
   try {
