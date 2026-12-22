@@ -290,9 +290,27 @@ function buildOrderTrackingPayloads(input: {
   const e164 = digits.startsWith("880") ? digits : digits.replace(/^0/, "880");
   const nameParts = input.customerName.trim().split(/\s+/).filter(Boolean);
   const contents = input.items.map(item => ({ id: String(item.id), quantity: item.quantity, item_price: Number(item.price) }));
-  // Every web order gets a server CAPI Purchase (no marketing-source gate);
-  // event_id = order UUID deduplicates against the browser Purchase.
-  const metaBody = trackingBlocked ? null : {
+  // Server CAPI Purchase is prepared only when this order has verifiable
+  // Facebook paid-click evidence; a marketing_source label alone is insufficient.
+  const verifiedFacebookClick = (() => {
+    if (input.marketingSource !== "facebook_ads" || !sourceUrl) return false;
+    try {
+      const url = new URL(sourceUrl);
+      const fbclid = url.searchParams.get("fbclid");
+      if (fbclid && input.fbc) {
+        const match = input.fbc.match(/^fb\\.1\\.(\\d{10,13})\\.(.+)$/);
+        if (match && match[2] === fbclid) {
+          const age = Date.now() - Number(match[1]);
+          if (age >= 0 && age <= 7 * 24 * 60 * 60 * 1000) return true;
+        }
+      }
+      const utm = (url.searchParams.get("utm_source") || "").toLowerCase();
+      const medium = (url.searchParams.get("utm_medium") || "").toLowerCase();
+      return /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium)
+        && /^(facebook|facebook_ads|meta|meta_ads|instagram|instagram_ads|fb|ig)$/.test(utm);
+    } catch { return false; }
+  })();
+  const metaBody = trackingBlocked || !verifiedFacebookClick ? null : {
     data: [{
       event_name: "Purchase", event_time: Math.floor(Date.now()/1000),
       event_id: input.orderId, action_source: "website",
