@@ -67,8 +67,8 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
     if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
     const host = url.hostname.toLowerCase();
     // Platform referrals without a paid click ID are organic, not paid ads.
-    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
-    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
+    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
+    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
   } catch { /* Ignore malformed URLs. */ }
   return null;
 }
@@ -95,7 +95,7 @@ function isAdminLandingPreview(): boolean {
 }
 
 export function captureMarketingSource(): MarketingSource {
-  if (typeof window === "undefined") return "unknown";
+  if (typeof window === "undefined") return "direct";
   // Orders placed from the admin landing-page preview are internal tests,
   // not customer traffic. Ignore stale ad/referrer cookies for this session.
   if (isAdminLandingPreview()) return "direct";
