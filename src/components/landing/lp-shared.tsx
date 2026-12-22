@@ -99,12 +99,11 @@ export function LpOrderNote({ text = "নিশ্চিন্তে অর্�
 
 export type LpCheckoutValues = { name: string; phone: string; address: string; altPhone?: string; note?: string; email?: string };
 
-export function LpOptionalOrderFields({ altPhone, note, email, onAltPhoneChange, onNoteChange, onEmailChange, themeColor = "#166534", twoColumns = false }: {
-  altPhone: string; note: string; email?: string; onAltPhoneChange: (value: string) => void; onNoteChange: (value: string) => void; onEmailChange?: (value: string) => void; themeColor?: string; twoColumns?: boolean;
+export function LpOptionalOrderFields({ altPhone, note, onAltPhoneChange, onNoteChange, themeColor = "#166534", twoColumns = false }: {
+  altPhone: string; note: string; onAltPhoneChange: (value: string) => void; onNoteChange: (value: string) => void; themeColor?: string; twoColumns?: boolean;
 }) {
   const [noteOpen, setNoteOpen] = useState(Boolean(note));
   const [altPhoneOpen, setAltPhoneOpen] = useState(Boolean(altPhone));
-  const [emailOpen, setEmailOpen] = useState(Boolean(email));
   const toggleClass = "flex w-full items-center gap-2.5 text-left text-xs font-semibold text-slate-700 transition";
   const boxClass = "min-w-0 rounded-xl border border-slate-200 bg-slate-50/60 px-2.5 py-2 transition";
   const fieldClass = "mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium outline-none transition focus:border-emerald-500";
@@ -123,13 +122,6 @@ export function LpOptionalOrderFields({ altPhone, note, email, onAltPhoneChange,
       </button>
       {altPhoneOpen && <input value={altPhone} maxLength={11} inputMode="tel" autoComplete="tel-national" onChange={e => onAltPhoneChange(toAsciiDigits(e.target.value).replace(/[^\d]/g, "").slice(0, 11))} className={fieldClass + " h-10 text-sm"} placeholder="বিকল্প মোবাইল নাম্বার" />}
     </div>
-    {onEmailChange && <div className={boxClass}>
-      <button type="button" aria-pressed={emailOpen} onClick={() => { const next = !emailOpen; setEmailOpen(next); if (!next) onEmailChange(""); }} className={toggleClass} style={{ color: emailOpen ? themeColor : undefined }}>
-        <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border bg-white transition" style={{ borderColor: emailOpen ? themeColor : "#94a3b8", background: emailOpen ? themeColor : "white", color: "white" }}>{emailOpen && <Check className="h-3 w-3" />}</span>
-        <span>ইমেইল যোগ করুন <span className="ml-1 text-[10px] font-medium text-slate-400">(ঐচ্ছিক)</span></span>
-      </button>
-      {emailOpen && <input value={email ?? ""} maxLength={255} type="text" inputMode="email" autoComplete="email" onChange={e => onEmailChange(e.target.value)} className={fieldClass + " h-10 text-sm"} placeholder="example@gmail.com" />}
-    </div>}
   </div>;
 }
 
