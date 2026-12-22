@@ -20,7 +20,7 @@ $$;
 
 create or replace function public.set_landing_intent_tracking(
   p_intent_id uuid, p_fbp text, p_fbc text, p_user_agent text,
-  p_source_url text, p_marketing_source text, p_customer_email text)
+  p_source_url text, p_marketing_source text default null, p_customer_email text default null)
 returns void language plpgsql security definer set search_path = pg_catalog as $fn$
 begin
   update public.landing_checkout_intents
@@ -43,7 +43,7 @@ create or replace function public.create_landing_checkout_intent_with_tracking(
   p_customer_address text, p_delivery_fee numeric, p_seed_items jsonb,
   p_nutrimix_item jsonb, p_notes text, p_client_ip text, p_device_id text,
   p_alternative_phone text, p_fbp text, p_fbc text, p_user_agent text,
-  p_source_url text, p_marketing_source text, p_customer_email text)
+  p_source_url text, p_marketing_source text, p_customer_email text default null)
 returns uuid language plpgsql security definer set search_path = '' as $fn$
 declare v_intent_id uuid;
 begin
