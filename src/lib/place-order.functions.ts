@@ -233,7 +233,7 @@ const LandingOrderInputSchema = InputSchema.extend({ landing_slug: z.string().mi
 
 type OrderMarketingSource = "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown";
 
-function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" | "tiktok_ads" | "organic" | null {
+function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" | "tiktok_ads" | "direct" | null {
   if (!rawUrl) return null;
   try {
     const url = new URL(rawUrl);
@@ -241,28 +241,25 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
     const utm = (params.get("utm_source") || "").trim().toLowerCase();
     const medium = (params.get("utm_medium") || "").trim().toLowerCase();
     const paidMedium = /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium);
-    if (params.has("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
-    if (params.has("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
-    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
+    if (params.get("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
+    if (params.get("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
+    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
     const host = url.hostname.toLowerCase();
-    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
-    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
+    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
+    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
   } catch { /* A missing or invalid URL is not fatal. */ }
   return null;
 }
 
-function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string | null): OrderMarketingSource {
-  // An explicit paid click ID/UTM or a known search/platform referrer overrides stale client attribution.
+function resolveMarketingSource(_inputSource?: string | null, sourceUrl?: string | null): OrderMarketingSource {
+  // The persisted acquisition URL is authoritative; never promote a client-
+  // supplied marketing_source label into paid attribution by itself.
   const fromUrl = classifyMarketingSourceFromUrl(sourceUrl);
   if (fromUrl) return fromUrl;
-  if (inputSource === "facebook_ads" || inputSource === "tiktok_ads" || inputSource === "organic" || inputSource === "direct") return inputSource;
-  // Keep the durable first-visit attribution ahead of platform click-id cookies:
-  // both networks' cookies can coexist after a customer visits multiple ads.
-  const saved = getCookie("_oronno_marketing_source_v2");
-  if (saved === "facebook_ads" || saved === "tiktok_ads" || saved === "organic" || saved === "direct") return saved;
   const refererSource = classifyMarketingSourceFromUrl(getRequestHeader("referer"));
   if (refererSource) return refererSource;
-  return "unknown";
+  // New/ambiguous visits are Direct, never Unknown or a stale paid-cookie hit.
+  return "direct";
 }
 
 const sha256Normalized = (value: string) => createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
@@ -293,9 +290,27 @@ function buildOrderTrackingPayloads(input: {
   const e164 = digits.startsWith("880") ? digits : digits.replace(/^0/, "880");
   const nameParts = input.customerName.trim().split(/\s+/).filter(Boolean);
   const contents = input.items.map(item => ({ id: String(item.id), quantity: item.quantity, item_price: Number(item.price) }));
-  // Every web order gets a server CAPI Purchase (no marketing-source gate);
-  // event_id = order UUID deduplicates against the browser Purchase.
-  const metaBody = trackingBlocked ? null : {
+  // Server CAPI Purchase is prepared only when this order has verifiable
+  // Facebook paid-click evidence; a marketing_source label alone is insufficient.
+  const verifiedFacebookClick = (() => {
+    if (input.marketingSource !== "facebook_ads" || !sourceUrl) return false;
+    try {
+      const url = new URL(sourceUrl);
+      const fbclid = url.searchParams.get("fbclid");
+      if (fbclid && input.fbc) {
+        const match = input.fbc.match(/^fb\.1\.(\d{10,13})\.(.+)$/);
+        if (match && match[2] === fbclid) {
+          const age = Date.now() - Number(match[1]);
+          if (age >= 0 && age <= 7 * 24 * 60 * 60 * 1000) return true;
+        }
+      }
+      const utm = (url.searchParams.get("utm_source") || "").toLowerCase();
+      const medium = (url.searchParams.get("utm_medium") || "").toLowerCase();
+      return /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium)
+        && /^(facebook|facebook_ads|meta|meta_ads|instagram|instagram_ads|fb|ig)$/.test(utm);
+    } catch { return false; }
+  })();
+  const metaBody = trackingBlocked || !verifiedFacebookClick ? null : {
     data: [{
       event_name: "Purchase", event_time: Math.floor(Date.now()/1000),
       event_id: input.orderId, action_source: "website",

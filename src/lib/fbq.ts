@@ -128,6 +128,26 @@ function sendBrowser(item: QueuedEvent, fbq: Fbq) {
   }
 }
 
+function hasVerifiedFacebookAdClick(): boolean {
+  const ctx = getFbContext();
+  if (!ctx.source_url) return false;
+  try {
+    const url = new URL(ctx.source_url);
+    const fbclid = url.searchParams.get("fbclid");
+    if (fbclid && ctx.fbc) {
+      const match = ctx.fbc.match(/^fb\.1\.(\d{10,13})\.(.+)$/);
+      if (match && match[2] === fbclid) {
+        const age = Date.now() - Number(match[1]);
+        if (age >= 0 && age <= 7 * 24 * 60 * 60 * 1000) return true;
+      }
+    }
+    const utm = (url.searchParams.get("utm_source") || "").toLowerCase();
+    const medium = (url.searchParams.get("utm_medium") || "").toLowerCase();
+    return /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium)
+      && /^(facebook|facebook_ads|meta|meta_ads|instagram|instagram_ads|fb|ig)$/.test(utm);
+  } catch { return false; }
+}
+
 function enqueue(item: QueuedEvent) {
   writeQueue([...readQueue(), item]);
 }
@@ -147,6 +167,7 @@ export function flushFbqQueue() {
     // event with the same event_id, and sentIds below blocks local repeats.
     // Old browser sessions may have persisted duplicate queue entries.
     // Never send the same event_id twice during a queue flush.
+    if (item.event === "Purchase" && (item.marketingSource !== "facebook_ads" || !hasVerifiedFacebookAdClick())) return;
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
     seenIds.add(item.eventID);
     if (sendBrowser(item, fbq)) {
@@ -195,17 +216,20 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   if (!eventID && sessionDedupeHit(event, params)) return recent?.id ?? "";
 
   const id = eventID ?? uuid();
-  // Every web order sends a browser Purchase (no marketing-source gate);
-  // the order UUID eventID deduplicates it against the server CAPI event.
-  // The source is kept only to decide the TikTok bridge below.
+  // The order UUID eventID is shared with the server CAPI event for deduplication.
+  // Source-specific gates below keep Meta and TikTok Purchase streams separate.
   const purchaseSource = event === "Purchase" ? verifiedPurchaseSource ?? "unknown" : null;
+  // Meta Purchase requires both the server-confirmed source and fresh click
+  // evidence. TikTok Purchase remains exclusive to the TikTok bridge.
+  const sendToMeta = event !== "Purchase"
+    || (purchaseSource === "facebook_ads" && hasVerifiedFacebookAdClick());
+  const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
+  if (event === "Purchase" && !sendToMeta && !sendToTikTok) return "";
   if (inFlight.has(id) || readSentIds().includes(id)) return id;
   inFlight.add(id);
   recentEvents.set(signature, { id, at: now });
   window.setTimeout(() => inFlight.delete(id), DUPLICATE_WINDOW_MS);
   const item: QueuedEvent = { event, params, eventID: id, ...(event === "Purchase" ? { marketingSource: purchaseSource ?? undefined } : {}) };
-  const sendToMeta = true;
-  const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
   if (sendToMeta) {
     const fbq = getFbq();
     if (fbq) {

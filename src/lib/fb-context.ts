@@ -62,19 +62,20 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
     const utm = (params.get("utm_source") || "").trim().toLowerCase();
     const medium = (params.get("utm_medium") || "").trim().toLowerCase();
     const paidMedium = /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium);
-    if (params.has("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
-    if (params.has("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
-    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
+    if (params.get("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
+    if (params.get("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
+    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
     const host = url.hostname.toLowerCase();
-    // Platform referrals without a paid click ID are organic, not paid ads.
-    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
-    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
+    // Non-paid platform referrals are grouped into Direct by source policy.
+    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
+    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
   } catch { /* Ignore malformed URLs. */ }
   return null;
 }
 
 const ATTRIBUTION_URL_COOKIE = "_oronno_attribution_url_v2";
 const MARKETING_SOURCE_COOKIE = "_oronno_marketing_source_v2";
+const ATTRIBUTION_SESSION_KEY = "oronno_attribution_session_v1";
 
 function readMarketingSourceFromUrl(): { source: MarketingSource; url: string } | null {
   if (typeof window === "undefined") return null;
@@ -84,6 +85,13 @@ function readMarketingSourceFromUrl(): { source: MarketingSource; url: string } 
   const referrer = document.referrer || "";
   const referrerSource = referrer ? classifyMarketingUrl(referrer) : null;
   if (referrerSource) return { source: referrerSource, url: referrer };
+  if (referrer) {
+    try {
+      const refHost = new URL(referrer).hostname.toLowerCase();
+      const ownHosts = new Set(["sheikhseeds.com", "www.sheikhseeds.com", "oronnonogor.com", "www.oronnonogor.com"]);
+      if (!ownHosts.has(refHost)) return { source: "direct", url: referrer };
+    } catch { return { source: "direct", url: referrer }; }
+  }
   return null;
 }
 
@@ -94,7 +102,7 @@ function isAdminLandingPreview(): boolean {
 }
 
 export function captureMarketingSource(): MarketingSource {
-  if (typeof window === "undefined") return "unknown";
+  if (typeof window === "undefined") return "direct";
   // Orders placed from the admin landing-page preview are internal tests,
   // not customer traffic. Ignore stale ad/referrer cookies for this session.
   if (isAdminLandingPreview()) return "direct";
@@ -107,18 +115,29 @@ export function captureMarketingSource(): MarketingSource {
   // Save the original ad/referral URL before the visitor navigates to /checkout.
   // The checkout URL itself is not the acquisition source.
   if (fromUrl) {
-    // An organic referrer must not overwrite a saved paid Facebook touch.
-    if (fromUrl.source === "organic" && saved === "facebook_ads") return saved;
     writeCookie(MARKETING_SOURCE_COOKIE, fromUrl.source, 7);
     writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url, 7);
+    try { sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1"); } catch { /* ignore */ }
     return fromUrl.source;
   }
-  // Keep the latest known source across navigation; never let an older
-  // platform click cookie override a more recent TikTok/Facebook visit.
-  if (saved && ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(saved)) return saved;
-  // Click-id cookies are a fallback only. The saved source represents the
-  // most recent classified visit and must win over stale cookies from another ad network.
-  return "unknown";
+  // A new browser tab/session with no paid click starts as Direct; do not
+  // inherit a Facebook/TikTok click cookie from an earlier visit.
+  let sameSession = false;
+  try {
+    sameSession = sessionStorage.getItem(ATTRIBUTION_SESSION_KEY) === "1";
+    if (!sameSession) sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1");
+  } catch { /* Treat unavailable session storage as a fresh Direct visit. */ }
+  if (!sameSession) {
+    writeCookie(MARKETING_SOURCE_COOKIE, "direct", 7);
+    if (typeof window !== "undefined") writeCookie(ATTRIBUTION_URL_COOKIE, window.location.href, 7);
+    return "direct";
+  }
+  if (saved === "organic") {
+    writeCookie(MARKETING_SOURCE_COOKIE, "direct", 7);
+    return "direct";
+  }
+  if (saved && ["facebook_ads", "tiktok_ads", "direct"].includes(saved)) return saved;
+  return "direct";
 }
 
 export type FbContext = {
@@ -129,12 +148,13 @@ export type FbContext = {
 };
 
 export function getFbContext(): FbContext {
+  const marketing_source = captureMarketingSource();
   return {
     fbp: ensureFbp(),
     fbc: ensureFbc(),
     source_url: typeof window !== "undefined"
       ? (isPixelTrackingBlocked() ? window.location.href : (readCookie(ATTRIBUTION_URL_COOKIE) || window.location.href))
       : null,
-    marketing_source: captureMarketingSource(),
+    marketing_source,
   };
 }
