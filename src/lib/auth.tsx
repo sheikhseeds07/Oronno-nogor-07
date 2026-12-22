@@ -185,30 +185,12 @@ function bootstrap() {
   staffSupabase.auth.onAuthStateChange((event, s) => { if (event === "TOKEN_REFRESHED") { void loadStaff(s, false); return; } void loadStaff(s, true); });
   customerSupabase.auth.onAuthStateChange((_event, s) => { void loadCustomer(s); });
 
-  // Auth must never be allowed to hold the entire storefront/admin UI on
-  // "Please wait..." indefinitely. A stuck network/storage lock in Supabase
-  // auth should degrade to a signed-out state; a later auth event can still
-  // restore the real session without requiring a page reload.
-  const getSessionWithTimeout = async (client: typeof staffSupabase) => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    try {
-      return await Promise.race([
-        client.auth.getSession().then(({ data }) => data.session),
-        new Promise<Session | null>((resolve) => {
-          timer = setTimeout(() => resolve(null), 8000);
-        }),
-      ]);
-    } finally {
-      if (timer) clearTimeout(timer);
-    }
-  };
-
-  void getSessionWithTimeout(staffSupabase)
-    .then(session => loadStaff(session, true))
-    .catch(() => loadStaff(null, true));
-  void getSessionWithTimeout(customerSupabase)
-    .then(session => loadCustomer(session))
-    .catch(() => loadCustomer(null));
+  // Supabase emits INITIAL_SESSION after its persisted session has been loaded.
+  // Do not race that event with a second getSession() call and an 8-second
+  // timeout: resolving the timeout as null incorrectly treated a slow auth
+  // storage/lock read as a real sign-out and cleared the user's UI session.
+  // INITIAL_SESSION, SIGNED_IN, SIGNED_OUT and TOKEN_REFRESHED above are the
+  // single source of truth for both staff and customer auth state.
 }
 
 function hideIncompleteForEmployee(role: StaffRole) {
