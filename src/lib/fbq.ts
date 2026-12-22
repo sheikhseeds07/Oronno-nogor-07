@@ -216,9 +216,8 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   if (!eventID && sessionDedupeHit(event, params)) return recent?.id ?? "";
 
   const id = eventID ?? uuid();
-  // Every web order sends a browser Purchase (no marketing-source gate);
-  // the order UUID eventID deduplicates it against the server CAPI event.
-  // The source is kept only to decide the TikTok bridge below.
+  // The order UUID eventID is shared with the server CAPI event for deduplication.
+  // Source-specific gates below keep Meta and TikTok Purchase streams separate.
   const purchaseSource = event === "Purchase" ? verifiedPurchaseSource ?? "unknown" : null;
   // Meta Purchase requires both the server-confirmed source and fresh click
   // evidence. TikTok Purchase remains exclusive to the TikTok bridge.
