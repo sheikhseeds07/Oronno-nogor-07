@@ -44,6 +44,15 @@ function ensureFbc(): string | null {
   }
 }
 
+export const PIXEL_PROD_HOSTS = new Set(["oronnonogor.com", "www.oronnonogor.com", "sheikhseeds.com", "www.sheikhseeds.com"]);
+
+/** Admin previews and non-production hosts must never fire Pixel/CAPI events. */
+export function isPixelTrackingBlocked(): boolean {
+  if (typeof window === "undefined") return true;
+  if (!PIXEL_PROD_HOSTS.has(window.location.hostname.toLowerCase())) return true;
+  return new URLSearchParams(window.location.search).get("admin_preview") === "1";
+}
+
 export type MarketingSource = "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown";
 
 function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
@@ -124,7 +133,7 @@ export function getFbContext(): FbContext {
     fbp: ensureFbp(),
     fbc: ensureFbc(),
     source_url: typeof window !== "undefined"
-      ? (isAdminLandingPreview() ? window.location.href : (readCookie(ATTRIBUTION_URL_COOKIE) || window.location.href))
+      ? (isPixelTrackingBlocked() ? window.location.href : (readCookie(ATTRIBUTION_URL_COOKIE) || window.location.href))
       : null,
     marketing_source: captureMarketingSource(),
   };

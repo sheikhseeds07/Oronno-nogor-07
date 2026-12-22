@@ -1,4 +1,4 @@
-import { getFbContext, type MarketingSource } from "@/lib/fb-context";
+import { getFbContext, isPixelTrackingBlocked, type MarketingSource } from "@/lib/fb-context";
 import { safeUUID } from "@/lib/uuid";
 
 type FbqArgs = unknown[];
@@ -85,8 +85,20 @@ export function setCachedPixelId(pixelId: string | null) {
 
 export function setCapiMirrorEnabled(enabled: boolean) { mirrorEnabled = enabled; }
 
+const EXTERNAL_ID_KEY = "oronno_external_id_v1";
+/** Stable anonymous browser id (random UUID, no PII); hashed server-side as external_id. */
+function getStableExternalId(): string | null {
+  try {
+    const existing = localStorage.getItem(EXTERNAL_ID_KEY);
+    if (existing && /^[0-9a-f-]{36}$/i.test(existing)) return existing;
+    const id = safeUUID();
+    if (id) localStorage.setItem(EXTERNAL_ID_KEY, id);
+    return id;
+  } catch { return null; }
+}
+
 function mirrorToCapi(item: QueuedEvent) {
-  if (!mirrorEnabled || typeof window === "undefined" || item.event === "Purchase") return;
+  if (!mirrorEnabled || typeof window === "undefined" || item.event === "Purchase" || isPixelTrackingBlocked()) return;
   const ctx = getFbContext();
   void fetch("/api/public/fb-capi", {
     method: "POST",
@@ -101,6 +113,7 @@ function mirrorToCapi(item: QueuedEvent) {
         custom_data: item.params ?? {},
         fbp: ctx.fbp,
         fbc: ctx.fbc,
+        external_id: getStableExternalId(),
       },
     }),
   }).catch(() => undefined);
@@ -120,6 +133,7 @@ function enqueue(item: QueuedEvent) {
 }
 
 export function flushFbqQueue() {
+  if (isPixelTrackingBlocked()) { writeQueue([]); return; }
   const fbq = getFbq();
   if (!fbq) return;
   const queue = readQueue();
@@ -172,6 +186,7 @@ function sessionDedupeHit(event: string, params?: Record<string, unknown>): bool
 }
 
 export function fbqTrack(event: string, params?: Record<string, unknown>, eventID?: string, verifiedPurchaseSource?: MarketingSource) {
+  if (typeof window === "undefined" || isPixelTrackingBlocked()) { writeQueue([]); return ""; }
   const now = Date.now();
   const signature = `${event}:${typeof window !== "undefined" ? window.location.pathname + window.location.search : ""}:${JSON.stringify(params ?? {})}`;
   const recent = recentEvents.get(signature);
@@ -232,8 +247,11 @@ export function trackLead(params?: Record<string, unknown>) { return fbqTrack("L
  * Called only after a successful order response. The order UUID is passed
  * unchanged as Meta eventID and matches the server CAPI event_id.
  */
-export function trackPurchase(items: PixelItem[], value: number, eventID?: string, marketingSource?: MarketingSource) {
-  const id = eventID ?? uuid();
+export function trackPurchase(items: PixelItem[], value: number, eventID: string, marketingSource?: MarketingSource) {
+  // eventID (order UUID) is required: a fabricated id cannot deduplicate
+  // against the server CAPI Purchase and would double-count the order.
+  const id = typeof eventID === "string" ? eventID.trim() : "";
+  if (!id) return "";
   const params = {
     content_ids: items.map((i) => i.id),
     content_type: "product",

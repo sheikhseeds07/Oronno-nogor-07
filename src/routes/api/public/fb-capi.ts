@@ -14,10 +14,19 @@ const EventSchema = z.object({
   custom_data: z.record(z.unknown()).optional(),
   fbp: z.string().max(200).optional().nullable(),
   fbc: z.string().max(500).optional().nullable(),
+  external_id: z.string().regex(/^[0-9a-f-]{36}$/i).optional().nullable(),
 });
 
 const BodySchema = z.object({ event: EventSchema });
-const CAPI_REVISION = "2026-08-26-server-pairing-v3";
+const CAPI_REVISION = "2026-12-22-admin-preview-guard-v4";
+const PROD_HOSTS = new Set(["oronnonogor.com", "www.oronnonogor.com", "sheikhseeds.com", "www.sheikhseeds.com"]);
+function isBlockedTrackingUrl(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  try {
+    const url = new URL(raw);
+    return !PROD_HOSTS.has(url.hostname.toLowerCase()) || url.searchParams.get("admin_preview") === "1";
+  } catch { return true; }
+}
 
 function readCookie(cookieHeader: string | null | undefined, name: string): string | null {
   if (!cookieHeader) return null;
@@ -55,6 +64,10 @@ export const Route = createFileRoute("/api/public/fb-capi")({
           if (event.event_name === "Purchase") {
             return Response.json({ ok: true, ignored: "purchase_mirror_disabled", revision: CAPI_REVISION });
           }
+          const requestHost = (getRequestHeader("host") ?? "").split(":")[0].toLowerCase();
+          if ((requestHost && !PROD_HOSTS.has(requestHost)) || isBlockedTrackingUrl(event.event_source_url) || isBlockedTrackingUrl(getRequestHeader("referer"))) {
+            return Response.json({ ok: true, ignored: "non_production_or_admin_preview", revision: CAPI_REVISION });
+          }
           const cookieHeader = getRequestHeader("cookie");
           const result = await sendServerEvent({
             event_name: event.event_name,
@@ -67,6 +80,7 @@ export const Route = createFileRoute("/api/public/fb-capi")({
             userAgent: getRequestHeader("user-agent") ?? null,
             fbp: event.fbp || readCookie(cookieHeader, "_fbp"),
             fbc: event.fbc || readCookie(cookieHeader, "_fbc") || fbcFromUrl(event.event_source_url),
+            externalId: event.external_id ?? null,
           });
           return Response.json({ ok: result.ok, revision: CAPI_REVISION }, { status: result.ok ? 200 : 503 });
         } catch (error) {

@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { getCachedPixelId, setCachedPixelId, flushFbqQueue, trackPageView } from "@/lib/fbq";
-import { captureMarketingSource } from "@/lib/fb-context";
+import { captureMarketingSource, isPixelTrackingBlocked } from "@/lib/fb-context";
 
 type Props = { eager?: boolean };
 
@@ -64,7 +64,7 @@ export function FacebookPixel({ eager = true }: Props) {
     let cleanup: (() => void) | undefined;
 
     const start = async () => {
-      if (window.location.pathname.startsWith("/admin")) return;
+      if (window.location.pathname.startsWith("/admin") || isPixelTrackingBlocked()) return;
       const runtime = window as unknown as Record<string, unknown>;
       if (runtime.__oronnoFacebookPixelOwner) return;
       runtime.__oronnoFacebookPixelOwner = true;
@@ -79,7 +79,7 @@ export function FacebookPixel({ eager = true }: Props) {
         // route can drop query parameters; the first paid touch stays durable.
         captureMarketingSource();
         const path = window.location.pathname + window.location.search;
-        if (window.location.pathname.startsWith("/admin") || path === lastPath) return;
+        if (window.location.pathname.startsWith("/admin") || isPixelTrackingBlocked() || path === lastPath) return;
         lastPath = path;
         (window as unknown as Record<string, unknown>).__oronnoFbLastPath = path;
         trackPageView();
