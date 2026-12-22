@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { lookupCustomerByPhone, saveIncompleteCheckout } from "./place-order.functions";
+import { lookupCustomerByPhone, preflightCourierHistory, saveIncompleteCheckout } from "./place-order.functions";
 import { getFbContext } from "./fb-context";
 
 const PHONE_RE = /^01[3-9][0-9]{8}$/;
@@ -24,10 +24,12 @@ export function useCheckoutAutofill(params: {
 }) {
   const { form, setForm } = params;
   const runLookup = useServerFn(lookupCustomerByPhone);
+  const runCourierPreflight = useServerFn(preflightCourierHistory);
   const saveIncomplete = useServerFn(saveIncompleteCheckout);
   const phone = form.phone.replace(/[\s-]/g, "");
   const phoneValid = PHONE_RE.test(phone);
   const lookupRef = useRef<string>("");
+  const courierPreflightRef = useRef<string>("");
   const lastSavedRef = useRef<string>("");
   const [checkoutSessionId] = useState("");
 
@@ -56,6 +58,24 @@ export function useCheckoutAutofill(params: {
       setForm((f) => ({ ...f, name: f.name || (res.name ?? ""), address: f.address || (res.address ?? "") }));
     }).catch(() => {});
   }, [phoneValid, phone, runLookup, setForm]);
+
+  // Start the courier lookup as soon as a valid phone number is entered.
+  // The submit-time guard shares the Edge Function's in-flight/persistent
+  // cache, so a slow Hoorin response does not delay the Place Order click.
+  useEffect(() => {
+    if (!phoneValid) {
+      courierPreflightRef.current = "";
+      return;
+    }
+    if (courierPreflightRef.current === phone) return;
+    const timer = window.setTimeout(() => {
+      courierPreflightRef.current = phone;
+      runCourierPreflight({ data: { phone } }).catch(() => {
+        // Preflight is an optimization only; submit-time validation remains authoritative.
+      });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [phoneValid, phone, runCourierPreflight]);
 
   // The critical missing piece: as soon as a full 11-digit phone exists,
   // save the current checkout snapshot. This happens before Order Place,

@@ -446,6 +446,17 @@ export const lookupCustomerByPhone = createServerFn({ method: "POST" }).inputVal
     : null;
 });
 
+// Warm the existing shared courier-history cache while the customer fills the
+// checkout form. The authoritative guard still runs again before order/intent
+// creation; this preflight only moves the slow provider lookup off the click.
+export const preflightCourierHistory = createServerFn({ method: "POST" })
+  .inputValidator((input) => z.object({ phone: BdPhoneSchema }).parse(input))
+  .handler(async ({ data }) => {
+    await fetchCourierOverall(data.phone);
+    return { ready: true };
+  });
+
+
 export const saveIncompleteCheckout = createServerFn({ method: "POST" }).inputValidator((input) => IncompleteInputSchema.parse(input)).handler(async ({ data }) => {
   const clientIp = getClientIp();
   // Keep incomplete-order snapshots aligned with the current 48-seed landing offer,
