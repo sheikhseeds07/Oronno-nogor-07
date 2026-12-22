@@ -9,6 +9,7 @@ import { taka } from "@/lib/format";
 import { supabase } from "@/lib/personal-supabase/client";
 import { toImg } from "@/lib/img";
 import { placeOrder, createHomeCheckoutIntent, finalizeHomeCheckoutIntent } from "@/lib/place-order.functions";
+import { PaymentMethodSelector } from "@/components/checkout/PaymentMethodSelector";
 import { clearCheckoutSessionId, useCheckoutAutofill } from "@/lib/useCheckoutAutofill";
 import { toast } from "sonner";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/fbq";
@@ -52,6 +53,7 @@ function Checkout() {
     try {
       const result = await runFinalizeHomeIntent({ data: { intent_id: homeIntentIdRef.current, include_nutrimix: includeNutrimix, emit_purchase: true, ...getFbContext() } });
       placedSuccessfully.current = true;
+      if ((result as any).payment_url) { window.location.href = (result as any).payment_url; return; }
       if (typeof window !== "undefined") trackPurchase(orderItems, orderTotal, result.id, result.marketing_source);
       clearCheckoutSessionId(checkoutSessionId);
       clear();
@@ -107,7 +109,7 @@ function Checkout() {
           seed_items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity, is_freebie: i.is_freebie })),
           notes: form.note?.trim() || null, ...getFbContext(),
         } });
-        homeIntentIdRef.current = intent.id;
+        homeIntentIdRef.current = intent.id; if ((intent as any).payment_url) { window.location.href = (intent as any).payment_url; return; }
         setNutrimixPopupOpen(true);
         submitLockRef.current = false;
         setSubmitting(false);
@@ -116,6 +118,7 @@ function Checkout() {
       const { data: { session } } = await supabase.auth.getSession();
       const result = await runPlaceOrder({ data: { customer_name: form.name.trim(), customer_phone: normalizeBdPhone(form.phone), alternative_phone: form.altPhone.trim() ? normalizeBdPhone(form.altPhone) : null, customer_address: form.address.trim(), customer_email: form.email.trim() || null, district: null, thana: null, notes: form.note?.trim() || null, delivery_fee: delivery, created_by: session?.user?.id ?? null, checkout_session_id: checkoutSessionId || null, is_store_checkout: true, items: items.map((i) => ({ id: i.id, name: i.name, price: i.price, quantity: i.quantity, is_freebie: i.is_freebie })), ...getFbContext() } });
       placedSuccessfully.current = true;
+      if ((result as any).payment_url) { window.location.href = (result as any).payment_url; return; }
       trackPurchase(items, total, result.id, result.marketing_source);
       clearCheckoutSessionId(checkoutSessionId);
       clear();
@@ -166,6 +169,7 @@ function Checkout() {
         </div></div>
         <div className="co-rise space-y-3 lg:sticky lg:top-5" style={{animationDelay:"80ms"}}>
           <div className="co-summary overflow-hidden rounded-[22px] border border-brand/10 bg-white shadow-[0_18px_50px_-40px_rgba(20,80,45,.55)]"><div className="co-summary-header border-b bg-gradient-to-r from-brand-light/55 to-white px-4 py-3"><div className="flex items-center justify-between"><div className="min-w-0"><h2 className="text-sm font-black">আপনার অর্ডার</h2><p className="mt-0.5 text-[10px] font-semibold text-muted-foreground">{items.length}টি পণ্য</p></div><ShoppingBag className="co-summary-icon h-5 w-5 text-brand" /></div></div><div className="divide-y divide-slate-100">{items.map((item) => <div key={item.id} className="co-product"><div className="flex gap-2.5"><div className="co-product-image h-16 w-16 shrink-0 overflow-hidden rounded-2xl border border-slate-100 bg-slate-50"><SafeImage src={toImg(item.image)} alt={item.name} className="h-full w-full object-cover" /></div><div className="min-w-0 flex-1"><div className="flex items-start justify-between gap-1"><p className="co-product-name line-clamp-2 text-xs font-black leading-5">{item.name}</p><button type="button" onClick={() => remove(item.id)} className="co-remove grid h-8 w-8 shrink-0 place-items-center rounded-xl text-slate-400 transition hover:bg-red-50 hover:text-red-500" aria-label="পণ্য মুছুন"><Trash2 className="h-3.5 w-3.5" /></button></div><p className="co-product-price mt-1 text-xs font-bold text-brand">{item.is_freebie ? "ফ্রি" : taka(item.price)}</p><div className="co-qty mt-2 flex items-center justify-between"><div className="flex items-center overflow-hidden rounded-lg border border-brand/15 bg-white shadow-sm"><button type="button" onClick={() => setQty(item.id, item.quantity - 1)} disabled={item.quantity <= 1} className="grid h-9 w-9 place-items-center text-brand transition hover:bg-brand-light active:scale-90 disabled:opacity-35" aria-label="পরিমাণ কমান"><Minus className="h-3.5 w-3.5" /></button><span className="min-w-9 text-center text-xs font-black text-brand-dark">{item.quantity}</span><button type="button" onClick={() => setQty(item.id, Math.min(item.stock || 999, item.quantity + 1))} disabled={Boolean(item.is_freebie) || item.quantity >= (item.stock || 999)} className="grid h-9 w-9 place-items-center text-brand transition hover:bg-brand-light active:scale-90 disabled:opacity-35" aria-label="পরিমাণ বাড়ান"><Plus className="h-3.5 w-3.5" /></button></div><span className="text-xs font-black">{item.is_freebie ? "ফ্রি" : taka(item.price * item.quantity)}</span></div></div></div></div>)}</div><div className="co-total-box space-y-2 border-t bg-slate-50/65 p-4"><div className="flex justify-between text-[11px]"><span className="text-muted-foreground">পণ্যের মূল্য</span><span className="font-bold">{taka(subtotal)}</span></div><div className="flex justify-between text-[11px]"><span className="text-muted-foreground">ডেলিভারি চার্জ</span><span className="font-bold">{delivery === 0 ? "ফ্রি" : taka(delivery)}</span></div><div className="flex items-end justify-between border-t border-slate-200 pt-2"><span className="text-xs font-black">সর্বমোট</span><span className="text-xl font-black tracking-tight text-brand-dark">{taka(total)}</span></div></div></div>
+          <div className="overflow-hidden rounded-[22px] border border-brand/10 bg-white p-3 shadow-sm"><PaymentMethodSelector phone={form.phone} total={total} /></div>
           <button type="submit" disabled={submitting} className="co-btn co-submit hidden h-13 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-brand to-brand-dark px-4 text-sm font-black text-white shadow-xl shadow-brand/20 disabled:opacity-60 lg:flex">{submitting ? <><span className="h-5 w-5 animate-spin rounded-full border-[3px] border-white/30 border-t-white" aria-hidden="true" /> অর্ডার প্রসেস হচ্ছে…</> : <><CheckCircle2 className="h-4.5 w-4.5" /> অর্ডার কনফার্ম করুন — {taka(total)}</>}</button>
         </div>
       </form>

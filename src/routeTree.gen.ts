@@ -58,6 +58,9 @@ import { Route as ApiPublicFbCapiRouteImport } from './routes/api/public/fb-capi
 import { Route as ApiPublicFbPixelRouteImport } from './routes/api/public/fb-pixel'
 import { Route as ApiPublicFbWebhookRouteImport } from './routes/api/public/fb-webhook'
 import { Route as ApiPublicIncompleteRouteImport } from './routes/api/public/incomplete'
+import { Route as ApiPublicPaymentConfigRouteImport } from './routes/api/public/payment-config'
+import { Route as ApiPublicPaymentReturnRouteImport } from './routes/api/public/payment-return'
+import { Route as ApiPublicPaymentWebhookRouteImport } from './routes/api/public/payment-webhook'
 import { Route as ApiPublicPgRouteImport } from './routes/api/public/pg'
 import { Route as ApiPublicSitemapRouteImport } from './routes/api/public/sitemap'
 import { Route as PresswayyV1InventoryRouteImport } from './routes/presswayy/v1/inventory'
@@ -309,6 +312,21 @@ const ApiPublicIncompleteRoute = ApiPublicIncompleteRouteImport.update({
   path: '/api/public/incomplete',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPaymentConfigRoute = ApiPublicPaymentConfigRouteImport.update({
+  id: '/api/public/payment-config',
+  path: '/api/public/payment-config',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPaymentReturnRoute = ApiPublicPaymentReturnRouteImport.update({
+  id: '/api/public/payment-return',
+  path: '/api/public/payment-return',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicPaymentWebhookRoute = ApiPublicPaymentWebhookRouteImport.update({
+  id: '/api/public/payment-webhook',
+  path: '/api/public/payment-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicPgRoute = ApiPublicPgRouteImport.update({
   id: '/api/public/pg',
   path: '/api/public/pg',
@@ -385,6 +403,9 @@ export interface FileRoutesByFullPath {
   '/api/public/fb-pixel': typeof ApiPublicFbPixelRoute
   '/api/public/fb-webhook': typeof ApiPublicFbWebhookRoute
   '/api/public/incomplete': typeof ApiPublicIncompleteRoute
+  '/api/public/payment-config': typeof ApiPublicPaymentConfigRoute
+  '/api/public/payment-return': typeof ApiPublicPaymentReturnRoute
+  '/api/public/payment-webhook': typeof ApiPublicPaymentWebhookRoute
   '/api/public/pg': typeof ApiPublicPgRoute
   '/api/public/sitemap': typeof ApiPublicSitemapRoute
   '/presswayy/v1/inventory': typeof PresswayyV1InventoryRoute
@@ -441,6 +462,9 @@ export interface FileRoutesByTo {
   '/api/public/fb-pixel': typeof ApiPublicFbPixelRoute
   '/api/public/fb-webhook': typeof ApiPublicFbWebhookRoute
   '/api/public/incomplete': typeof ApiPublicIncompleteRoute
+  '/api/public/payment-config': typeof ApiPublicPaymentConfigRoute
+  '/api/public/payment-return': typeof ApiPublicPaymentReturnRoute
+  '/api/public/payment-webhook': typeof ApiPublicPaymentWebhookRoute
   '/api/public/pg': typeof ApiPublicPgRoute
   '/api/public/sitemap': typeof ApiPublicSitemapRoute
   '/presswayy/v1/inventory': typeof PresswayyV1InventoryRoute
@@ -498,6 +522,9 @@ export interface FileRoutesById {
   '/api/public/fb-pixel': typeof ApiPublicFbPixelRoute
   '/api/public/fb-webhook': typeof ApiPublicFbWebhookRoute
   '/api/public/incomplete': typeof ApiPublicIncompleteRoute
+  '/api/public/payment-config': typeof ApiPublicPaymentConfigRoute
+  '/api/public/payment-return': typeof ApiPublicPaymentReturnRoute
+  '/api/public/payment-webhook': typeof ApiPublicPaymentWebhookRoute
   '/api/public/pg': typeof ApiPublicPgRoute
   '/api/public/sitemap': typeof ApiPublicSitemapRoute
   '/presswayy/v1/inventory': typeof PresswayyV1InventoryRoute
@@ -720,6 +747,9 @@ export interface RootRouteChildren {
   ApiPublicFbPixelRoute: typeof ApiPublicFbPixelRoute
   ApiPublicFbWebhookRoute: typeof ApiPublicFbWebhookRoute
   ApiPublicIncompleteRoute: typeof ApiPublicIncompleteRoute
+  ApiPublicPaymentConfigRoute: typeof ApiPublicPaymentConfigRoute
+  ApiPublicPaymentReturnRoute: typeof ApiPublicPaymentReturnRoute
+  ApiPublicPaymentWebhookRoute: typeof ApiPublicPaymentWebhookRoute
   ApiPublicPgRoute: typeof ApiPublicPgRoute
   ApiPublicSitemapRoute: typeof ApiPublicSitemapRoute
   PresswayyV1InventoryRoute: typeof PresswayyV1InventoryRoute
@@ -1065,6 +1095,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicIncompleteRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/payment-config': {
+      id: '/api/public/payment-config'
+      path: '/api/public/payment-config'
+      fullPath: '/api/public/payment-config'
+      preLoaderRoute: typeof ApiPublicPaymentConfigRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/payment-return': {
+      id: '/api/public/payment-return'
+      path: '/api/public/payment-return'
+      fullPath: '/api/public/payment-return'
+      preLoaderRoute: typeof ApiPublicPaymentReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/payment-webhook': {
+      id: '/api/public/payment-webhook'
+      path: '/api/public/payment-webhook'
+      fullPath: '/api/public/payment-webhook'
+      preLoaderRoute: typeof ApiPublicPaymentWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/pg': {
       id: '/api/public/pg'
       path: '/api/public/pg'
@@ -1153,6 +1204,9 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicFbPixelRoute: ApiPublicFbPixelRoute,
   ApiPublicFbWebhookRoute: ApiPublicFbWebhookRoute,
   ApiPublicIncompleteRoute: ApiPublicIncompleteRoute,
+  ApiPublicPaymentConfigRoute: ApiPublicPaymentConfigRoute,
+  ApiPublicPaymentReturnRoute: ApiPublicPaymentReturnRoute,
+  ApiPublicPaymentWebhookRoute: ApiPublicPaymentWebhookRoute,
   ApiPublicPgRoute: ApiPublicPgRoute,
   ApiPublicSitemapRoute: ApiPublicSitemapRoute,
   PresswayyV1InventoryRoute: PresswayyV1InventoryRoute,
