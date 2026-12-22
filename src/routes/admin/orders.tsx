@@ -2012,8 +2012,9 @@ function escapeHtml(s: string) {
 const COURIER_CLIENT_CACHE_VERSION = "hoorin-courier-history-v13";
 const COURIER_HISTORY_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
-function courierClientCacheKey(phone: string, orderCreatedAt?: string | null) {
-  return `${COURIER_CLIENT_CACHE_VERSION}:${phone}:${orderCreatedAt ?? "no-order-date"}`;
+function courierClientCacheKey(phone: string, _orderCreatedAt?: string | null) {
+  // Courier history is shared by phone number across every order section.
+  return `${COURIER_CLIENT_CACHE_VERSION}:${phone}`;
 }
 
 function readCourierClientCache(phone: string, orderCreatedAt?: string | null): any | null {
@@ -2023,11 +2024,9 @@ function readCourierClientCache(phone: string, orderCreatedAt?: string | null): 
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     const fetchedAt = Number(parsed?._fetchedAt ?? 0);
-    const orderAt = orderCreatedAt ? new Date(orderCreatedAt).getTime() : 0;
     if (!parsed?.configured || parsed?.error || !parsed?.overall ||
         !Number.isFinite(fetchedAt) || fetchedAt <= 0 ||
-        Date.now() - fetchedAt >= COURIER_HISTORY_MAX_AGE_MS ||
-        (orderAt > 0 && fetchedAt < orderAt)) return null;
+        Date.now() - fetchedAt >= COURIER_HISTORY_MAX_AGE_MS) return null;
     return parsed;
   } catch { return null; }
 }
@@ -2036,9 +2035,9 @@ function useSharedCourierHistory(phone: string, enabled: boolean, orderCreatedAt
   const fn = useServerFn(fetchCourierHistory);
   const cached = readCourierClientCache(phone, orderCreatedAt);
   const query = useQuery({
-    queryKey: [COURIER_CLIENT_CACHE_VERSION, phone, orderCreatedAt ?? null],
+    queryKey: [COURIER_CLIENT_CACHE_VERSION, phone],
     enabled: enabled && phone.length >= 10,
-    queryFn: async () => readCourierClientCache(phone, orderCreatedAt) ?? fn({ data: { phone, orderCreatedAt: orderCreatedAt ?? undefined } }),
+    queryFn: async () => readCourierClientCache(phone) ?? fn({ data: { phone } }),
     initialData: cached ?? undefined,
     staleTime: COURIER_HISTORY_MAX_AGE_MS,
     gcTime: COURIER_HISTORY_MAX_AGE_MS,
@@ -2050,8 +2049,8 @@ function useSharedCourierHistory(phone: string, enabled: boolean, orderCreatedAt
   useEffect(() => {
     const result = query.data;
     if (!result?.configured || result.error || !result.overall || typeof window === "undefined") return;
-    try { window.localStorage.setItem(courierClientCacheKey(phone, orderCreatedAt), JSON.stringify({ ...result, _fetchedAt: Date.now() })); } catch { /* server cache fallback */ }
-  }, [phone, orderCreatedAt, query.data]);
+    try { window.localStorage.setItem(courierClientCacheKey(phone), JSON.stringify({ ...result, _fetchedAt: Date.now() })); } catch { /* server cache fallback */ }
+  }, [phone, query.data]);
   return query;
 }
 
