@@ -245,8 +245,8 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
     if (params.get("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
     if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
     const host = url.hostname.toLowerCase();
-    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
-    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
+    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
+    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
   } catch { /* A missing or invalid URL is not fatal. */ }
   return null;
 }
