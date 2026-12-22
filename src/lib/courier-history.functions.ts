@@ -169,7 +169,6 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
     await assertCanManageOrders(context.userId);
 
     const phone = data.phone.replace(/\D/g, "");
-    const orderCreatedAtMs = data.orderCreatedAt ? new Date(data.orderCreatedAt).getTime() : 0;
     const cacheKey = `${CACHE_VERSION}:${phone}`;
     const memoryCached = readCache(cacheKey);
     if (memoryCached) return memoryCached;
