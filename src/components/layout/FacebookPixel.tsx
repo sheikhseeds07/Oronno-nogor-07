@@ -49,6 +49,9 @@ function initPixel(pixelId: string) {
   }
   const initialized = (w.__oronnoFbPixels ??= new Set<string>()) as Set<string>;
   if (!initialized.has(pixelId)) {
+    // Keep event measurement code-controlled; prevent Meta auto-detected
+    // button/microdata events from duplicating our explicit standard events.
+    w.fbq("set", "autoConfig", false, pixelId);
     w.fbq("init", pixelId);
     initialized.add(pixelId);
   }
