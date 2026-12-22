@@ -106,19 +106,21 @@ type CapiRetryItem = {
 const CAPI_RETRY_KEY = "oronno_meta_capi_retry_v1";
 const CAPI_RETRY_MAX = 250;
 const CAPI_RETRY_TTL = 7 * 24 * 60 * 60 * 1000;
+let memoryCapiRetryQueue: CapiRetryItem[] = [];
 let capiRetryRunning = false;
 let capiRetryTimer: number | null = null;
 
 function readCapiRetryQueue(): CapiRetryItem[] {
-  if (typeof window === "undefined") return [];
+  if (typeof window === "undefined") return memoryCapiRetryQueue;
   try {
     const value = JSON.parse(localStorage.getItem(CAPI_RETRY_KEY) ?? "[]");
-    return Array.isArray(value) ? value.filter((x) => x && x.body?.event?.event_id && Number.isFinite(x.createdAt) && Number.isFinite(x.nextAt)).slice(-CAPI_RETRY_MAX) : [];
-  } catch { return []; }
+    return Array.isArray(value) ? value.filter((x) => x && x.body?.event?.event_id && Number.isFinite(x.createdAt) && Number.isFinite(x.nextAt)).slice(-CAPI_RETRY_MAX) : memoryCapiRetryQueue;
+  } catch { return memoryCapiRetryQueue; }
 }
 function writeCapiRetryQueue(queue: CapiRetryItem[]) {
+  memoryCapiRetryQueue = queue.slice(-CAPI_RETRY_MAX);
   if (typeof window === "undefined") return;
-  try { localStorage.setItem(CAPI_RETRY_KEY, JSON.stringify(queue.slice(-CAPI_RETRY_MAX))); } catch { /* storage may be unavailable */ }
+  try { localStorage.setItem(CAPI_RETRY_KEY, JSON.stringify(memoryCapiRetryQueue)); } catch { /* memory fallback remains available */ }
 }
 function scheduleCapiRetry(delay = 1000) {
   if (typeof window === "undefined" || capiRetryTimer !== null) return;
