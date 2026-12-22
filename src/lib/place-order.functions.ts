@@ -245,8 +245,8 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
     if (params.get("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
     if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
     const host = url.hostname.toLowerCase();
-    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
-    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
+    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
+    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
   } catch { /* A missing or invalid URL is not fatal. */ }
   return null;
 }
@@ -298,7 +298,7 @@ function buildOrderTrackingPayloads(input: {
       const url = new URL(sourceUrl);
       const fbclid = url.searchParams.get("fbclid");
       if (fbclid && input.fbc) {
-        const match = input.fbc.match(/^fb\\.1\\.(\\d{10,13})\\.(.+)$/);
+        const match = input.fbc.match(/^fb\.1\.(\d{10,13})\.(.+)$/);
         if (match && match[2] === fbclid) {
           const age = Date.now() - Number(match[1]);
           if (age >= 0 && age <= 7 * 24 * 60 * 60 * 1000) return true;
