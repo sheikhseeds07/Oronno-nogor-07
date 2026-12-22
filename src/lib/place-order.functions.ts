@@ -486,7 +486,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
     if (!intentId || typeof intentId !== "string") throw new Error("Checkout intent create failed");
     if (guard.advanceRequired || paymentChoiceFromCookie() === "advance") {
       const total = authoritativeSeedItems.reduce((sum, i) => sum + i.price * i.quantity, 0) + data.delivery_fee;
-      const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: false, name: data.customer_name, phone: data.customer_phone, email: data.customer_email ?? null, totalAmount: total, courierHistory: guard.overall, origin: requestOrigin() });
+      const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: false, name: data.customer_name, phone: data.customer_phone, email: data.customer_email ?? null, totalAmount: total, courierHistory: guard.overall, origin: requestOrigin(), requiredAdvance: guard.advanceRequired });
       return { id: intentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount };
     }
     return { id: intentId };
@@ -628,7 +628,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
     if (error || !intentId || typeof intentId !== "string") throw new Error(error?.message || "Checkout intent create failed");
     if (guard.advanceRequired || paymentChoiceFromCookie() === "advance") {
       const total = authoritativeSeedItems.reduce((sum, i) => sum + i.price * i.quantity, 0) + Math.max(0, Math.floor(Number(settings.shop_fixed_delivery_fee ?? 150)));
-      const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: true, name: data.customer_name, phone: data.customer_phone, email: data.customer_email ?? null, totalAmount: total, courierHistory: guard.overall, origin: requestOrigin() });
+      const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: true, name: data.customer_name, phone: data.customer_phone, email: data.customer_email ?? null, totalAmount: total, courierHistory: guard.overall, origin: requestOrigin(), requiredAdvance: guard.advanceRequired });
       return { id: intentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount };
     }
     return { id: intentId };
@@ -789,7 +789,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     } as never);
     if (advIntentError || !advIntentId || typeof advIntentId !== "string") throw new Error(advIntentError?.message || "Checkout intent create failed");
     const advTotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
-    const pay = await startAdvancePayment({ intentId: advIntentId, includeNutrimix: false, homeCheckout: isShopCheckout, name: data.customer_name, phone: customerPhone, email: data.customer_email ?? null, totalAmount: advTotal, courierHistory: guard.overall, origin: requestOrigin() });
+    const pay = await startAdvancePayment({ intentId: advIntentId, includeNutrimix: false, homeCheckout: isShopCheckout, name: data.customer_name, phone: customerPhone, email: data.customer_email ?? null, totalAmount: advTotal, courierHistory: guard.overall, origin: requestOrigin(), requiredAdvance: guard.advanceRequired });
     return { id: advIntentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount, marketing_source: resolveMarketingSource(data.marketing_source, data.source_url) };
   }
   const { data: orderId, error: orderError } = await supabaseAdmin.rpc("place_public_order", {
@@ -918,7 +918,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   }
 
   if (guard.advanceRequired || paymentChoiceFromCookie() === "advance") {
-    const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: false, name: data.customer_name, phone: customerPhone, email: data.customer_email ?? null, totalAmount: items[0].price * items[0].quantity + offer.deliveryFee, courierHistory: guard.overall, origin: requestOrigin() });
+    const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: false, name: data.customer_name, phone: customerPhone, email: data.customer_email ?? null, totalAmount: items[0].price * items[0].quantity + offer.deliveryFee, courierHistory: guard.overall, origin: requestOrigin(), requiredAdvance: guard.advanceRequired });
     return { id: intentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount, marketing_source: resolveMarketingSource(data.marketing_source, sourceUrl) };
   }
   const { data: result, error: orderError } = await supabaseAdmin.rpc("finalize_checkout_intent_fast" as never, {
