@@ -67,8 +67,8 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
     if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
     const host = url.hostname.toLowerCase();
     // Unpaid search and social referrals are Organic, not Direct.
-    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
-    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
+    if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
+    if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
   } catch { /* Ignore malformed URLs. */ }
   return null;
 }
