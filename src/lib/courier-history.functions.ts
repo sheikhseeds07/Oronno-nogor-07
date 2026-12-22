@@ -170,13 +170,11 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
 
     const phone = data.phone.replace(/\D/g, "");
     const orderCreatedAtMs = data.orderCreatedAt ? new Date(data.orderCreatedAt).getTime() : 0;
-    const cacheKey = `${CACHE_VERSION}:${phone}:${data.orderCreatedAt ?? "no-order-date"}`;
+    const cacheKey = `${CACHE_VERSION}:${phone}`;
     const memoryCached = readCache(cacheKey);
     if (memoryCached) return memoryCached;
     const persistent = await readPersistentCache(phone);
-    const orderIsNewerThanCache = Boolean(orderCreatedAtMs > 0 && persistent?.fetchedAtMs && orderCreatedAtMs > persistent.fetchedAtMs);
-    const cacheExpired = Boolean(persistent?.fetchedAtMs && Date.now() - persistent.fetchedAtMs >= SUCCESS_CACHE_TTL_MS);
-    const forceRefresh = orderIsNewerThanCache || cacheExpired;
+    const forceRefresh = Boolean(persistent?.fetchedAtMs && Date.now() - persistent.fetchedAtMs >= SUCCESS_CACHE_TTL_MS);
 
     if (data.cacheOnly) {
       if (persistent?.result.configured && !persistent.result.error && !forceRefresh) {
@@ -214,7 +212,7 @@ export const fetchCourierHistory = createServerFn({ method: "POST" })
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          body: JSON.stringify({ phone, forceRefresh, orderCreatedAt: data.orderCreatedAt }),
+          body: JSON.stringify({ phone, forceRefresh }),
         });
         const bridgeText = await bridgeResponse.text();
         let bridgePayload: any = null;
