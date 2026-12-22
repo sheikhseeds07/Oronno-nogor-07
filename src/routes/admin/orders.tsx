@@ -2058,7 +2058,9 @@ function CourierSuccessCell({ phone, orderCreatedAt, mode }: { phone: string; or
   const cellRef = useRef<HTMLDivElement>(null);
   const [inView, setInView] = useState(false);
   const digits = normalizePhone(phone);
-  const enabled = mode === "web" && digits.length >= 10;
+  // Courier history must load in every order section (Web, Pending, RTS, Shift, etc.).
+  // The shared phone cache prevents duplicate provider/Supabase lookups across tabs.
+  const enabled = digits.length >= 10;
   const cachedClientResult = readCourierClientCache(digits, orderCreatedAt);
 
   useEffect(() => {
