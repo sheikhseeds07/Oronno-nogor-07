@@ -17,7 +17,7 @@ const EventSchema = z.object({
   external_id: z.string().regex(/^[0-9a-f-]{36}$/i).optional().nullable(),
 });
 
-const BodySchema = z.object({ event: EventSchema });
+const BodySchema = z.object({ event: EventSchema, test_mode: z.boolean().optional() });
 const CAPI_REVISION = "2026-12-22-admin-preview-guard-v4";
 const PROD_HOSTS = new Set(["oronnonogor.com", "www.oronnonogor.com", "sheikhseeds.com", "www.sheikhseeds.com"]);
 function isBlockedTrackingUrl(raw: string | null | undefined): boolean {
@@ -81,6 +81,7 @@ export const Route = createFileRoute("/api/public/fb-capi")({
             fbp: event.fbp || readCookie(cookieHeader, "_fbp"),
             fbc: event.fbc || readCookie(cookieHeader, "_fbc") || fbcFromUrl(event.event_source_url),
             externalId: event.external_id ?? null,
+            testMode: body.test_mode === true && event.event_name === "AddToCart",
           });
           return Response.json({ ok: result.ok, revision: CAPI_REVISION }, { status: result.ok ? 200 : 503 });
         } catch (error) {
