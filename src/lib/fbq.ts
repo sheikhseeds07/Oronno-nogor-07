@@ -132,9 +132,10 @@ async function flushCapiRetryQueue() {
   capiRetryRunning = true;
   try {
     const now = Date.now();
-    const queue = readCapiRetryQueue().filter((x) => now - x.createdAt < CAPI_RETRY_TTL && x.attempts < 12);
+    const storedQueue = readCapiRetryQueue();
+    const processedIds = new Set<string>(storedQueue.map((x) => String(x.body.event.event_id)));
+    const queue = storedQueue.filter((x) => now - x.createdAt < CAPI_RETRY_TTL && x.attempts < 12);
     const pending: CapiRetryItem[] = [];
-    const processedIds = new Set<string>();
     for (let i = 0; i < queue.length; i++) {
       const eventId = String(queue[i].body.event.event_id);
       processedIds.add(eventId);
