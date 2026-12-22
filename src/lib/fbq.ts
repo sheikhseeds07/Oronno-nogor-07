@@ -135,7 +135,7 @@ function hasVerifiedFacebookAdClick(): boolean {
     const url = new URL(ctx.source_url);
     const fbclid = url.searchParams.get("fbclid");
     if (fbclid && ctx.fbc) {
-      const match = ctx.fbc.match(/^fb\\.1\\.(\\d{10,13})\\.(.+)$/);
+      const match = ctx.fbc.match(/^fb\.1\.(\d{10,13})\.(.+)$/);
       if (match && match[2] === fbclid) {
         const age = Date.now() - Number(match[1]);
         if (age >= 0 && age <= 7 * 24 * 60 * 60 * 1000) return true;
