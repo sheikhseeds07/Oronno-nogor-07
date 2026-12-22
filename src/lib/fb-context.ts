@@ -66,7 +66,7 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
     if (params.get("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
     if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
     const host = url.hostname.toLowerCase();
-    // Platform referrals without a paid click ID are organic, not paid ads.
+    // Non-paid platform referrals are grouped into Direct by source policy.
     if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "direct";
     if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "direct";
   } catch { /* Ignore malformed URLs. */ }
@@ -85,6 +85,13 @@ function readMarketingSourceFromUrl(): { source: MarketingSource; url: string } 
   const referrer = document.referrer || "";
   const referrerSource = referrer ? classifyMarketingUrl(referrer) : null;
   if (referrerSource) return { source: referrerSource, url: referrer };
+  if (referrer) {
+    try {
+      const refHost = new URL(referrer).hostname.toLowerCase();
+      const ownHosts = new Set(["sheikhseeds.com", "www.sheikhseeds.com", "oronnonogor.com", "www.oronnonogor.com"]);
+      if (!ownHosts.has(refHost)) return { source: "direct", url: referrer };
+    } catch { return { source: "direct", url: referrer }; }
+  }
   return null;
 }
 
@@ -125,7 +132,11 @@ export function captureMarketingSource(): MarketingSource {
     if (typeof window !== "undefined") writeCookie(ATTRIBUTION_URL_COOKIE, window.location.href, 7);
     return "direct";
   }
-  if (saved && ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(saved)) return saved;
+  if (saved === "organic") {
+    writeCookie(MARKETING_SOURCE_COOKIE, "direct", 7);
+    return "direct";
+  }
+  if (saved && ["facebook_ads", "tiktok_ads", "direct"].includes(saved)) return saved;
   return "direct";
 }
 
