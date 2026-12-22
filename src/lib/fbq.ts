@@ -98,7 +98,7 @@ function getStableExternalId(): string | null {
 }
 
 type CapiRetryItem = {
-  body: { event: Record<string, unknown> };
+  body: { event: Record<string, unknown>; test_mode?: boolean };
   attempts: number;
   createdAt: number;
   nextAt: number;
@@ -106,6 +106,20 @@ type CapiRetryItem = {
 const CAPI_RETRY_KEY = "oronno_meta_capi_retry_v1";
 const CAPI_RETRY_MAX = 250;
 const CAPI_RETRY_TTL = 7 * 24 * 60 * 60 * 1000;
+const META_ADD_TO_CART_TEST_KEY = "oronno_meta_addtocart_test_until_v1";
+function isMetaAddToCartTestMode(): boolean {
+  if (typeof window === "undefined") return false;
+  const now = Date.now();
+  try {
+    if (new URLSearchParams(window.location.search).get("meta_test") === "1") {
+      sessionStorage.setItem(META_ADD_TO_CART_TEST_KEY, String(now + 30 * 60 * 1000));
+    }
+    const until = Number(sessionStorage.getItem(META_ADD_TO_CART_TEST_KEY) ?? 0);
+    if (until > now) return true;
+    sessionStorage.removeItem(META_ADD_TO_CART_TEST_KEY);
+  } catch { /* test mode is opt-in and best-effort */ }
+  return false;
+}
 let memoryCapiRetryQueue: CapiRetryItem[] = [];
 let capiRetryRunning = false;
 let capiRetryTimer: number | null = null;
@@ -173,16 +187,19 @@ async function flushCapiRetryQueue() {
 function mirrorToCapi(item: QueuedEvent) {
   if (!mirrorEnabled || typeof window === "undefined" || item.event === "Purchase" || isPixelTrackingBlocked()) return;
   const ctx = getFbContext();
-  const body = { event: {
-    event_name: item.event,
-    event_id: item.eventID,
-    event_time: Math.floor(Date.now() / 1000),
-    event_source_url: ctx.source_url ?? window.location.href,
-    custom_data: item.params ?? {},
-    fbp: ctx.fbp,
-    fbc: ctx.fbc,
-    external_id: getStableExternalId(),
-  }};
+  const body = {
+    event: {
+      event_name: item.event,
+      event_id: item.eventID,
+      event_time: Math.floor(Date.now() / 1000),
+      event_source_url: ctx.source_url ?? window.location.href,
+      custom_data: item.params ?? {},
+      fbp: ctx.fbp,
+      fbc: ctx.fbc,
+      external_id: getStableExternalId(),
+    },
+    ...(item.event === "AddToCart" && isMetaAddToCartTestMode() ? { test_mode: true } : {}),
+  };
   const queue = readCapiRetryQueue();
   if (!queue.some((x) => x.body.event.event_id === item.eventID)) {
     queue.push({ body, attempts: 0, createdAt: Date.now(), nextAt: Date.now() });

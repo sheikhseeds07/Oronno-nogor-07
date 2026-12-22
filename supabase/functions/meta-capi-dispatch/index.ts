@@ -75,16 +75,33 @@ Deno.serve(async (req: Request) => {
     if(!Number.isFinite(value)||Math.abs(value-Number(order.total))>0.01) return response({ok:false,error:"order_value_mismatch"},400);
   }
 
+  // A test marker is accepted only for AddToCart. The actual test_event_code is
+  // loaded server-side from the saved integration and never exposed to browsers.
+  // Normal production events and all Purchase events remain untouched.
+  let dispatchBody: Record<string, unknown> = { data: body.data };
+  if (body?.test_mode === true) {
+    if (event.event_name !== "AddToCart") return response({ok:false,error:"test_mode_addtocart_only"},400);
+    const {data:integration,error:integrationError}=await db.from("integrations")
+      .select("config,is_active").eq("name","facebook_capi").maybeSingle();
+    const config=(integration?.config ?? {}) as Record<string,unknown>;
+    const testCode=typeof config.test_event_code==="string" ? config.test_event_code.trim()
+      : typeof config.testEventCode==="string" ? config.testEventCode.trim() : "";
+    if (integrationError || integration?.is_active !== true || !testCode) {
+      return response({ok:false,error:"test_event_code_not_configured"},409);
+    }
+    dispatchBody = { ...dispatchBody, test_event_code: testCode };
+  }
+
   // Purchase is durably queued so the customer never waits for Meta's
   // upstream Graph API response. The existing scheduled outbox worker sends
   // it shortly after checkout; event_id remains the order UUID for deduplication.
   if(event.event_name==="Purchase") {
-    const {data:queued,error:queueError}=await db.rpc("queue_meta_capi_purchase",{p_event_id:event.event_id,p_body:body});
+    const {data:queued,error:queueError}=await db.rpc("queue_meta_capi_purchase",{p_event_id:event.event_id,p_body:dispatchBody});
     if(!queueError&&queued===true) return response({ok:true,queued:true});
     return response({ok:false,error:"purchase_queue_failed"},503);
   }
 
-  const {data,error}=await db.rpc("dispatch_meta_capi_event",{p_body:body});
+  const {data,error}=await db.rpc("dispatch_meta_capi_event",{p_body:dispatchBody});
   if(!error&&data===true) return response({ok:true});
   return response({ok:false,error:"dispatch_failed"},503);
 });
