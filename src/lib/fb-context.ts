@@ -75,6 +75,7 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
 
 const ATTRIBUTION_URL_COOKIE = "_oronno_attribution_url_v2";
 const MARKETING_SOURCE_COOKIE = "_oronno_marketing_source_v2";
+const ATTRIBUTION_SESSION_KEY = "oronno_attribution_session_v1";
 
 function readMarketingSourceFromUrl(): { source: MarketingSource; url: string } | null {
   if (typeof window === "undefined") return null;
@@ -111,11 +112,19 @@ export function captureMarketingSource(): MarketingSource {
     writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url, 7);
     return fromUrl.source;
   }
-  // Keep the latest known source across navigation; never let an older
-  // platform click cookie override a more recent TikTok/Facebook visit.
+  // A new browser tab/session with no paid click starts as Direct; do not
+  // inherit a Facebook/TikTok click cookie from an earlier visit.
+  let sameSession = false;
+  try {
+    sameSession = sessionStorage.getItem(ATTRIBUTION_SESSION_KEY) === "1";
+    if (!sameSession) sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1");
+  } catch { /* Treat unavailable session storage as a fresh Direct visit. */ }
+  if (!sameSession) {
+    writeCookie(MARKETING_SOURCE_COOKIE, "direct", 7);
+    if (typeof window !== "undefined") writeCookie(ATTRIBUTION_URL_COOKIE, window.location.href, 7);
+    return "direct";
+  }
   if (saved && ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(saved)) return saved;
-  // Click-id cookies are a fallback only. The saved source represents the
-  // most recent classified visit and must win over stale cookies from another ad network.
   return "direct";
 }
 
