@@ -272,6 +272,7 @@ function safeTrackingSourceUrl(raw?: string | null): string | null {
   try {
     const url = new URL(raw);
     const allowed = new Set(["sheikhseeds.com","www.sheikhseeds.com","oronnonogor.com","www.oronnonogor.com"]);
+    if (url.searchParams.get("admin_preview") === "1") return null;
     return allowed.has(url.hostname.toLowerCase()) ? url.toString().slice(0, 2000) : null;
   } catch { return null; }
 }
@@ -285,13 +286,16 @@ function buildOrderTrackingPayloads(input: {
   fbp?: string | null; fbc?: string | null; deviceId?: string | null;
 }) {
   const sourceUrl = safeTrackingSourceUrl(input.sourceUrl);
+  const trackingBlocked = (() => {
+    try { return !!input.sourceUrl && new URL(input.sourceUrl).searchParams.get("admin_preview") === "1"; } catch { return false; }
+  })();
   const digits = input.phone.replace(/\D/g, "");
   const e164 = digits.startsWith("880") ? digits : digits.replace(/^0/, "880");
   const nameParts = input.customerName.trim().split(/\s+/).filter(Boolean);
   const contents = input.items.map(item => ({ id: String(item.id), quantity: item.quantity, item_price: Number(item.price) }));
   // Every web order gets a server CAPI Purchase (no marketing-source gate);
   // event_id = order UUID deduplicates against the browser Purchase.
-  const metaBody = {
+  const metaBody = trackingBlocked ? null : {
     data: [{
       event_name: "Purchase", event_time: Math.floor(Date.now()/1000),
       event_id: input.orderId, action_source: "website",
@@ -319,7 +323,7 @@ function buildOrderTrackingPayloads(input: {
   let ttclid: string | null = getCookie("_ttclid") ?? null;
   try { const fromUrl=sourceUrl?new URL(sourceUrl).searchParams.get("ttclid"):null; if(fromUrl)ttclid=fromUrl; } catch {}
   const ttp = getCookie("_ttp") ?? null;
-  const tiktokBody = input.marketingSource === "tiktok_ads" ? {
+  const tiktokBody = !trackingBlocked && input.marketingSource === "tiktok_ads" ? {
     event: "Purchase", event_id: input.orderId, event_time: Math.floor(Date.now()/1000),
     ...(sourceUrl ? { event_source_url: sourceUrl } : {}),
     properties: {
@@ -802,6 +806,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
   const { data: savedMarketingSource, error: trackingError } = await supabaseAdmin.rpc("finalize_web_order_tracking" as never, {
     p_order_id: orderId, p_marketing_source: marketingSource,
     p_meta_body: tracking.metaBody, p_tiktok_body: tracking.tiktokBody,
+    p_customer_email: data.customer_email ?? null,
   } as never);
   if (trackingError) logger.error("[placeOrder] tracking queue failed:", trackingError.message);
   return {

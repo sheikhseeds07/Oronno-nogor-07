@@ -54,8 +54,10 @@ Deno.serve(async (req: Request) => {
     return response({ok:false,error:"invalid_event"},400);
   }
   if (event.event_source_url) {
-    try { if(!allowedHosts.has(new URL(event.event_source_url).hostname.toLowerCase())) return response({ok:false,error:"invalid_source"},400); }
-    catch { return response({ok:false,error:"invalid_source"},400); }
+    try {
+      const sourceUrl=new URL(event.event_source_url);
+      if(!allowedHosts.has(sourceUrl.hostname.toLowerCase())||sourceUrl.searchParams.get("admin_preview")==="1") return response({ok:false,error:"invalid_source"},400);
+    } catch { return response({ok:false,error:"invalid_source"},400); }
   }
 
   if(event.event_name==="Purchase") {
@@ -64,8 +66,10 @@ Deno.serve(async (req: Request) => {
       .select("id,total,source,marketing_source,originated_from_import,originated_from_incomplete")
       .eq("id",event.event_id).maybeSingle();
     if(error||!order) return response({ok:false,error:"order_not_found"},404);
-    if(order.source!=="web"||order.marketing_source!=="facebook_ads"||order.originated_from_import===true||order.originated_from_incomplete===true) {
-      return response({ok:false,error:"order_not_attributed_to_facebook_ads"},403);
+    // Every real web order sends a server Purchase (no marketing-source gate,
+    // matching the browser Purchase); imports/incomplete-origin orders never do.
+    if(order.source!=="web"||order.originated_from_import===true||order.originated_from_incomplete===true) {
+      return response({ok:false,error:"order_not_eligible_for_purchase"},403);
     }
     const value=Number(event.custom_data?.value);
     if(!Number.isFinite(value)||Math.abs(value-Number(order.total))>0.01) return response({ok:false,error:"order_value_mismatch"},400);
