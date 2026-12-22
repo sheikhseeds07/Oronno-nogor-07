@@ -220,16 +220,17 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   // the order UUID eventID deduplicates it against the server CAPI event.
   // The source is kept only to decide the TikTok bridge below.
   const purchaseSource = event === "Purchase" ? verifiedPurchaseSource ?? "unknown" : null;
-  // A Purchase is browser-trackable only when the completed order is marked
-  // Facebook-attributed AND this browser still holds matching, fresh click evidence.
-  if (event === "Purchase" && (purchaseSource !== "facebook_ads" || !hasVerifiedFacebookAdClick())) return "";
+  // Meta Purchase requires both the server-confirmed source and fresh click
+  // evidence. TikTok Purchase remains exclusive to the TikTok bridge.
+  const sendToMeta = event !== "Purchase"
+    || (purchaseSource === "facebook_ads" && hasVerifiedFacebookAdClick());
+  const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
+  if (event === "Purchase" && !sendToMeta && !sendToTikTok) return "";
   if (inFlight.has(id) || readSentIds().includes(id)) return id;
   inFlight.add(id);
   recentEvents.set(signature, { id, at: now });
   window.setTimeout(() => inFlight.delete(id), DUPLICATE_WINDOW_MS);
   const item: QueuedEvent = { event, params, eventID: id, ...(event === "Purchase" ? { marketingSource: purchaseSource ?? undefined } : {}) };
-  const sendToMeta = true;
-  const sendToTikTok = event !== "Purchase" || purchaseSource === "tiktok_ads";
   if (sendToMeta) {
     const fbq = getFbq();
     if (fbq) {
