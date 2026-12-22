@@ -5,23 +5,26 @@ import { logger } from "@/lib/logger";
 export async function startAdvancePayment(input: {
   intentId: string; includeNutrimix: boolean; homeCheckout: boolean;
   name: string; phone: string; email?: string | null; totalAmount?: number | null;
-  courierHistory?: unknown; origin: string;
+  courierHistory?: unknown; origin: string; requiredAdvance?: boolean;
 }) {
   const cfg = await getUddoktaConfig();
   if (!cfg.enabled) throw new Error("অগ্রিম পেমেন্ট এখনো চালু হয়নি");
+  // Bad courier history: only the fixed advance (50). Normal customer who
+  // voluntarily selects bKash/Nagad pays the full order total.
+  const chargeAmount = input.requiredAdvance ? cfg.advanceAmount : Number(input.totalAmount ?? cfg.advanceAmount);
   const admin = supabaseAdmin as any;
   const { data: row, error } = await admin.from("advance_payments").insert({
     intent_id: input.intentId, include_nutrimix: input.includeNutrimix, home_checkout: input.homeCheckout,
     customer_name: input.name, customer_phone: input.phone, customer_email: input.email ?? null,
-    amount: cfg.advanceAmount, total_amount: input.totalAmount ?? null,
+    amount: chargeAmount, total_amount: input.totalAmount ?? null,
     courier_history: input.courierHistory ?? null, status: "pending",
   }).select("id").single();
   if (error || !row?.id) throw new Error(error?.message || "Payment record তৈরি হয়নি");
   const paymentUrl = await createUddoktaCharge({
     paymentId: row.id, name: input.name, email: input.email, phone: input.phone,
-    amount: cfg.advanceAmount, origin: input.origin,
+    amount: chargeAmount, origin: input.origin,
   });
-  return { payment_url: paymentUrl, advance_amount: cfg.advanceAmount };
+  return { payment_url: paymentUrl, advance_amount: chargeAmount };
 }
 
 // Verify with UddoktaPay, then finalize the stored checkout intent exactly once.

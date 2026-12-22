@@ -54,7 +54,9 @@ export function PaymentMethodSelector({ phone, themeColor = "#166534", total }: 
       <div className="lp-inline-title">পেমেন্ট মাধ্যম</div>
       <div className="lp-inline-options flex flex-col gap-[5px]">
         {!advanceOnly && option("cod", "ক্যাশ অন ডেলিভারি", "পণ্য হাতে পেয়ে পেমেন্ট করুন", Wallet)}
-        {enabled && option("advance", `বিকাশ/নগদে ৳${amount} অগ্রিম`, total ? `বাকি ৳${Math.max(0, total - amount)} ডেলিভারির সময় দিন` : "বাকি টাকা ডেলিভারির সময় দিন", Smartphone)}
+        {enabled && (advanceOnly
+          ? option("advance", `বিকাশ/নগদে ৳${amount} অগ্রিম`, total ? `বাকি ৳${Math.max(0, total - amount)} ডেলিভারির সময় দিন` : "বাকি টাকা ডেলিভারির সময় দিন", Smartphone)
+          : option("advance", "বিকাশ/নগদে সম্পূর্ণ পেমেন্ট", total ? `এখনই সম্পূর্ণ ৳${total} পেমেন্ট করুন` : "এখনই সম্পূর্ণ পেমেন্ট করুন", Smartphone))}
         {advanceOnly && (
           <p className="text-[11px] font-semibold text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-2">
             আপনার আগের ডেলিভারি ইতিহাসের কারণে এই অর্ডারে ৳{amount} অগ্রিম পেমেন্ট করতে হবে। বাকি টাকা পণ্য হাতে পেয়ে দেবেন।
