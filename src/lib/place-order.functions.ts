@@ -233,7 +233,7 @@ const LandingOrderInputSchema = InputSchema.extend({ landing_slug: z.string().mi
 
 type OrderMarketingSource = "facebook_ads" | "tiktok_ads" | "organic" | "direct" | "unknown";
 
-function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" | "tiktok_ads" | "organic" | null {
+function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" | "tiktok_ads" | "direct" | null {
   if (!rawUrl) return null;
   try {
     const url = new URL(rawUrl);
@@ -243,7 +243,7 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
     const paidMedium = /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium);
     if (params.has("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
     if (params.has("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
-    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
+    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
     const host = url.hostname.toLowerCase();
     if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
     if (/(^|\.)((google|bing|yahoo|duckduckgo)\.)/.test(host)) return "organic";
@@ -251,18 +251,15 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
   return null;
 }
 
-function resolveMarketingSource(inputSource?: string | null, sourceUrl?: string | null): OrderMarketingSource {
-  // An explicit paid click ID/UTM or a known search/platform referrer overrides stale client attribution.
+function resolveMarketingSource(_inputSource?: string | null, sourceUrl?: string | null): OrderMarketingSource {
+  // The persisted acquisition URL is authoritative; never promote a client-
+  // supplied marketing_source label into paid attribution by itself.
   const fromUrl = classifyMarketingSourceFromUrl(sourceUrl);
   if (fromUrl) return fromUrl;
-  if (inputSource === "facebook_ads" || inputSource === "tiktok_ads" || inputSource === "organic" || inputSource === "direct") return inputSource;
-  // Keep the durable first-visit attribution ahead of platform click-id cookies:
-  // both networks' cookies can coexist after a customer visits multiple ads.
-  const saved = getCookie("_oronno_marketing_source_v2");
-  if (saved === "facebook_ads" || saved === "tiktok_ads" || saved === "organic" || saved === "direct") return saved;
   const refererSource = classifyMarketingSourceFromUrl(getRequestHeader("referer"));
   if (refererSource) return refererSource;
-  return "unknown";
+  // New/ambiguous visits are Direct, never Unknown or a stale paid-cookie hit.
+  return "direct";
 }
 
 const sha256Normalized = (value: string) => createHash("sha256").update(value.trim().toLowerCase()).digest("hex");
