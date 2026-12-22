@@ -1,4 +1,5 @@
 import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
+import { PaymentMethodSelector } from "@/components/checkout/PaymentMethodSelector";
 import { SafeImage } from "@/components/SafeImage";
 import { useEffect, useMemo, useState, useRef, type ReactElement, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
@@ -240,13 +241,13 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
           ...getFbContext(),
         },
       });
-      landingIntentIdRef.current = intent.id;
+      landingIntentIdRef.current = intent.id; if ((intent as any).payment_url) { window.location.href = (intent as any).payment_url; return; }
 
       // Keep the validated checkout intent pending while the NUTRIMIX offer is shown.
       // If the customer makes no choice, finalize the main product without NUTRIMIX.
       setNutrimix(p);
       setNutrimixOpen(true);
-      landingIntentIdRef.current = intent.id;
+      landingIntentIdRef.current = intent.id; if ((intent as any).payment_url) { window.location.href = (intent as any).payment_url; return; }
     } catch (error) {
       landingInitiateCheckoutRef.current = false;
       notifyOrderError(error);
@@ -270,6 +271,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       });
       const purchaseItems = [{ id: current.product_id || `landing-offer:${page.id}:${selected || "unknown"}`, name: current.name, price: current.price, quantity: 1 }, ...(include && nutrimix ? [{ id: nutrimix.id, name: nutrimix.name, price: Number(nutrimix.sale_price ?? nutrimix.price), quantity: 1 }] : [])];
       const purchaseTotal = purchaseItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + shipping;
+      if ((order as any).payment_url) { window.location.href = (order as any).payment_url; return; }
       trackPurchase(purchaseItems, purchaseTotal, order.id, order.marketing_source);
       toast.success("অর্ডার সফল হয়েছে!");
       navigate({ to: "/order/$id", params: { id: order.id } });
@@ -321,6 +323,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
       }
       const order = await runPlaceOrder({ data: { customer_name: form.name, customer_phone: normalizedPhone, customer_address: form.address, customer_email: form.email.trim() || null, delivery_fee: shipping, items, notes: form.note || null, alternative_phone: form.altPhone || null, ...getFbContext() } });
       orderCreatedRef.current = true;
+      if ((order as any).payment_url) { window.location.href = (order as any).payment_url; return; }
       trackPurchase(items, total, order.id, order.marketing_source);
       toast.success("অর্ডার সফল হয়েছে!");
       navigate({ to: "/order/$id", params: { id: order.id } });
@@ -687,11 +690,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-all-product-primary text-sm font-black text-all-product-primary-foreground">৩</span>
                 <h3 className="font-black">পেমেন্ট ও অর্ডার</h3>
               </div>
-              <div className="mb-4 flex items-center gap-3 rounded-md border border-all-product-primary/30 bg-all-product-soft p-3">
-                <Wallet className="h-5 w-5 text-all-product-primary" />
-                <div className="flex-1"><div className="text-sm font-black">ক্যাশ অন ডেলিভারি</div><div className="text-xs text-all-product-muted">পণ্য হাতে পেয়ে টাকা দিন</div></div>
-                <Check className="h-5 w-5 text-all-product-primary" />
-              </div>
+              <div className="mb-4"><PaymentMethodSelector phone={form.phone} total={total} /></div>
               <div className="mb-4 divide-y divide-all-product-line rounded-md border border-all-product-line text-sm">
                 <div className="flex justify-between p-3"><span className="text-all-product-muted">পণ্যের মূল্য</span><b>{taka(subtotal)}</b></div>
                 <div className="flex justify-between p-3"><span className="text-all-product-muted">ডেলিভারি</span><b>{shipping === 0 ? "ফ্রি" : taka(shipping)}</b></div>

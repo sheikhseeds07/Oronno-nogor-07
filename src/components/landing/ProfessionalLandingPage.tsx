@@ -94,6 +94,7 @@ export function ProfessionalLandingPage({ slug, variant }: Props) {
       const items = [{ id: selectedPackage.product_id || `addon-${selected}`, name: selectedPackage.name, price: selectedPackage.price, quantity: qty }];
       trackInitiateCheckout(items, total);
       const order = await runPlaceOrder({ data: { landing_slug: slug, customer_name: form.name, customer_phone: form.phone.replace(/[\s-]/g, ""), customer_address: form.address, customer_email: form.email.trim() || null, delivery_fee: shipping, items, notes: form.note || null, ...getFbContext() } });
+      if ((order as any).payment_url) { window.location.href = (order as any).payment_url; return; }
       trackPurchase(items, total, order.id, order.marketing_source);
       toast.success("অর্ডার সফল হয়েছে!");
       navigate({ to: "/order/$id", params: { id: order.id } });

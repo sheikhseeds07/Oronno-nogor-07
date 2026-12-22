@@ -1,4 +1,5 @@
 import { getLandingPageForRoute } from "@/lib/landing-page-cache.functions";
+import { PaymentMethodSelector } from "@/components/checkout/PaymentMethodSelector";
 import { SafeImage } from "@/components/SafeImage";
 import { useNavigate } from "@tanstack/react-router";
 import { landingBaseSlug, landingDataSlug } from "@/lib/landing-slug";
@@ -243,7 +244,7 @@ export function CleanLandingPage({slug}:{slug:string}){
     const nutrimixItem={id:p.id,name:p.name,price:p.price,quantity:1};
     if(!firedICRef.current){firedICRef.current=true;trackInitiateCheckout([seedItem],total);}
     const intent=await runCreateLandingIntent({data:{checkout_session_id:landingCheckoutSessionRef.current,customer_name:form.name,customer_phone:normalizeBdPhone(form.phone),customer_address:form.address,customer_email:form.email.trim()||null,delivery_fee:deliveryFee,seed_items:[seedItem],nutrimix_item:nutrimixItem,notes:form.note||null,alternative_phone:form.altPhone||null,...getFbContext()}});
-    landingIntentIdRef.current=intent.id;
+    landingIntentIdRef.current=intent.id; if((intent as any).payment_url){window.location.href=(intent as any).payment_url;return;}
     setNutrimix(p);setNutrimixOpen(true);
   }catch(error){notifyOrderError(error)}
  };
@@ -257,6 +258,7 @@ export function CleanLandingPage({slug}:{slug:string}){
    const order=await runFinalizeLandingIntent({data:{intent_id:landingIntentIdRef.current,include_nutrimix:include,emit_purchase:true,...getFbContext()}});
    const purchaseItems=[{id:selected?.product_id||`addon-${selectedPkg}`,name:selected?.name||"Seed",price:selected?.price||0,quantity:1},...(include&&nutrimix?[{id:nutrimix.id,name:nutrimix.name,price:Number(nutrimix.sale_price??nutrimix.price),quantity:1}]:[])];
    const purchaseTotal=purchaseItems.reduce((sum,item)=>sum+item.price*item.quantity,0)+deliveryFee;
+   if ((order as any).payment_url) { window.location.href = (order as any).payment_url; return; }
    trackPurchase(purchaseItems,purchaseTotal, order.id, order.marketing_source);
    toast.success(include?"অর্ডার সফল হয়েছে! NUTRIMIX সহ":"অর্ডার সফল হয়েছে!");
    navigate({to:"/order/$id",params:{id:order.id}});
@@ -320,7 +322,7 @@ export function CleanLandingPage({slug}:{slug:string}){
    <div className="seed-checkout-block seed-checkout-details"><div className="seed-checkout-heading"><span>১</span><h2>আপনার তথ্য দিন</h2></div><div className="seed-checkout-fields"><label><b>{fieldLabel(C.name_label)} <i>*</i></b><span className="seed-checkout-input"><User/><input required value={form.name} onChange={e=>setForm({...form,name:e.target.value})} placeholder={isSeedCombo?"আপনার নাম লিখুন":"আপনার পুরো নাম"}/></span></label><label><b>{fieldLabel(C.phone_label)} <i>*</i></b><span className={`seed-checkout-input ${phoneErr?"is-error":""}`}><Phone/><input ref={phoneRef} required type="tel" inputMode="numeric" maxLength={11} value={form.phone} onChange={e=>{const v=toAsciiDigits(e.target.value).replace(/[^\d]/g,"").slice(0,11);setForm({...form,phone:v});setPhoneErr(p=>p&&isValidBdPhone(v)?"":p)}} aria-invalid={Boolean(phoneErr)} placeholder="01XXXXXXXXX"/></span>{phoneErr&&<small>{phoneErr}</small>}</label><label><b>{fieldLabel(C.address_label)} <i>*</i></b><span className="seed-checkout-input seed-checkout-address"><MapPin/><textarea required rows={3} value={form.address} onChange={e=>setForm({...form,address:e.target.value})} placeholder="গ্রাম/এলাকা, থানা, জেলা"/></span></label></div></div>
    <div className="seed-checkout-block"><LpOptionalOrderFields altPhone={form.altPhone} note={form.note} email={form.email} onAltPhoneChange={value=>setForm(current=>({...current,altPhone:value}))} onNoteChange={value=>setForm(current=>({...current,note:value}))} onEmailChange={value=>setForm(current=>({...current,email:value}))} themeColor={themeColor}/></div>
    <div className="seed-checkout-block"><div className="seed-checkout-heading"><span>২</span><h2>অফার সিলেক্ট করুন</h2></div><div className="seed-checkout-offers">{packages.map((p,i)=>{const active=selectedPkg===i;return <Button type="button" variant="outline" key={i} onClick={()=>setSelectedPkg(i)} className={`seed-checkout-offer ${active?"is-selected":""}`}><span className="seed-checkout-radio">{active&&<Check/>}</span>{p.image&&<SafeImage src={toImg(p.image,{w:140,q:78})} alt="" width={58} height={58} loading="lazy" decoding="async"/>}<span className="seed-checkout-offer-copy"><strong className="break-words whitespace-normal">{p.label}</strong><small>{p.delivery_fee===0?"ফ্রি ডেলিভারি":`ডেলিভারি ${taka(p.delivery_fee)}`}</small></span><span className="seed-checkout-offer-price"><strong>{taka(p.price)}</strong>{p.old&&p.old>p.price&&<del>{taka(p.old)}</del>}{p.badge&&<em>{p.badge}</em>}</span></Button>})}</div></div>
-   <div className="seed-checkout-block"><div className="seed-checkout-heading"><span>৩</span><h2>পেমেন্ট ও অর্ডার</h2></div><div className="seed-checkout-payment"><Wallet/><span><strong>ক্যাশ অন ডেলিভারি</strong><small>পণ্য হাতে পেয়ে টাকা দিন</small></span><Check/></div><div className="seed-checkout-summary"><div><span>পণ্যের মূল্য</span><b>{taka(subtotal)}</b></div><div><span>ডেলিভারি</span><b>{deliveryFee===0?"ফ্রি":taka(deliveryFee)}</b></div><div><strong>সর্বমোট</strong><b>{taka(total)}</b></div></div></div>
+   <div className="seed-checkout-block"><div className="seed-checkout-heading"><span>৩</span><h2>পেমেন্ট ও অর্ডার</h2></div><PaymentMethodSelector phone={form.phone} themeColor={themeColor} total={total} /><div className="seed-checkout-summary"><div><span>পণ্যের মূল্য</span><b>{taka(subtotal)}</b></div><div><span>ডেলিভারি</span><b>{deliveryFee===0?"ফ্রি":taka(deliveryFee)}</b></div><div><strong>সর্বমোট</strong><b>{taka(total)}</b></div></div></div>
    <Button type="submit" disabled={submitting} aria-busy={submitting} className="seed-checkout-submit">{submitting?<span className="h-5 w-5 animate-spin rounded-full border-[3px] border-white/30 border-t-white" aria-hidden="true"/>:<ShieldCheck/>}{submitting?"অর্ডার হচ্ছে...":`${C.submit_text} — ${taka(total)}`}</Button>
   </form></section>
  </div><div className="lp-footer-wrap"><Footer/></div>

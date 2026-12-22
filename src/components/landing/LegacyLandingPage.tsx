@@ -183,6 +183,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
           ...fbCtx,
         },
       });
+      if ((order as any).payment_url) { window.location.href = (order as any).payment_url; return; }
       trackPurchase(
         items.map((i) => ({ id: String(i.id), name: i.name, price: i.price, quantity: i.quantity })),
         total, order.id, order.marketing_source);

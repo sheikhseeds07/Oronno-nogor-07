@@ -7,6 +7,17 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 import { LIVE_DATABASE_KEY, LIVE_DATABASE_URL } from "@/lib/personal-supabase/client";
 import { BLOCKED_ORDER_CODE, BLOCKED_ORDER_MESSAGE, COURIER_GUARD_CODE, COURIER_GUARD_MESSAGE } from "@/lib/order-block";
+import { evaluateCourierRisk } from "@/lib/courier-risk.server";
+import { startAdvancePayment } from "@/lib/advance-payment.server";
+import { getUddoktaConfig } from "@/lib/uddoktapay.server";
+
+export function paymentChoiceFromCookie(): "cod" | "advance" {
+  return getCookie("ss_payment_method") === "advance" ? "advance" : "cod";
+}
+function requestOrigin(): string {
+  const host = getRequestHeader("host") ?? "sheikhseeds.com";
+  return `https://${host}`;
+}
 
 
 const PHONE_RE = /^01[3-9][0-9]{8}$/;
@@ -148,49 +159,22 @@ async function assertCourierGuard(input: {
   phone: string; name?: string | null; address?: string | null;
   deliveryFee: number; items: Array<Record<string, unknown>>;
   notes?: string | null; sourceUrl?: string | null; marketingSource?: string;
-}) {
-  try {
-    const [settingsResult, overall] = await Promise.all([
-      supabaseAdmin.from("site_settings").select("settings").order("id", { ascending: true }).limit(10),
-      fetchCourierOverall(input.phone),
-    ]);
-    const settings = (Array.isArray(settingsResult.data) ? settingsResult.data : []).reduce(
-      (merged, row) => ({ ...merged, ...((row?.settings ?? {}) as Record<string, unknown>) }), {} as Record<string, unknown>);
-    if (settings.courier_guard_enabled === false || !overall) return;
-    const thresholdRaw = Number(settings.courier_guard_success_percent ?? 60);
-    const threshold = Number.isFinite(thresholdRaw) ? Math.max(0, Math.min(100, thresholdRaw)) : 60;
-    const minRaw = Number(settings.courier_guard_min_parcels ?? 5);
-    const minParcels = Number.isFinite(minRaw) ? Math.max(1, Math.floor(minRaw)) : 5;
-    const allCancelled = overall.total > 0 && overall.cancelled >= overall.total && overall.success === 0;
-    const blockAll3 = settings.courier_guard_block_all_cancelled_3 !== false;
-    const blockAll4 = settings.courier_guard_block_all_cancelled_4 !== false;
-    const smallHistoryBlock = (overall.total === 3 && blockAll3) || (overall.total === 4 && blockAll4);
-    if (!(allCancelled && smallHistoryBlock)) {
-      if (overall.total < minParcels || threshold <= 0) return;
-      const ratio = (overall.success / overall.total) * 100;
-      if (ratio >= threshold) return;
-    }
-    // Blocked: keep as incomplete lead for a call, never create order/Purchase.
-    const subtotal = input.items.reduce((sum, item) => sum + (item.is_freebie ? 0 : Number(item.price ?? 0) * Number(item.quantity ?? 1)), 0);
-    await supabaseAdmin.rpc("upsert_incomplete_checkout", {
-      p_phone: input.phone,
-      p_ip: getClientIp(),
-      p_customer_name: input.name ?? null,
-      p_customer_address: input.address ?? null,
-      p_delivery_zone: null,
-      p_delivery_fee: input.deliveryFee,
-      p_subtotal: subtotal,
-      p_total: subtotal + input.deliveryFee,
-      p_note: input.notes ?? null,
-      p_items: input.items,
-      p_marketing_source: resolveMarketingSource(input.marketingSource as never, input.sourceUrl),
-      p_source_url: input.sourceUrl ?? null,
-    } as never).then(() => undefined, () => undefined);
-    throw new Error(`${COURIER_GUARD_CODE}: ${COURIER_GUARD_MESSAGE}`);
-  } catch (err) {
-    if (err instanceof Error && err.message.includes(COURIER_GUARD_CODE)) throw err;
-    logger.warn("[courierGuard] lookup failed, allowing order:", err instanceof Error ? err.message : String(err));
-  }
+}): Promise<{ risk: boolean; overall: CourierOverall | null; advanceRequired: boolean }> {
+  const { risk, overall } = await evaluateCourierRisk(input.phone);
+  if (!risk) return { risk: false, overall, advanceRequired: false };
+  const cfg = await getUddoktaConfig().catch(() => null);
+  if (cfg?.enabled) return { risk: true, overall, advanceRequired: true };
+  // Advance payment not configured: keep previous behaviour (incomplete lead, no Purchase).
+  const subtotal = input.items.reduce((sum, item) => sum + (item.is_freebie ? 0 : Number(item.price ?? 0) * Number(item.quantity ?? 1)), 0);
+  await supabaseAdmin.rpc("upsert_incomplete_checkout", {
+    p_phone: input.phone, p_ip: getClientIp(), p_customer_name: input.name ?? null,
+    p_customer_address: input.address ?? null, p_delivery_zone: null,
+    p_delivery_fee: input.deliveryFee, p_subtotal: subtotal, p_total: subtotal + input.deliveryFee,
+    p_note: input.notes ?? null, p_items: input.items,
+    p_marketing_source: resolveMarketingSource(input.marketingSource as never, input.sourceUrl),
+    p_source_url: input.sourceUrl ?? null,
+  } as never).then(() => undefined, () => undefined);
+  throw new Error(`${COURIER_GUARD_CODE}: ${COURIER_GUARD_MESSAGE}`);
 }
 
 async function assertMinimumHomeOrder(items: Array<{ price: number; quantity: number; is_freebie?: boolean }>) {
@@ -475,7 +459,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
       assertCustomerDeviceNotBlocked(deviceId),
       resolveSeedcombo48Items(data.seed_items, data.source_url),
     ]);
-    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
+    const guard = await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
     const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
       p_checkout_session_id: data.checkout_session_id,
       p_customer_name: data.customer_name,
@@ -500,11 +484,24 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
       throw new Error(error.message || "Checkout intent create failed");
     }
     if (!intentId || typeof intentId !== "string") throw new Error("Checkout intent create failed");
+    if (guard.advanceRequired || paymentChoiceFromCookie() === "advance") {
+      const total = authoritativeSeedItems.reduce((sum, i) => sum + i.price * i.quantity, 0) + data.delivery_fee;
+      const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: false, name: data.customer_name, phone: data.customer_phone, email: data.customer_email ?? null, totalAmount: total, courierHistory: guard.overall, origin: requestOrigin() });
+      return { id: intentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount };
+    }
     return { id: intentId };
   });
 
 
 async function finalizeCheckoutIntent(input: { intentId: string; includeNutrimix: boolean; homeCheckout: boolean; emitPurchase: boolean }) {
+  // If an advance payment was started for this intent, order creation happens
+  // only after verified payment (payment-return/webhook), never here.
+  const { data: pendingPay } = await (supabaseAdmin as any).from("advance_payments")
+    .select("id,status,order_id").eq("intent_id", input.intentId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  if (pendingPay && !pendingPay.order_id) {
+    throw new Error("অগ্রিম পেমেন্ট সম্পন্ন হলে অর্ডারটি কনফার্ম হবে");
+  }
+  if (pendingPay?.order_id) return { id: pendingPay.order_id as string, marketing_source: "unknown" as OrderMarketingSource };
   const { data, error } = await supabaseAdmin.rpc("finalize_checkout_intent_fast" as never, {
     p_intent_id: input.intentId,
     p_include_nutrimix: input.includeNutrimix,
@@ -603,7 +600,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
         throw new Error("ন্যূনতম ৳" + minimum + " টাকার পণ্য কিনতে হবে। আপনার বর্তমান মোট ৳" + subtotal + " — আরও ৳" + (minimum - subtotal) + " টাকার পণ্য যোগ করুন।");
       }
     }
-    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
+    const guard = await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
     if (settings.home_nutrimix_popup_enabled !== true) throw new Error("NUTRIMIX অফারটি বর্তমানে চালু নেই");
     const name = String(settings.home_nutrimix_product_name || 'NUTRIMIX - "অনুখাদ্য" 200 GM').trim();
     const price = Number(settings.home_nutrimix_product_price ?? 200);
@@ -629,6 +626,11 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       p_customer_email: data.customer_email ?? null,
     } as never);
     if (error || !intentId || typeof intentId !== "string") throw new Error(error?.message || "Checkout intent create failed");
+    if (guard.advanceRequired || paymentChoiceFromCookie() === "advance") {
+      const total = authoritativeSeedItems.reduce((sum, i) => sum + i.price * i.quantity, 0) + Math.max(0, Math.floor(Number(settings.shop_fixed_delivery_fee ?? 150)));
+      const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: true, name: data.customer_name, phone: data.customer_phone, email: data.customer_email ?? null, totalAmount: total, courierHistory: guard.overall, origin: requestOrigin() });
+      return { id: intentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount };
+    }
     return { id: intentId };
   });
 
@@ -651,7 +653,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     landingLookup,
     resolveSeedcombo48Items(data.items, sourceUrl),
   ]);
-  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: resolvedItems as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
+  const guard = await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: resolvedItems as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
 
   let effectiveDeliveryFee = data.delivery_fee;
   if (!landingResult.error && landingResult.data) {
@@ -774,6 +776,22 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     }
   }
 
+  if (guard.advanceRequired || paymentChoiceFromCookie() === "advance") {
+    const { data: advIntentId, error: advIntentError } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
+      p_checkout_session_id: crypto.randomUUID(), p_customer_name: data.customer_name.trim(),
+      p_customer_phone: customerPhone, p_customer_address: data.customer_address.trim(),
+      p_delivery_fee: effectiveDeliveryFee, p_seed_items: orderItems, p_nutrimix_item: null,
+      p_notes: data.notes ?? null, p_client_ip: clientIp, p_device_id: deviceId,
+      p_alternative_phone: data.alternative_phone ?? null, p_fbp: data.fbp ?? null, p_fbc: data.fbc ?? null,
+      p_user_agent: getRequestHeader("user-agent") ?? null, p_source_url: sourceUrl,
+      p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
+      p_customer_email: data.customer_email ?? null,
+    } as never);
+    if (advIntentError || !advIntentId || typeof advIntentId !== "string") throw new Error(advIntentError?.message || "Checkout intent create failed");
+    const advTotal = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
+    const pay = await startAdvancePayment({ intentId: advIntentId, includeNutrimix: false, homeCheckout: isShopCheckout, name: data.customer_name, phone: customerPhone, email: data.customer_email ?? null, totalAmount: advTotal, courierHistory: guard.overall, origin: requestOrigin() });
+    return { id: advIntentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount, marketing_source: resolveMarketingSource(data.marketing_source, data.source_url) };
+  }
   const { data: orderId, error: orderError } = await supabaseAdmin.rpc("place_public_order", {
     p_customer_name: data.customer_name.trim(),
     p_customer_phone: customerPhone,
@@ -873,7 +891,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
 
   const items = [{ id: offer.id, name: offer.name, price: offer.price, quantity: requested.quantity }];
   const sourceUrl = data.source_url ?? getRequestHeader("referer") ?? null;
-  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: offer.deliveryFee, items: items as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
+  const guard = await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: offer.deliveryFee, items: items as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
   const { data: intentId, error: intentError } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
     p_checkout_session_id: crypto.randomUUID(),
     p_customer_name: data.customer_name.trim(),
@@ -899,6 +917,10 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     throw new Error(rpcMessage || "Checkout intent create failed");
   }
 
+  if (guard.advanceRequired || paymentChoiceFromCookie() === "advance") {
+    const pay = await startAdvancePayment({ intentId, includeNutrimix: false, homeCheckout: false, name: data.customer_name, phone: customerPhone, email: data.customer_email ?? null, totalAmount: items[0].price * items[0].quantity + offer.deliveryFee, courierHistory: guard.overall, origin: requestOrigin() });
+    return { id: intentId, payment_url: pay.payment_url, advance_amount: pay.advance_amount, marketing_source: resolveMarketingSource(data.marketing_source, sourceUrl) };
+  }
   const { data: result, error: orderError } = await supabaseAdmin.rpc("finalize_checkout_intent_fast" as never, {
     p_intent_id: intentId, p_include_nutrimix: false,
     p_home_checkout: false, p_emit_purchase: true,
