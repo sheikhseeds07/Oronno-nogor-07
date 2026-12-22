@@ -5,7 +5,6 @@ import { toImg } from "@/lib/img";
 import { taka } from "@/lib/format";
 import { toast } from "sonner";
 import { isValidBdPhone, phoneSubmitError, toAsciiDigits } from "@/lib/bd-phone";
-import { PaymentMethodSelector } from "@/components/checkout/PaymentMethodSelector";
 
 export const bnNum = (n: number | string) => String(n).replace(/[0-9]/g, d => "০১২৩৪৫৬৭৮৯"[Number(d)]);
 export const bnTaka = (n: number) => "৳" + bnNum(Math.round(Number(n) || 0).toLocaleString("en-US"));
@@ -149,7 +148,13 @@ export function LpCheckoutCard({ formId, onSubmit, values, onChange, packages, s
       <div><label className="text-[13px] font-semibold text-slate-900 block mb-1.5">ডেলিভারি ঠিকানা</label><div className="relative"><MapPin className="w-4 h-4 absolute left-3 top-3 text-slate-400" /><textarea required rows={3} value={values.address} onChange={e => onChange("address", e.target.value)} placeholder="গ্রাম/এলাকা, থানা, জেলা" className={inputCls + " resize-none"} /></div></div>
       <LpOptionalOrderFields altPhone={values.altPhone ?? ""} note={values.note ?? ""} email={values.email ?? ""} onAltPhoneChange={value => onChange("altPhone", value)} onNoteChange={value => onChange("note", value)} onEmailChange={value => onChange("email", value)} themeColor={themeColor} />
       <LpPackageSelector packages={packages} selected={selectedPkg} onSelect={onSelectPkg} themeColor={themeColor} title={packageTitle} />
-      <PaymentMethodSelector phone={values.phone} themeColor={themeColor} total={total} />
+      <div className="lp-inline-selector"><div className="lp-inline-title">পেমেন্ট মাধ্যম</div><div className="lp-inline-options">
+        <div className="lp-inline-option w-full flex items-center gap-2 border text-left bg-white" style={{ borderColor: themeColor, background: themeColor + "0D", boxShadow: `0 0 0 1px ${themeColor}` }}>
+          <span className="grid place-items-center w-8 h-8 rounded-lg shrink-0" style={{ background: themeBg10, color: themeColor }}><Wallet className="w-4 h-4" /></span>
+          <div className="flex-1 min-w-0"><div className="lp-option-name font-semibold text-slate-900">ক্যাশ অন ডেলিভারি</div><div className="text-[10px] text-slate-500">পণ্য হাতে পেয়ে পেমেন্ট করুন</div></div>
+          <span className="grid place-items-center w-4 h-4 rounded-full border-2 shrink-0" style={{ background: themeColor, borderColor: themeColor }}><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>
+        </div>
+      </div></div>
       <div className="lp-inline-summary text-sm divide-y divide-slate-100 overflow-hidden">
         <div className="flex justify-between px-3.5"><span className="text-slate-500">সাবটোটাল</span><span className="font-semibold text-slate-900">{taka(subtotal)}</span></div>
         <div className="flex justify-between px-3.5"><span className="text-slate-500">ডেলিভারি ফি</span><span className="font-semibold text-slate-900">{deliveryFee === 0 ? "ফ্রি" : taka(deliveryFee)}</span></div>
