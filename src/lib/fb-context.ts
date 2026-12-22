@@ -64,7 +64,7 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
     const paidMedium = /^(paid|cpc|ppc|paid_social|paidsocial|ads|paid-social)$/.test(medium);
     if (params.has("fbclid") || (paidMedium && ["facebook", "facebook_ads", "meta", "meta_ads", "instagram", "instagram_ads", "fb", "ig"].includes(utm))) return "facebook_ads";
     if (params.has("ttclid") || (paidMedium && ["tiktok", "tiktok_ads", "tt"].includes(utm))) return "tiktok_ads";
-    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "organic";
+    if (["google", "bing", "yahoo", "duckduckgo"].includes(utm)) return "direct";
     const host = url.hostname.toLowerCase();
     // Platform referrals without a paid click ID are organic, not paid ads.
     if (/(^|\.)((facebook|fb|instagram)\.com|fb\.me|tiktok\.com)$/.test(host)) return "organic";
@@ -107,8 +107,6 @@ export function captureMarketingSource(): MarketingSource {
   // Save the original ad/referral URL before the visitor navigates to /checkout.
   // The checkout URL itself is not the acquisition source.
   if (fromUrl) {
-    // An organic referrer must not overwrite a saved paid Facebook touch.
-    if (fromUrl.source === "organic" && saved === "facebook_ads") return saved;
     writeCookie(MARKETING_SOURCE_COOKIE, fromUrl.source, 7);
     writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url, 7);
     return fromUrl.source;
@@ -118,7 +116,7 @@ export function captureMarketingSource(): MarketingSource {
   if (saved && ["facebook_ads", "tiktok_ads", "organic", "direct"].includes(saved)) return saved;
   // Click-id cookies are a fallback only. The saved source represents the
   // most recent classified visit and must win over stale cookies from another ad network.
-  return "unknown";
+  return "direct";
 }
 
 export type FbContext = {
