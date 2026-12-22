@@ -114,7 +114,8 @@ function readCapiRetryQueue(): CapiRetryItem[] {
   if (typeof window === "undefined") return memoryCapiRetryQueue;
   try {
     const value = JSON.parse(localStorage.getItem(CAPI_RETRY_KEY) ?? "[]");
-    return Array.isArray(value) ? value.filter((x) => x && x.body?.event?.event_id && Number.isFinite(x.createdAt) && Number.isFinite(x.nextAt)).slice(-CAPI_RETRY_MAX) : memoryCapiRetryQueue;
+    if (Array.isArray(value) && value.length) return value.filter((x) => x && x.body?.event?.event_id && Number.isFinite(x.createdAt) && Number.isFinite(x.nextAt)).slice(-CAPI_RETRY_MAX);
+    return memoryCapiRetryQueue;
   } catch { return memoryCapiRetryQueue; }
 }
 function writeCapiRetryQueue(queue: CapiRetryItem[]) {
