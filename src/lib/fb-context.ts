@@ -110,6 +110,7 @@ export function captureMarketingSource(): MarketingSource {
   if (fromUrl) {
     writeCookie(MARKETING_SOURCE_COOKIE, fromUrl.source, 7);
     writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url, 7);
+    try { sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1"); } catch { /* ignore */ }
     return fromUrl.source;
   }
   // A new browser tab/session with no paid click starts as Direct; do not
@@ -136,12 +137,13 @@ export type FbContext = {
 };
 
 export function getFbContext(): FbContext {
+  const marketing_source = captureMarketingSource();
   return {
     fbp: ensureFbp(),
     fbc: ensureFbc(),
     source_url: typeof window !== "undefined"
       ? (isPixelTrackingBlocked() ? window.location.href : (readCookie(ATTRIBUTION_URL_COOKIE) || window.location.href))
       : null,
-    marketing_source: captureMarketingSource(),
+    marketing_source,
   };
 }
