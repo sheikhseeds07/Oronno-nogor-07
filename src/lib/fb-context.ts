@@ -74,23 +74,57 @@ function classifyMarketingUrl(rawUrl: string): MarketingSource | null {
 }
 
 const ATTRIBUTION_URL_COOKIE = "_oronno_attribution_url_v2";
+const META_TEST_SESSION_KEY = "oronno_meta_test_session_until_v1";
+
+export function isMetaTestSession(): boolean {
+  if (typeof window === "undefined") return false;
+  const now = Date.now();
+  try {
+    const queryOptIn = new URLSearchParams(window.location.search).get("meta_test") === "1";
+    let eventsManagerReferrer = false;
+    if (document.referrer) {
+      try { eventsManagerReferrer = new URL(document.referrer).hostname.toLowerCase() === "eventsmanager.facebook.com"; } catch { /* ignore */ }
+    }
+    if (queryOptIn || eventsManagerReferrer) {
+      sessionStorage.setItem(META_TEST_SESSION_KEY, String(now + 30 * 60 * 1000));
+    }
+    const until = Number(sessionStorage.getItem(META_TEST_SESSION_KEY) ?? 0);
+    if (until > now) return true;
+    sessionStorage.removeItem(META_TEST_SESSION_KEY);
+  } catch { /* test mode is opt-in and best-effort */ }
+  return false;
+}
+
+function addMetaTestMarker(rawUrl: string): string {
+  try {
+    const url = new URL(rawUrl);
+    url.searchParams.set("meta_test", "1");
+    return url.toString();
+  } catch { return rawUrl; }
+}
+
+function isOwnTrackingUrl(rawUrl: string | null): boolean {
+  if (!rawUrl) return false;
+  try { return PIXEL_PROD_HOSTS.has(new URL(rawUrl).hostname.toLowerCase()); } catch { return false; }
+}
 const MARKETING_SOURCE_COOKIE = "_oronno_marketing_source_v2";
 const ATTRIBUTION_SESSION_KEY = "oronno_attribution_session_v1";
 
 function readMarketingSourceFromUrl(): { source: MarketingSource; url: string } | null {
   if (typeof window === "undefined") return null;
   const currentUrl = window.location.href;
+  const trackingUrl = isMetaTestSession() ? addMetaTestMarker(currentUrl) : currentUrl;
   const currentSource = classifyMarketingUrl(currentUrl);
-  if (currentSource) return { source: currentSource, url: currentUrl };
+  if (currentSource) return { source: currentSource, url: trackingUrl };
   const referrer = document.referrer || "";
   const referrerSource = referrer ? classifyMarketingUrl(referrer) : null;
-  if (referrerSource) return { source: referrerSource, url: referrer };
+  if (referrerSource) return { source: referrerSource, url: trackingUrl };
   if (referrer) {
     try {
       const refHost = new URL(referrer).hostname.toLowerCase();
       const ownHosts = new Set(["sheikhseeds.com", "www.sheikhseeds.com", "oronnonogor.com", "www.oronnonogor.com"]);
-      if (!ownHosts.has(refHost)) return { source: "direct", url: referrer };
-    } catch { return { source: "direct", url: referrer }; }
+      if (!ownHosts.has(refHost)) return { source: "direct", url: trackingUrl };
+    } catch { return { source: "direct", url: trackingUrl }; }
   }
   return null;
 }
@@ -129,7 +163,7 @@ export function captureMarketingSource(): MarketingSource {
   } catch { /* Treat unavailable session storage as a fresh Direct visit. */ }
   if (!sameSession) {
     writeCookie(MARKETING_SOURCE_COOKIE, "direct", 7);
-    if (typeof window !== "undefined") writeCookie(ATTRIBUTION_URL_COOKIE, window.location.href, 7);
+    if (typeof window !== "undefined") writeCookie(ATTRIBUTION_URL_COOKIE, isMetaTestSession() ? addMetaTestMarker(window.location.href) : window.location.href, 7);
     return "direct";
   }
   if (saved === "organic") {
@@ -153,7 +187,13 @@ export function getFbContext(): FbContext {
     fbp: ensureFbp(),
     fbc: ensureFbc(),
     source_url: typeof window !== "undefined"
-      ? (isPixelTrackingBlocked() ? window.location.href : (readCookie(ATTRIBUTION_URL_COOKIE) || window.location.href))
+      ? (isPixelTrackingBlocked() ? window.location.href : (() => {
+          const savedUrl = readCookie(ATTRIBUTION_URL_COOKIE);
+          const validUrl = isOwnTrackingUrl(savedUrl) ? savedUrl as string : window.location.href;
+          const safeUrl = isMetaTestSession() ? addMetaTestMarker(validUrl) : validUrl;
+          if (!isOwnTrackingUrl(savedUrl)) writeCookie(ATTRIBUTION_URL_COOKIE, safeUrl, 7);
+          return safeUrl;
+        })())
       : null,
     marketing_source,
   };
