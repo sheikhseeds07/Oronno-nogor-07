@@ -274,18 +274,22 @@ function recoverTikTokAttributionUrl(sourceUrl?: string | null): string | null {
   const ttclid = getCookie("_ttclid")?.trim() ?? "";
   const capturedAt = Number(getCookie("_oronno_tiktok_attribution_at") ?? 0);
   const age = Date.now() - capturedAt;
-  if (!ttclid || !/^[-_a-zA-Z0-9.]{8,500}$/.test(ttclid)
-    || !Number.isFinite(capturedAt) || capturedAt <= 0 || age < 0 || age > 7 * 24 * 60 * 60 * 1000) return null;
-  try {
-    const raw = sourceUrl?.trim() || getRequestHeader("referer") || "https://sheikhseeds.com/checkout";
-    const url = new URL(raw, "https://sheikhseeds.com");
-    const allowed = new Set(["sheikhseeds.com", "www.sheikhseeds.com", "oronnonogor.com", "www.oronnonogor.com"]);
-    if (!allowed.has(url.hostname.toLowerCase()) || url.searchParams.get("admin_preview") === "1") return null;
-    const existingClick = url.searchParams.get("ttclid");
-    if (existingClick && existingClick !== ttclid) return null;
-    url.searchParams.set("ttclid", ttclid);
-    return url.toString().slice(0, 2000);
-  } catch { return null; }
+  if (!Number.isFinite(capturedAt) || capturedAt <= 0 || age < 0 || age > 7 * 24 * 60 * 60 * 1000) return null;
+  if (ttclid && !/^[-_a-zA-Z0-9.]{8,500}$/.test(ttclid)) return null;
+  const allowed = new Set(["sheikhseeds.com", "www.sheikhseeds.com", "oronnonogor.com", "www.oronnonogor.com"]);
+  const savedAttributionUrl = getCookie("_oronno_attribution_url_v2") ?? "";
+  for (const raw of [sourceUrl, savedAttributionUrl, getRequestHeader("referer"), "https://sheikhseeds.com/checkout"]) {
+    if (!raw) continue;
+    try {
+      const url = new URL(raw, "https://sheikhseeds.com");
+      if (!allowed.has(url.hostname.toLowerCase()) || url.searchParams.get("admin_preview") === "1") continue;
+      const existingClick = url.searchParams.get("ttclid");
+      if (ttclid && existingClick && existingClick !== ttclid) continue;
+      if (ttclid) url.searchParams.set("ttclid", ttclid);
+      if (classifyMarketingSourceFromUrl(url.toString()) === "tiktok_ads") return url.toString().slice(0, 2000);
+    } catch { /* Try the next trusted URL candidate. */ }
+  }
+  return null;
 }
 
 function recoverPaidAttributionUrl(sourceUrl?: string | null, fbc?: string | null): string | null {
