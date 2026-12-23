@@ -172,6 +172,13 @@ async function flushCapiRetryQueue() {
 }
 function mirrorToCapi(item: QueuedEvent) {
   if (!mirrorEnabled || typeof window === "undefined" || item.event === "Purchase" || isPixelTrackingBlocked()) return;
+  // One server mirror per event_id per page, even if this module is
+  // bundled twice: the mirror is the Deduplicated server row in Test
+  // Events and must never appear twice either.
+  const w = window as unknown as { __oronnoFbMirrorEventIds?: Set<string> };
+  if (!w.__oronnoFbMirrorEventIds) w.__oronnoFbMirrorEventIds = new Set<string>();
+  if (w.__oronnoFbMirrorEventIds.has(item.eventID)) return;
+  w.__oronnoFbMirrorEventIds.add(item.eventID);
   const ctx = getFbContext();
   const body = {
     event: {
@@ -209,15 +216,51 @@ function globalSentIds(): Set<string> {
   return w.__oronnoFbSentEventIds;
 }
 
-function sendBrowser(item: QueuedEvent, fbq: Fbq) {
+// The single Pixel ID browser events must go to. Set by FacebookPixel on
+// init (config value wins over a stale cached ID). Sending with
+// trackSingle instead of track means that even if a second Pixel ID was
+// initialised earlier in the session, one event can only be delivered
+// once, to this dataset.
+export function setActivePixelId(pixelId: string) {
+  if (typeof window === "undefined" || !pixelId) return;
+  (window as unknown as { __oronnoFbActivePixelId?: string }).__oronnoFbActivePixelId = pixelId;
+}
+function getActivePixelId(): string | null {
+  if (typeof window === "undefined") return null;
+  const id = (window as unknown as { __oronnoFbActivePixelId?: string }).__oronnoFbActivePixelId;
+  return typeof id === "string" && id ? id : null;
+}
+
+// Claim an event_id BEFORE sending, in both the window registry and
+// localStorage. The localStorage claim is what stops a second tab, a
+// duplicated module copy, or a queue replay after navigation from
+// delivering the same browser event again (Test Events showed two
+// Browser rows with one event_id for PageView/ViewContent/
+// InitiateCheckout). Returns false when the id was already claimed.
+function claimSentId(id: string): boolean {
   const sent = globalSentIds();
-  if (sent.has(item.eventID)) return true; // already sent: treat as done
-  sent.add(item.eventID); // claim before sending so no second copy can fire
+  if (sent.has(id)) return false;
+  if (readSentIds().includes(id)) { sent.add(id); return false; }
+  sent.add(id);
+  markSent(id);
+  return true;
+}
+function releaseSentId(id: string) {
+  globalSentIds().delete(id);
   try {
-    fbq("track", item.event, item.params ?? {}, { eventID: item.eventID });
+    localStorage.setItem(SENT_KEY, JSON.stringify(readSentIds().filter((v) => v !== id)));
+  } catch { /* ignore */ }
+}
+
+function sendBrowser(item: QueuedEvent, fbq: Fbq) {
+  if (!claimSentId(item.eventID)) return true; // already sent: treat as done
+  try {
+    const pixelId = getActivePixelId();
+    if (pixelId) fbq("trackSingle", pixelId, item.event, item.params ?? {}, { eventID: item.eventID });
+    else fbq("track", item.event, item.params ?? {}, { eventID: item.eventID });
     return true;
   } catch {
-    sent.delete(item.eventID);
+    releaseSentId(item.eventID);
     return false;
   }
 }
@@ -254,6 +297,10 @@ export function flushFbqQueue() {
   const fbq = getFbq();
   if (!fbq) return;
   const queue = readQueue();
+  // Claim the persisted queue before sending anything: another tab or a
+  // duplicated module copy flushing at the same moment then sees an
+  // empty queue instead of replaying the same event_ids to the browser.
+  if (queue.length) writeQueue([]);
   const remaining: QueuedEvent[] = [];
   const seenIds = new Set<string>();
   const sentIds = new Set(readSentIds());
@@ -267,14 +314,15 @@ export function flushFbqQueue() {
     if (item.event === "Purchase" && !isMetaTestSession() && (item.marketingSource !== "facebook_ads" || !hasVerifiedFacebookAdClick())) return;
     if (seenIds.has(item.eventID) || sentIds.has(item.eventID)) return;
     seenIds.add(item.eventID);
-    if (sendBrowser(item, fbq)) {
-      markSent(item.eventID);
-      sentIds.add(item.eventID);
-    } else {
-      remaining.push(item);
-    }
+    // sendBrowser claims the event_id in localStorage before firing.
+    if (!sendBrowser(item, fbq)) remaining.push(item);
   });
-  writeQueue(remaining);
+  // Keep failures plus anything enqueued while this flush was running.
+  const merged = [...remaining];
+  for (const item of readQueue()) {
+    if (!merged.some((x) => x.eventID === item.eventID)) merged.push(item);
+  }
+  writeQueue(merged);
 }
 
 function sessionDedupeHit(event: string, params?: Record<string, unknown>): boolean {
@@ -331,8 +379,9 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   if (sendToMeta) {
     const fbq = getFbq();
     if (fbq) {
-      if (sendBrowser(item, fbq)) markSent(id);
-      else enqueue(item);
+      // sendBrowser claims the event_id before firing; only a thrown
+      // fbq call releases the claim and falls back to the queue.
+      if (!sendBrowser(item, fbq)) enqueue(item);
     } else {
       // fbq not loaded yet: queue (including Purchase) for flush on ready.
       enqueue(item);

@@ -1,6 +1,10 @@
 import { useEffect } from "react";
-import { getCachedPixelId, setCachedPixelId, flushFbqQueue, trackPageView } from "@/lib/fbq";
+import { getCachedPixelId, setCachedPixelId, setActivePixelId, flushFbqQueue, trackPageView } from "@/lib/fbq";
 import { captureMarketingSource, isPixelTrackingBlocked } from "@/lib/fb-context";
+
+// Build marker so a live-browser check can prove this bundle is the one
+// running (window.__oronnoFbPixelBuild) instead of a cached older chunk.
+export const FB_PIXEL_BUILD = "2026-12-23-funnel-dedupe-v2";
 
 type Props = { eager?: boolean };
 
@@ -16,7 +20,12 @@ function loadScript() {
     return;
   }
 
-  const existing = document.querySelector<HTMLScriptElement>('script[data-oronno-fb-pixel="1"], script[src*="connect.facebook.net"][src*="fbevents.js"]');
+  const scripts = document.querySelectorAll<HTMLScriptElement>('script[data-oronno-fb-pixel="1"], script[src*="connect.facebook.net"][src*="fbevents.js"]');
+  // A second fbevents.js tag (another mount/injector) can create a
+  // second Pixel instance that re-delivers every track call. Keep the
+  // first tag only; extras that have not loaded yet are removed.
+  scripts.forEach((tag, index) => { if (index > 0) tag.remove(); });
+  const existing = scripts[0];
   if (existing) {
     // The script may have been inserted by an earlier mount. Reattach the
     // readiness listener instead of silently returning and stranding events.
@@ -38,6 +47,10 @@ function loadScript() {
 }
 function initPixel(pixelId: string) {
   const w = window as unknown as Record<string, any>;
+  w.__oronnoFbPixelBuild = FB_PIXEL_BUILD;
+  // Browser events are sent with trackSingle to this ID only, so a
+  // stale cached ID initialised earlier cannot double-deliver them.
+  setActivePixelId(pixelId);
   if (!w.fbq) {
     const n: any = function (...args: unknown[]) { n.callMethod ? n.callMethod.apply(n, args) : n.queue.push(args); };
     n.push = n;
@@ -48,6 +61,15 @@ function initPixel(pixelId: string) {
     w._fbq = n;
   }
   const initialized = (w.__oronnoFbPixels ??= new Set<string>()) as Set<string>;
+  // Also trust Meta's own state: if fbevents already has this Pixel
+  // (e.g. initialised by an earlier bundle copy), never init it again —
+  // a second init creates a second instance that duplicates delivery.
+  try {
+    const pixels = typeof w.fbq?.getState === "function" ? w.fbq.getState()?.pixels : null;
+    if (Array.isArray(pixels) && pixels.some((p: any) => String(p?.id ?? p) === pixelId)) {
+      initialized.add(pixelId);
+    }
+  } catch { /* getState is best-effort */ }
   if (!initialized.has(pixelId)) {
     // Keep event measurement code-controlled; prevent Meta auto-detected
     // button/microdata events from duplicating our explicit standard events.
@@ -61,6 +83,7 @@ function initPixel(pixelId: string) {
 
 export function FacebookPixel({ eager = true }: Props) {
   useEffect(() => {
+    (window as unknown as Record<string, unknown>).__oronnoFbPixelBuild = FB_PIXEL_BUILD;
     let cancelled = false;
     const runtime0 = window as unknown as Record<string, unknown>;
     let lastPath = typeof runtime0.__oronnoFbLastPath === "string" ? runtime0.__oronnoFbLastPath : "";
