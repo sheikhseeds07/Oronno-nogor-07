@@ -4,7 +4,35 @@ import { captureMarketingSource, isPixelTrackingBlocked } from "@/lib/fb-context
 
 // Build marker so a live-browser check can prove this bundle is the one
 // running (window.__oronnoFbPixelBuild) instead of a cached older chunk.
-export const FB_PIXEL_BUILD = "2026-12-23-funnel-dedupe-v2";
+export const FB_PIXEL_BUILD = "2026-12-23-pageview-addtocart-v3";
+
+// Meta automatic configuration / automatic events fire their own
+// PageView (no event_id, so it can never deduplicate against our
+// browser+server pair) and a second AddToCart on add-to-cart button
+// clicks, next to our explicit event_id events. Every event on this
+// site is code-controlled, so autoConfig must be off for every Pixel
+// instance on the page — including one initialised before this code
+// ran (stale chunk / earlier bundle copy), which the old code skipped
+// because it only set autoConfig on the init path.
+function disableAutoConfig(pixelId?: string) {
+  if (typeof window === "undefined") return;
+  const w = window as unknown as Record<string, any>;
+  if (typeof w.fbq !== "function") return;
+  const ids = new Set<string>();
+  if (pixelId) ids.add(pixelId);
+  try {
+    const pixels = typeof w.fbq.getState === "function" ? w.fbq.getState()?.pixels : null;
+    if (Array.isArray(pixels)) {
+      for (const p of pixels) {
+        const id = String(p?.id ?? p ?? "");
+        if (id) ids.add(id);
+      }
+    }
+  } catch { /* getState is best-effort */ }
+  for (const id of ids) {
+    try { w.fbq("set", "autoConfig", false, id); } catch { /* ignore */ }
+  }
+}
 
 type Props = { eager?: boolean };
 
@@ -12,6 +40,10 @@ function loadScript() {
   if (typeof window === "undefined") return;
 
   const dispatchReady = () => {
+    // fbevents.js is live now: re-assert autoConfig off for every
+    // Pixel Meta knows about before queued events flush, so automatic
+    // PageView/AddToCart detection cannot start with the library.
+    disableAutoConfig();
     window.dispatchEvent(new Event("oronno:fb-pixel-ready"));
   };
   const loadedFbq = (window as unknown as { fbq?: { callMethod?: unknown } }).fbq;
@@ -70,12 +102,18 @@ function initPixel(pixelId: string) {
       initialized.add(pixelId);
     }
   } catch { /* getState is best-effort */ }
+  // Always set autoConfig off, even when this Pixel was already
+  // initialised before this code ran: that path previously left
+  // automatic events on, producing the extra no-event-id PageView
+  // and the duplicate automatic AddToCart in Test Events.
+  disableAutoConfig(pixelId);
   if (!initialized.has(pixelId)) {
-    // Keep event measurement code-controlled; prevent Meta auto-detected
-    // button/microdata events from duplicating our explicit standard events.
-    w.fbq("set", "autoConfig", false, pixelId);
     w.fbq("init", pixelId);
     initialized.add(pixelId);
+    // Re-assert after init as well; Meta documents the set call on
+    // either side of init, and this covers an init queued by an
+    // earlier bundle copy without the autoConfig line.
+    disableAutoConfig(pixelId);
   }
   loadScript();
   flushFbqQueue();
