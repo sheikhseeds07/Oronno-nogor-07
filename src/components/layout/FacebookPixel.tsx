@@ -4,7 +4,7 @@ import { captureMarketingSource, isPixelTrackingBlocked } from "@/lib/fb-context
 
 // Build marker so a live-browser check can prove this bundle is the one
 // running (window.__oronnoFbPixelBuild) instead of a cached older chunk.
-export const FB_PIXEL_BUILD = "2026-12-23-pageview-addtocart-v3";
+export const FB_PIXEL_BUILD = "2026-12-23-disable-pushstate-v4";
 
 // Meta automatic configuration / automatic events fire their own
 // PageView (no event_id, so it can never deduplicate against our
@@ -34,10 +34,35 @@ function disableAutoConfig(pixelId?: string) {
   }
 }
 
+// THE extra no-event-id PageView: fbevents.js hooks history.pushState /
+// replaceState / popstate itself and fires an internal
+// trackCustom('PageView') — no event_id, labelled "Custom event" in
+// Test Events — on every SPA navigation, next to our explicit
+// event_id PageView + server mirror. autoConfig off and the Events
+// Manager "Automatic events" toggle do NOT stop this; it is Meta's
+// built-in SPA PageView. The documented opt-out is
+// fbq.disablePushState = true, and fbevents.js reads the flag when it
+// loads, so it must be set on the stub BEFORE the script tag is
+// appended (setting it after load cannot unhook history). We fire
+// PageView ourselves on route change below, with event_id + mirror,
+// so Meta's copy is pure duplicate.
+function disablePushState() {
+  if (typeof window === "undefined") return;
+  const w = window as unknown as Record<string, any>;
+  for (const key of ["fbq", "_fbq"]) {
+    const fn = w[key];
+    if (typeof fn === "function") {
+      try { fn.disablePushState = true; } catch { /* ignore */ }
+    }
+  }
+}
+
 type Props = { eager?: boolean };
 
 function loadScript() {
   if (typeof window === "undefined") return;
+  // Must be on the stub before fbevents.js executes (see above).
+  disablePushState();
 
   const dispatchReady = () => {
     // fbevents.js is live now: re-assert autoConfig off for every
@@ -92,6 +117,9 @@ function initPixel(pixelId: string) {
     w.fbq = n;
     w._fbq = n;
   }
+  // Before init and before loadScript appends fbevents.js, so Meta's
+  // own SPA PageView hook never installs on this page load.
+  disablePushState();
   const initialized = (w.__oronnoFbPixels ??= new Set<string>()) as Set<string>;
   // Also trust Meta's own state: if fbevents already has this Pixel
   // (e.g. initialised by an earlier bundle copy), never init it again —
