@@ -253,7 +253,7 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
 
 function recoverFacebookAttributionUrl(sourceUrl?: string | null, fbc?: string | null): string | null {
   if (!fbc) return null;
-  const match = fbc.match(/^fb\\.1\\.(\\d{10,13})\\.(.+)$/);
+  const match = fbc.match(/^fb\.1\.(\d{10,13})\.(.+)$/);
   if (!match) return null;
   const clickTime = Number(match[1]);
   const age = Date.now() - clickTime;
