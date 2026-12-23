@@ -15,7 +15,6 @@ import { Check, ShoppingCart, User, Phone, MapPin, Leaf, Sprout, Wallet, Truck, 
 import { trackInitiateCheckout, trackPurchase, trackViewContent } from "@/lib/fbq";
 import { BrandLoader } from "@/components/layout/BrandLoader";
 import { Footer } from "@/components/layout/Footer";
-import { FacebookPixel } from "@/components/layout/FacebookPixel";
 import { trackVisit } from "@/lib/track-visit";
 import { getFbContext } from "@/lib/fb-context";
 import { toImg, imgSrcSet, imgFallback, markImgLoaded } from "@/lib/img";
@@ -277,7 +276,7 @@ export function CleanLandingPage({slug}:{slug:string}){
  const fieldLabel=(value:string)=>value.replace(/\s*\*+\s*$/,"");
   
  
- return <div className={`lp-root min-h-screen text-slate-700 ${isSeedCombo?"lp-agri-bg seed-combo-page": "bg-white"} ${isManagedSeedComboCopy?"seedcombo-copy-smooth":""} ${(slug==="48-seed-combo-new"||slug==="seedcombo-copy-mwanao76"||slug==="seedcombo")?"seed48-new-page":""} ${slug==="seedcombo"?"seedcombo-premium-page":""}`} style={{["--lp" as string]:themeColor}}><FacebookPixel eager/><style>{LANDING_CHECKOUT_GROUP_STYLE}</style><style>{REF_STYLE}</style><LandingVisitTracker slug={slug}/>
+ return <div className={`lp-root min-h-screen text-slate-700 ${isSeedCombo?"lp-agri-bg seed-combo-page": "bg-white"} ${isManagedSeedComboCopy?"seedcombo-copy-smooth":""} ${(slug==="48-seed-combo-new"||slug==="seedcombo-copy-mwanao76"||slug==="seedcombo")?"seed48-new-page":""} ${slug==="seedcombo"?"seedcombo-premium-page":""}`} style={{["--lp" as string]:themeColor}}><style>{LANDING_CHECKOUT_GROUP_STYLE}</style><style>{REF_STYLE}</style><LandingVisitTracker slug={slug}/>
  {C.show_popup&&<WelcomePopup themeColor={themeColor} logo={brandLogo} brand={brandName} title={C.popup_title} text={C.popup_text} cta={C.popup_cta} mode={landingBaseSlug(slug) === "seedcombo"?C.popup_mode:"text"} image={landingBaseSlug(slug) === "seedcombo"?C.popup_image:""} delay={Number(C.popup_delay)||0} countdownHours={landingBaseSlug(slug) === "seedcombo"?2:undefined} onCta={scrollToOrder}/>} 
 
   <header className="lp-premium-header sticky top-0 z-30"><div className="container mx-auto px-3 max-w-xl py-1 flex items-center justify-between gap-2"><div className="flex min-w-0 items-center gap-2"><span className="seed-brand-mark"><SafeImage src={toImg(brandLogo)} alt={brandName} width={28} height={28} decoding="async" className="h-7 w-7 shrink-0 rounded-full object-cover bg-white"/></span><div className="leading-tight min-w-0"><div className="font-extrabold text-[14px] text-slate-900 tracking-tight truncate">{brandName}</div>{settings.tagline&&<div className="text-[9px] text-slate-500 truncate">{settings.tagline}</div>}</div></div>{C.show_countdown!==false&&<Countdown themeColor={themeColor} hours={C.countdown_hours} title={C.countdown_title} compact/>}</div></header>
