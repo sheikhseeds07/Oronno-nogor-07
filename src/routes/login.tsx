@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SiteLayout } from "@/components/layout/SiteLayout";
 import { supabase } from "@/lib/personal-supabase/client";
 import { toast } from "sonner";
@@ -13,6 +13,48 @@ function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+
+  // A saved, valid staff session should never be asked to log in again just
+  // because the user opened the saved /login shortcut. Verify it with the
+  // server before leaving this page; never trust cached role data for routing.
+  useEffect(() => {
+    let active = true;
+    let redirecting = false;
+
+    const redirectIfAlreadySignedIn = async (session: { user?: { id: string } } | null) => {
+      if (!active || redirecting || !session?.user?.id) return;
+      redirecting = true;
+      try {
+        const { data: access, error } = await supabase.rpc("get_my_staff_access");
+        if (!active) return;
+        if (error) {
+          redirecting = false;
+          return;
+        }
+        const role = access && typeof access === "object"
+          ? (access as Record<string, unknown>).role
+          : null;
+        await navigate({ to: role === "super_admin" || role === "admin" || role === "employee" ? "/admin" : "/" });
+      } catch {
+        redirecting = false;
+      }
+    };
+
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+        void redirectIfAlreadySignedIn(session);
+      }
+    });
+
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!error) void redirectIfAlreadySignedIn(data.session);
+    });
+
+    return () => {
+      active = false;
+      listener.subscription.unsubscribe();
+    };
+  }, [navigate]);
 
   const goAfterLogin = async (uid?: string) => {
     if (!uid) return navigate({ to: "/" });
