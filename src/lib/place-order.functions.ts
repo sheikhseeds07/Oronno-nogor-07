@@ -289,7 +289,7 @@ function recoverTikTokAttributionUrl(sourceUrl?: string | null): string | null {
 }
 
 function recoverPaidAttributionUrl(sourceUrl?: string | null, fbc?: string | null): string | null {
-  return recoverFacebookAttributionUrl(sourceUrl, fbc) ?? recoverTikTokAttributionUrl(sourceUrl);
+  return recoverTikTokAttributionUrl(sourceUrl) ?? recoverFacebookAttributionUrl(sourceUrl, fbc);
 }
 
 function resolveMarketingSource(_inputSource?: string | null, sourceUrl?: string | null, fbc?: string | null): OrderMarketingSource {
