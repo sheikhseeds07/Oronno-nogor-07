@@ -351,6 +351,36 @@ function sessionDedupeHit(event: string, params?: Record<string, unknown>): bool
   return false;
 }
 
+// Cross-copy claim for events that must fire once per action even if
+// this module is bundled twice or another tab races the same click.
+// recentEvents/sessionStorage alone are per-module/per-tab, which let
+// a second explicit AddToCart (different event_id) through; the
+// window registry + localStorage timestamp close that path. Returns
+// true when the key was already claimed inside the TTL.
+const RECENT_CLAIMS_KEY = "oronno_fb_recent_claims_v1";
+function recentClaimHit(key: string, ttlMs: number): boolean {
+  if (typeof window === "undefined") return false;
+  const now = Date.now();
+  const w = window as unknown as { __oronnoFbRecentClaims?: Map<string, number> };
+  if (!w.__oronnoFbRecentClaims) w.__oronnoFbRecentClaims = new Map<string, number>();
+  const claimedAt = w.__oronnoFbRecentClaims.get(key);
+  if (claimedAt && now - claimedAt < ttlMs) return true;
+  try {
+    const store = JSON.parse(localStorage.getItem(RECENT_CLAIMS_KEY) ?? "{}") as Record<string, number>;
+    if (store[key] && now - store[key] < ttlMs) {
+      w.__oronnoFbRecentClaims.set(key, store[key]);
+      return true;
+    }
+    store[key] = now;
+    for (const k of Object.keys(store)) {
+      if (now - store[k] > 60_000) delete store[k];
+    }
+    localStorage.setItem(RECENT_CLAIMS_KEY, JSON.stringify(store));
+  } catch { /* window claim below still applies */ }
+  w.__oronnoFbRecentClaims.set(key, now);
+  return false;
+}
+
 export function fbqTrack(event: string, params?: Record<string, unknown>, eventID?: string, verifiedPurchaseSource?: MarketingSource) {
   if (typeof window === "undefined" || isPixelTrackingBlocked()) { writeQueue([]); return ""; }
   const now = Date.now();
@@ -359,6 +389,14 @@ export function fbqTrack(event: string, params?: Record<string, unknown>, eventI
   const windowMs = event === "PageView" ? 2_000 : DUPLICATE_WINDOW_MS;
   if (!eventID && recent && now - recent.at < windowMs) return recent.id;
   if (!eventID && sessionDedupeHit(event, params)) return recent?.id ?? "";
+  if (!eventID && event === "PageView"
+    && recentClaimHit(`PageView:${window.location.pathname + window.location.search}`, 2_000)) {
+    return recent?.id ?? "";
+  }
+  if (!eventID && event === "AddToCart") {
+    const ids = Array.isArray(params?.content_ids) ? (params.content_ids as unknown[]).join(",") : "";
+    if (recentClaimHit(`AddToCart:${ids}`, 20_000)) return recent?.id ?? "";
+  }
 
   const id = eventID ?? uuid();
   // The order UUID eventID is shared with the server CAPI event for deduplication.
