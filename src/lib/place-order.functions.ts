@@ -251,14 +251,33 @@ function classifyMarketingSourceFromUrl(rawUrl?: string | null): "facebook_ads" 
   return null;
 }
 
-function resolveMarketingSource(_inputSource?: string | null, sourceUrl?: string | null): OrderMarketingSource {
-  // The persisted acquisition URL is authoritative; never promote a client-
-  // supplied marketing_source label into paid attribution by itself.
+function recoverFacebookAttributionUrl(sourceUrl?: string | null, fbc?: string | null): string | null {
+  if (!fbc) return null;
+  const match = fbc.match(/^fb\\.1\\.(\\d{10,13})\\.(.+)$/);
+  if (!match) return null;
+  const clickTime = Number(match[1]);
+  const age = Date.now() - clickTime;
+  if (!Number.isFinite(clickTime) || age < 0 || age > 7 * 24 * 60 * 60 * 1000) return null;
+  try {
+    const raw = sourceUrl?.trim() || getRequestHeader("referer") || "https://sheikhseeds.com/checkout";
+    const url = new URL(raw, "https://sheikhseeds.com");
+    const allowed = new Set(["sheikhseeds.com", "www.sheikhseeds.com", "oronnonogor.com", "www.oronnonogor.com"]);
+    if (!allowed.has(url.hostname.toLowerCase()) || url.searchParams.get("admin_preview") === "1") return null;
+    const existingClick = url.searchParams.get("fbclid");
+    if (existingClick && existingClick !== match[2]) return null;
+    url.searchParams.set("fbclid", match[2]);
+    return url.toString().slice(0, 2000);
+  } catch { return null; }
+}
+
+function resolveMarketingSource(_inputSource?: string | null, sourceUrl?: string | null, fbc?: string | null): OrderMarketingSource {
   const fromUrl = classifyMarketingSourceFromUrl(sourceUrl);
   if (fromUrl) return fromUrl;
+  // Shop/home checkout may retain _fbc while the SPA has already replaced the
+  // original ad URL with /checkout. A fresh, structurally valid FBC restores it.
+  if (recoverFacebookAttributionUrl(sourceUrl, fbc)) return "facebook_ads";
   const refererSource = classifyMarketingSourceFromUrl(getRequestHeader("referer"));
   if (refererSource) return refererSource;
-  // New/ambiguous visits are Direct, never Unknown or a stale paid-cookie hit.
   return "direct";
 }
 
