@@ -149,10 +149,12 @@ export function captureMarketingSource(): MarketingSource {
   // Save the original ad/referral URL before the visitor navigates to /checkout.
   // The checkout URL itself is not the acquisition source.
   if (fromUrl) {
-    // A newer Meta paid entry supersedes any previously captured TikTok click.
-    if (fromUrl.source === "facebook_ads") {
+    // A newly observed source supersedes stale click IDs from another platform.
+    if (fromUrl.source !== "tiktok_ads") {
       writeCookie("_oronno_tiktok_attribution_at", "", 0);
+      writeCookie("_ttclid", "", 0);
     }
+    if (fromUrl.source !== "facebook_ads") writeCookie("_fbc", "", 0);
     writeCookie(MARKETING_SOURCE_COOKIE, fromUrl.source, 7);
     writeCookie(ATTRIBUTION_URL_COOKIE, fromUrl.url, 7);
     try { sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1"); } catch { /* ignore */ }
