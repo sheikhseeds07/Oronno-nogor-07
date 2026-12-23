@@ -154,8 +154,41 @@ export function captureMarketingSource(): MarketingSource {
     try { sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1"); } catch { /* ignore */ }
     return fromUrl.source;
   }
-  // A new browser tab/session with no paid click starts as Direct; do not
-  // inherit a Facebook/TikTok click cookie from an earlier visit.
+  // Recover recent paid-click attribution before treating a new tab as Direct.
+  // Cookies are short-lived and the click ID must have a matching capture timestamp.
+  const savedAt = Number(readCookie("_oronno_tiktok_attribution_at") || 0);
+  const ttclid = readCookie("_ttclid");
+  const savedUrl = readCookie(ATTRIBUTION_URL_COOKIE);
+  const freshTikTokClick = !!ttclid && /^[-_a-zA-Z0-9.]{8,500}$/.test(ttclid)
+    && Number.isFinite(savedAt) && savedAt > 0 && Date.now() >= savedAt
+    && Date.now() - savedAt <= 7 * 24 * 60 * 60 * 1000;
+  if (freshTikTokClick || (saved === "tiktok_ads" && Number.isFinite(savedAt) && savedAt > 0 && Date.now() >= savedAt && Date.now() - savedAt <= 7 * 24 * 60 * 60 * 1000)) {
+    try {
+      const attributionUrl = new URL(isOwnTrackingUrl(savedUrl) ? savedUrl as string : window.location.href);
+      if (ttclid) attributionUrl.searchParams.set("ttclid", ttclid);
+      if (classifyMarketingUrl(attributionUrl.toString()) === "tiktok_ads") {
+        writeCookie(MARKETING_SOURCE_COOKIE, "tiktok_ads", 7);
+        writeCookie(ATTRIBUTION_URL_COOKIE, attributionUrl.toString(), 7);
+        try { sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1"); } catch { /* ignore */ }
+        return "tiktok_ads";
+      }
+    } catch { /* Ignore malformed or untrusted attribution URLs. */ }
+  }
+  const fbc = ensureFbc();
+  const parts = fbc?.split(".");
+  const clickTime = parts?.length === 4 ? Number(parts[2]) : NaN;
+  const clickId = parts?.length === 4 ? parts[3] : "";
+  if (clickId && Number.isFinite(clickTime) && Date.now() >= clickTime && Date.now() - clickTime <= 7 * 24 * 60 * 60 * 1000) {
+    try {
+      const attributionUrl = new URL(isOwnTrackingUrl(savedUrl) ? savedUrl as string : window.location.href);
+      attributionUrl.searchParams.set("fbclid", clickId);
+      writeCookie(MARKETING_SOURCE_COOKIE, "facebook_ads", 7);
+      writeCookie(ATTRIBUTION_URL_COOKIE, attributionUrl.toString(), 7);
+      try { sessionStorage.setItem(ATTRIBUTION_SESSION_KEY, "1"); } catch { /* ignore */ }
+      return "facebook_ads";
+    } catch { /* Ignore malformed or untrusted attribution URLs. */ }
+  }
+  // Only a genuinely fresh visit without recoverable paid-click evidence is Direct.
   let sameSession = false;
   try {
     sameSession = sessionStorage.getItem(ATTRIBUTION_SESSION_KEY) === "1";
