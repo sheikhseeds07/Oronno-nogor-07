@@ -216,11 +216,14 @@ function hasVerifiedFacebookAdClick(): boolean {
   try {
     const url = new URL(ctx.source_url);
     const fbclid = url.searchParams.get("fbclid");
-    if (fbclid && ctx.fbc) {
+    if (ctx.fbc) {
       const match = ctx.fbc.match(/^fb\.1\.(\d{10,13})\.(.+)$/);
-      if (match && match[2] === fbclid) {
+      if (match) {
         const age = Date.now() - Number(match[1]);
-        if (age >= 0 && age <= 7 * 24 * 60 * 60 * 1000) return true;
+        // The FBC cookie itself preserves the original click when checkout
+        // has replaced the landing URL. If the URL still has fbclid, it must
+        // match the cookie; otherwise a fresh FBC is sufficient evidence.
+        if (age >= 0 && age <= 7 * 24 * 60 * 60 * 1000 && (!fbclid || match[2] === fbclid)) return true;
       }
     }
     const utm = (url.searchParams.get("utm_source") || "").toLowerCase();
