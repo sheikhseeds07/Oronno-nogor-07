@@ -168,7 +168,9 @@ export function captureMarketingSource(): MarketingSource {
   }
   // Recover a recent Facebook click captured in this same browser session,
   // even if SPA navigation reached checkout before the source URL was persisted.
-  if (sameSession && saved === "direct") {
+  // A fresh FBC is a durable click record even when checkout opens in a
+  // new tab and sessionStorage is not shared. Recover only within seven days.
+  if (saved !== "facebook_ads") {
     const fbc = ensureFbc();
     const parts = fbc?.split(".");
     const clickTime = parts?.length === 4 ? Number(parts[2]) : NaN;
