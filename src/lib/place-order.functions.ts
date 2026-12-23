@@ -270,11 +270,33 @@ function recoverFacebookAttributionUrl(sourceUrl?: string | null, fbc?: string |
   } catch { return null; }
 }
 
+function recoverTikTokAttributionUrl(sourceUrl?: string | null): string | null {
+  const ttclid = getCookie("_ttclid")?.trim() ?? "";
+  const capturedAt = Number(getCookie("_oronno_tiktok_attribution_at") ?? 0);
+  const age = Date.now() - capturedAt;
+  if (!ttclid || !/^[-_a-zA-Z0-9.]{8,500}$/.test(ttclid)
+    || !Number.isFinite(capturedAt) || capturedAt <= 0 || age < 0 || age > 7 * 24 * 60 * 60 * 1000) return null;
+  try {
+    const raw = sourceUrl?.trim() || getRequestHeader("referer") || "https://sheikhseeds.com/checkout";
+    const url = new URL(raw, "https://sheikhseeds.com");
+    const allowed = new Set(["sheikhseeds.com", "www.sheikhseeds.com", "oronnonogor.com", "www.oronnonogor.com"]);
+    if (!allowed.has(url.hostname.toLowerCase()) || url.searchParams.get("admin_preview") === "1") return null;
+    const existingClick = url.searchParams.get("ttclid");
+    if (existingClick && existingClick !== ttclid) return null;
+    url.searchParams.set("ttclid", ttclid);
+    return url.toString().slice(0, 2000);
+  } catch { return null; }
+}
+
+function recoverPaidAttributionUrl(sourceUrl?: string | null, fbc?: string | null): string | null {
+  return recoverFacebookAttributionUrl(sourceUrl, fbc) ?? recoverTikTokAttributionUrl(sourceUrl);
+}
+
 function resolveMarketingSource(_inputSource?: string | null, sourceUrl?: string | null, fbc?: string | null): OrderMarketingSource {
   const fromUrl = classifyMarketingSourceFromUrl(sourceUrl);
   if (fromUrl) return fromUrl;
-  // Shop/home checkout may retain _fbc while the SPA has already replaced the
-  // original ad URL with /checkout. A fresh, structurally valid FBC restores it.
+  if (recoverTikTokAttributionUrl(sourceUrl)) return "tiktok_ads";
+  // A fresh, structurally valid FBC restores Meta attribution after SPA checkout navigation.
   if (recoverFacebookAttributionUrl(sourceUrl, fbc)) return "facebook_ads";
   const refererSource = classifyMarketingSourceFromUrl(getRequestHeader("referer"));
   if (refererSource) return refererSource;
@@ -495,7 +517,7 @@ export const saveIncompleteCheckout = createServerFn({ method: "POST" }).inputVa
     p_note: data.note ?? null,
     p_items: authoritativeItems,
     p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url, data.fbc),
-    p_source_url: recoverFacebookAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
+    p_source_url: recoverPaidAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
   };
   const { data: result, error } = await supabaseAdmin.rpc("upsert_incomplete_checkout", rpcArgs as never);
   if (!error) return result;
@@ -536,7 +558,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
       p_fbp: data.fbp ?? null,
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
-      p_source_url: recoverFacebookAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
+      p_source_url: recoverPaidAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
       p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url, data.fbc),
       p_customer_email: data.customer_email ?? null,
     } as never);
@@ -669,7 +691,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       p_fbp: data.fbp ?? null,
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
-      p_source_url: recoverFacebookAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
+      p_source_url: recoverPaidAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
       p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url, data.fbc),
       p_customer_email: data.customer_email ?? null,
     } as never);
@@ -684,7 +706,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
 
   // Resolve the landing delivery rule, fraud checks and seed-combo editor
   // price concurrently. None of these independent checks needs to block another.
-  const sourceUrl = recoverFacebookAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null;
+  const sourceUrl = recoverPaidAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null;
   const source = sourceUrl ? (() => { try { return new URL(sourceUrl); } catch { return null; } })() : null;
   const landingMatch = source?.pathname.match(/^\/landing\/([^/]+)\/?$/);
   const landingLookup = landingMatch
@@ -844,7 +866,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
   const tracking = buildOrderTrackingPayloads({
     orderId, value: total, items: orderItems, phone: customerPhone,
     customerName: data.customer_name, city: data.district ?? data.thana ?? null, email: data.customer_email ?? null,
-    marketingSource, sourceUrl: recoverFacebookAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null,
+    marketingSource, sourceUrl: recoverPaidAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null,
     clientIp, userAgent: getRequestHeader("user-agent") ?? null,
     fbp: data.fbp ?? null, fbc: data.fbc ?? null, deviceId,
   });
@@ -917,7 +939,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   if (!requested || !offer || offer.price < 0 || offer.deliveryFee < 0) throw new Error("ল্যান্ডিং পেজের প্যাকেজটি সঠিক নয়");
 
   const items = [{ id: offer.id, name: offer.name, price: offer.price, quantity: requested.quantity }];
-  const sourceUrl = recoverFacebookAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null;
+  const sourceUrl = recoverPaidAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null;
   await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: offer.deliveryFee, items: items as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source, fbc: data.fbc });
   const { data: intentId, error: intentError } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
     p_checkout_session_id: crypto.randomUUID(),
@@ -934,7 +956,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     p_fbp: data.fbp ?? null,
     p_fbc: data.fbc ?? null,
     p_user_agent: getRequestHeader("user-agent") ?? null,
-    p_source_url: recoverFacebookAttributionUrl(sourceUrl, data.fbc) ?? sourceUrl,
+    p_source_url: recoverPaidAttributionUrl(sourceUrl, data.fbc) ?? sourceUrl,
     p_marketing_source: resolveMarketingSource(data.marketing_source, sourceUrl, data.fbc),
     p_customer_email: data.customer_email ?? null,
   } as never);
