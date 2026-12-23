@@ -13,7 +13,6 @@ import { toast } from "sonner";
 import { notifyOrderError } from "@/lib/order-block";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/fbq";
 import { getFbContext } from "@/lib/fb-context";
-import { FacebookPixel } from "@/components/layout/FacebookPixel";
 import { mergeContent, DEFAULT_FEATURES, DEFAULT_WHY, type Feature, type WhyItem } from "@/lib/landing-content";
 import { toImg, imgFallback } from "@/lib/img";
 import { isValidBdPhone, phoneSubmitError, toAsciiDigits } from "@/lib/bd-phone";
@@ -369,7 +368,7 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
         .nutrimix-smooth .nutrimix-hero-headline { box-shadow: 0 8px 22px -16px rgba(0,0,0,.55) !important; }
       }
     `}</style>}
-    <FacebookPixel eager />
+    
     
 
     {/* Keep the legacy order action on the 24/48-seed combo pages; other All Product pages only dismiss this popup. */}

@@ -14,7 +14,6 @@ import { Check, ShoppingCart, Flame, ChevronLeft, ChevronRight, Truck, ShieldChe
 import { trackInitiateCheckout, trackPurchase } from "@/lib/fbq";
 import { BrandLoader } from "@/components/layout/BrandLoader";
 import { Footer } from "@/components/layout/Footer";
-import { FacebookPixel } from "@/components/layout/FacebookPixel";
 import { trackVisit } from "@/lib/track-visit";
 import { getFbContext } from "@/lib/fb-context";
 import { toImg, imgSrcSet } from "@/lib/img";
@@ -93,7 +92,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
   const subtotal = selected ? selected.price : 0;
   const total = subtotal + deliveryFee;
 
-  // Global site pixel handles tracking — see <FacebookPixel eager /><style>{LP_SHARED_STYLE}</style> below.
+  // Global site pixel (root layout) handles tracking.
 
 
   // Detect when the order form is in view → sticky CTA flips to "Place Order"
@@ -199,7 +198,7 @@ export function LegacyLandingPage({ slug }: { slug: string }) {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-slate-50 text-slate-800 pb-24" style={{ ["--lp" as string]: themeColor }}>
-      <FacebookPixel eager />
+      
       <LegacyVisitTracker slug={slug} />
       {/* Top promo bar — sliding marquee */}
       <div className="text-white text-sm py-2 font-semibold tracking-wide overflow-hidden marquee-pause" style={{ background: themeColor }}>

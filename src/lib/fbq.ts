@@ -201,11 +201,23 @@ if (typeof window !== "undefined") {
   scheduleCapiRetry(1500);
 }
 
+// Window-level registry shared even if this module is bundled twice
+// (duplicate chunks/mounts must never send the same event_id twice).
+function globalSentIds(): Set<string> {
+  const w = window as unknown as { __oronnoFbSentEventIds?: Set<string> };
+  if (!w.__oronnoFbSentEventIds) w.__oronnoFbSentEventIds = new Set<string>();
+  return w.__oronnoFbSentEventIds;
+}
+
 function sendBrowser(item: QueuedEvent, fbq: Fbq) {
+  const sent = globalSentIds();
+  if (sent.has(item.eventID)) return true; // already sent: treat as done
+  sent.add(item.eventID); // claim before sending so no second copy can fire
   try {
     fbq("track", item.event, item.params ?? {}, { eventID: item.eventID });
     return true;
   } catch {
+    sent.delete(item.eventID);
     return false;
   }
 }

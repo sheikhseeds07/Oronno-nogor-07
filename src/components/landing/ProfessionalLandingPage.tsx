@@ -13,7 +13,6 @@ import { toast } from "sonner";
 import { notifyOrderError } from "@/lib/order-block";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/fbq";
 import { getFbContext } from "@/lib/fb-context";
-import { FacebookPixel } from "@/components/layout/FacebookPixel";
 import { Footer } from "@/components/layout/Footer";
 import { mergeContent, DEFAULT_FEATURES, DEFAULT_WHY, DEFAULT_REVIEWS, Feature, WhyItem, Review } from "@/lib/landing-content";
 import { toImg, imgFallback } from "@/lib/img";
@@ -108,7 +107,7 @@ export function ProfessionalLandingPage({ slug, variant }: Props) {
   const Cta = ({ children = C.red_cta_text }: { children?: React.ReactNode }) => <button type="button" onClick={() => document.getElementById("lp-order")?.scrollIntoView({ behavior: "smooth" })} className="w-full rounded-2xl py-4 px-6 text-white font-black text-[17px] shadow-lg transition hover:-translate-y-0.5 active:scale-[.99]" style={{ background: theme }}>{children}</button>;
 
   return <div className={variant === "spice" ? "spice-page relative min-h-screen overflow-hidden text-[#352319]" : variant === "premium" ? "min-h-screen bg-[#f5f7f2] text-slate-800" : "min-h-screen bg-slate-50 text-slate-800"} style={{ ["--lp-theme" as string]: theme }}>
-    <FacebookPixel eager /><style>{LP_SHARED_STYLE}</style>{variant === "spice" && <style>{SPICE_LANDING_STYLE}</style>}
+    <style>{LP_SHARED_STYLE}</style>{variant === "spice" && <style>{SPICE_LANDING_STYLE}</style>}
     {variant === "spice" && <div aria-hidden="true" className="spice-motif absolute inset-0 overflow-hidden"><span className="absolute left-[3%] top-[17rem] text-5xl">✦</span><span className="absolute right-[4%] top-[31rem] text-6xl">🌿</span><span className="absolute left-[6%] top-[65rem] text-5xl">✺</span><span className="absolute right-[5%] top-[78rem] text-5xl">✦</span></div>}
     {C.show_popup && <div className="hidden" aria-hidden="true" />}
     <div className="sticky top-0 z-40 border-b bg-white/95 backdrop-blur">

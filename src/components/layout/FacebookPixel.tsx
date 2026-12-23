@@ -16,7 +16,7 @@ function loadScript() {
     return;
   }
 
-  const existing = document.querySelector<HTMLScriptElement>('script[data-oronno-fb-pixel="1"]');
+  const existing = document.querySelector<HTMLScriptElement>('script[data-oronno-fb-pixel="1"], script[src*="connect.facebook.net"][src*="fbevents.js"]');
   if (existing) {
     // The script may have been inserted by an earlier mount. Reattach the
     // readiness listener instead of silently returning and stranding events.
