@@ -147,7 +147,7 @@ async function fetchCourierOverall(phone: string): Promise<CourierOverall | null
 async function assertCourierGuard(input: {
   phone: string; name?: string | null; address?: string | null;
   deliveryFee: number; items: Array<Record<string, unknown>>;
-  notes?: string | null; sourceUrl?: string | null; marketingSource?: string;
+  notes?: string | null; sourceUrl?: string | null; marketingSource?: string; fbc?: string | null;
 }) {
   try {
     const [settingsResult, overall] = await Promise.all([
@@ -520,7 +520,7 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
       assertCustomerDeviceNotBlocked(deviceId),
       resolveSeedcombo48Items(data.seed_items, data.source_url),
     ]);
-    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
+    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source, fbc: data.fbc });
     const { data: intentId, error } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
       p_checkout_session_id: data.checkout_session_id,
       p_customer_name: data.customer_name,
@@ -648,7 +648,7 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
         throw new Error("ন্যূনতম ৳" + minimum + " টাকার পণ্য কিনতে হবে। আপনার বর্তমান মোট ৳" + subtotal + " — আরও ৳" + (minimum - subtotal) + " টাকার পণ্য যোগ করুন।");
       }
     }
-    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source });
+    await assertCourierGuard({ phone: data.customer_phone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: authoritativeSeedItems as never, notes: data.notes ?? null, sourceUrl: data.source_url ?? null, marketingSource: data.marketing_source, fbc: data.fbc });
     if (settings.home_nutrimix_popup_enabled !== true) throw new Error("NUTRIMIX অফারটি বর্তমানে চালু নেই");
     const name = String(settings.home_nutrimix_product_name || 'NUTRIMIX - "অনুখাদ্য" 200 GM').trim();
     const price = Number(settings.home_nutrimix_product_price ?? 200);
@@ -696,7 +696,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
     landingLookup,
     resolveSeedcombo48Items(data.items, sourceUrl),
   ]);
-  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: resolvedItems as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
+  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: data.delivery_fee, items: resolvedItems as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source, fbc: data.fbc });
 
   let effectiveDeliveryFee = data.delivery_fee;
   if (!landingResult.error && landingResult.data) {
@@ -918,7 +918,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
 
   const items = [{ id: offer.id, name: offer.name, price: offer.price, quantity: requested.quantity }];
   const sourceUrl = recoverFacebookAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null;
-  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: offer.deliveryFee, items: items as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
+  await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: offer.deliveryFee, items: items as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source, fbc: data.fbc });
   const { data: intentId, error: intentError } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
     p_checkout_session_id: crypto.randomUUID(),
     p_customer_name: data.customer_name.trim(),
