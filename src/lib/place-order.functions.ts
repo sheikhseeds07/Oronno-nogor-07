@@ -183,7 +183,7 @@ async function assertCourierGuard(input: {
       p_total: subtotal + input.deliveryFee,
       p_note: input.notes ?? null,
       p_items: input.items,
-      p_marketing_source: resolveMarketingSource(input.marketingSource as never, input.sourceUrl),
+      p_marketing_source: resolveMarketingSource(input.marketingSource as never, input.sourceUrl, input.fbc),
       p_source_url: input.sourceUrl ?? null,
     } as never).then(() => undefined, () => undefined);
     throw new Error(`${COURIER_GUARD_CODE}: ${COURIER_GUARD_MESSAGE}`);
@@ -475,8 +475,8 @@ export const saveIncompleteCheckout = createServerFn({ method: "POST" }).inputVa
     p_total: authoritativeTotal,
     p_note: data.note ?? null,
     p_items: authoritativeItems,
-    p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
-    p_source_url: data.source_url ?? null,
+    p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url, data.fbc),
+    p_source_url: recoverFacebookAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
   };
   const { data: result, error } = await supabaseAdmin.rpc("upsert_incomplete_checkout", rpcArgs as never);
   if (!error) return result;
@@ -517,8 +517,8 @@ export const createLandingCheckoutIntent = createServerFn({ method: "POST" })
       p_fbp: data.fbp ?? null,
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
-      p_source_url: data.source_url ?? null,
-      p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
+      p_source_url: recoverFacebookAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
+      p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url, data.fbc),
       p_customer_email: data.customer_email ?? null,
     } as never);
     if (error) {
@@ -650,8 +650,8 @@ export const createHomeCheckoutIntent = createServerFn({ method: "POST" })
       p_fbp: data.fbp ?? null,
       p_fbc: data.fbc ?? null,
       p_user_agent: getRequestHeader("user-agent") ?? null,
-      p_source_url: data.source_url ?? null,
-      p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url),
+      p_source_url: recoverFacebookAttributionUrl(data.source_url, data.fbc) ?? data.source_url ?? null,
+      p_marketing_source: resolveMarketingSource(data.marketing_source, data.source_url, data.fbc),
       p_customer_email: data.customer_email ?? null,
     } as never);
     if (error || !intentId || typeof intentId !== "string") throw new Error(error?.message || "Checkout intent create failed");
@@ -665,7 +665,7 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
 
   // Resolve the landing delivery rule, fraud checks and seed-combo editor
   // price concurrently. None of these independent checks needs to block another.
-  const sourceUrl = data.source_url ?? getRequestHeader("referer") ?? null;
+  const sourceUrl = recoverFacebookAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null;
   const source = sourceUrl ? (() => { try { return new URL(sourceUrl); } catch { return null; } })() : null;
   const landingMatch = source?.pathname.match(/^\/landing\/([^/]+)\/?$/);
   const landingLookup = landingMatch
@@ -820,12 +820,12 @@ export const placeOrder = createServerFn({ method: "POST" }).inputValidator((inp
   if (!orderId || typeof orderId !== "string") throw new Error("Order create failed");
   // Persist attribution and hand Purchase delivery to database-backed queues.
   // The browser never waits for Meta Graph API or TikTok Events API responses.
-  const marketingSource = resolveMarketingSource(data.marketing_source, data.source_url);
+  const marketingSource = resolveMarketingSource(data.marketing_source, data.source_url, data.fbc);
   const total = orderItems.reduce((sum, item) => sum + item.price * item.quantity, 0) + effectiveDeliveryFee;
   const tracking = buildOrderTrackingPayloads({
     orderId, value: total, items: orderItems, phone: customerPhone,
     customerName: data.customer_name, city: data.district ?? data.thana ?? null, email: data.customer_email ?? null,
-    marketingSource, sourceUrl: data.source_url ?? getRequestHeader("referer") ?? null,
+    marketingSource, sourceUrl: recoverFacebookAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null,
     clientIp, userAgent: getRequestHeader("user-agent") ?? null,
     fbp: data.fbp ?? null, fbc: data.fbc ?? null, deviceId,
   });
@@ -898,7 +898,7 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
   if (!requested || !offer || offer.price < 0 || offer.deliveryFee < 0) throw new Error("ল্যান্ডিং পেজের প্যাকেজটি সঠিক নয়");
 
   const items = [{ id: offer.id, name: offer.name, price: offer.price, quantity: requested.quantity }];
-  const sourceUrl = data.source_url ?? getRequestHeader("referer") ?? null;
+  const sourceUrl = recoverFacebookAttributionUrl(data.source_url ?? getRequestHeader("referer") ?? null, data.fbc) ?? data.source_url ?? getRequestHeader("referer") ?? null;
   await assertCourierGuard({ phone: customerPhone, name: data.customer_name, address: data.customer_address, deliveryFee: offer.deliveryFee, items: items as never, notes: data.notes ?? null, sourceUrl, marketingSource: data.marketing_source });
   const { data: intentId, error: intentError } = await supabaseAdmin.rpc("create_landing_checkout_intent_with_tracking" as never, {
     p_checkout_session_id: crypto.randomUUID(),
@@ -915,8 +915,8 @@ export const placeLandingOrder = createServerFn({ method: "POST" }).inputValidat
     p_fbp: data.fbp ?? null,
     p_fbc: data.fbc ?? null,
     p_user_agent: getRequestHeader("user-agent") ?? null,
-    p_source_url: sourceUrl,
-    p_marketing_source: resolveMarketingSource(data.marketing_source, sourceUrl),
+    p_source_url: recoverFacebookAttributionUrl(sourceUrl, data.fbc) ?? sourceUrl,
+    p_marketing_source: resolveMarketingSource(data.marketing_source, sourceUrl, data.fbc),
     p_customer_email: data.customer_email ?? null,
   } as never);
   if (intentError || !intentId || typeof intentId !== "string") {
