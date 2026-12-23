@@ -91,12 +91,18 @@ export function TikTokPixel() {
   useEffect(() => {
     if (window.location.pathname.startsWith("/admin") || window.__oronnoTikTokOwner) return;
     captureMarketingSource();
-    if (isTikTokEntry()) writeSessionCookie("_oronno_tiktok_session", "1");
+    if (isTikTokEntry()) {
+      writeSessionCookie("_oronno_tiktok_session", "1");
+      writeAttributionCookie("_oronno_tiktok_attribution_at", String(Date.now()));
+    }
     if (readCookie("_oronno_tiktok_session") !== "1") return;
 
     window.__oronnoTikTokOwner = true;
     const initialClickId = new URLSearchParams(window.location.search).get("ttclid");
-    if (initialClickId) writeAttributionCookie("_ttclid", initialClickId);
+    if (initialClickId) {
+      writeAttributionCookie("_ttclid", initialClickId);
+      writeAttributionCookie("_oronno_tiktok_attribution_at", String(Date.now()));
+    }
     if (!readCookie("_tt_external_id")) writeAttributionCookie("_tt_external_id", crypto.randomUUID());
     let lastPath = "";
     let configResolved = false;
