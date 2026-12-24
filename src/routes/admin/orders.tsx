@@ -3331,7 +3331,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
 
 
   const debouncedSearch = useDebouncedValue(search, 300);
-  const debouncedSearch = useDebouncedValue(search, 300);
   const { data: products } = useQuery({
     queryKey: ["open-order-products", debouncedSearch],
     queryFn: async () => {
