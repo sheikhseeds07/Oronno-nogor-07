@@ -13,7 +13,7 @@ import logoUrl from "@/assets/logo.jpg";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { BlockCustomerButton } from "@/components/admin/CustomerBlockList";
-import { Search, Plus, Globe, Facebook, Music2, ListOrdered, Trash2, CheckCircle2, Phone, MessageCircle, ExternalLink, Send, Printer, Copy, X, Loader2, AlertCircle, ShoppingCart, Check, ArrowRightLeft, ArrowUpDown, SlidersHorizontal, Headphones, FileText, MapPin } from "lucide-react";
+import { Search, Plus, Globe, Facebook, Music2, ListOrdered, Trash2, CheckCircle2, Phone, MessageCircle, ExternalLink, Send, Printer, Copy, X, Loader2, AlertCircle, ShoppingCart, Check, ArrowRightLeft, ArrowUpDown, SlidersHorizontal, Headphones, FileText } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useServerFn } from "@tanstack/react-start";
 import { fetchCourierHistory } from "@/lib/courier-history.functions";
@@ -27,7 +27,6 @@ import { useAuth } from "@/lib/auth";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { safeUUID } from "@/lib/uuid";
 import { isMassageOrder } from "@/lib/order-origin";
-import { resolveOrderAddress } from "@/lib/gemini-ai.functions";
 
 
 
@@ -2626,7 +2625,7 @@ function NewOrderPanel({ onCreated }: { onCreated: () => void }) {
           <input className="w-full border rounded-lg px-3 py-2 text-sm" type="tel" inputMode="numeric" maxLength={11} placeholder="ফোন নাম্বার *" value={phone} onChange={(e) => setPhone(e.target.value.replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit))).replace(/[^0-9]/g, "").slice(0, 11))} />
           <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="বিকল্প নাম্বার (অপশনাল)" value={alternativePhone} maxLength={11} inputMode="numeric" onChange={(e) => setAlternativePhone(e.target.value.replace(/[^0-9০-৯]/g, "").slice(0, 11))} />
           <input className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="নাম *" value={name} onChange={(e) => setName(e.target.value)} />
-          <textarea className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="ঠিকানা" rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setAddressFormatted(false); originalAddressRef.current = null; }} />
+          <textarea className="w-full border rounded-lg px-3 py-2 text-sm" placeholder="ঠিকানা" rows={2} value={address} onChange={(e) => { setAddress(e.target.value); }} />
           <div className="grid grid-cols-2 gap-2">
             <input className="border rounded-lg px-3 py-2 text-sm" placeholder="থানা" value={thana} onChange={(e) => setThana(e.target.value)} />
             <input className="border rounded-lg px-3 py-2 text-sm" placeholder="জেলা" value={district} onChange={(e) => setDistrict(e.target.value)} />
@@ -2949,7 +2948,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const acquire = useServerFn(acquireOrderLock);
   const heartbeat = useServerFn(heartbeatOrderLock);
   const release = useServerFn(releaseOrderLock);
-  const resolveAddressWithGemini = useServerFn(resolveOrderAddress);
 
   // Draft mode: id like "inc:<uuid>" — no real order exists yet.
   const isDraft = id.startsWith("inc:");
@@ -3041,9 +3039,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
   const [address, setAddress] = useState("");
   const [thana, setThana] = useState("");
   const [district, setDistrict] = useState("");
-  const [addressLookupLoading, setAddressLookupLoading] = useState(false);
-  const [addressFormatted, setAddressFormatted] = useState(false);
-  const originalAddressRef = useRef<{ address: string; thana: string; district: string } | null>(null);
   const [shippingNote, setShippingNote] = useState("");
   const [discount, setDiscount] = useState(0);
   const [advance, setAdvance] = useState(0);
@@ -3327,8 +3322,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     setAddress(detail.customer_address ?? "");
     setThana(detail.thana ?? "");
     setDistrict(detail.district ?? "");
-    setAddressFormatted(false);
-    originalAddressRef.current = null;
     setShippingNote(detail.notes ?? "");
     setDiscount(Number(detail.discount) || 0);
     setDeliveryCharge(Number(detail.delivery_fee) || 0);
@@ -3336,123 +3329,6 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
     setAssignedTo(detail.assigned_to ?? null);
   }, [detail]);
 
-
-  const lookupBangladeshAddress = async () => {
-    if (addressLookupLoading) return;
-    if (addressFormatted) {
-      const original = originalAddressRef.current;
-      if (original) {
-        setAddress(original.address);
-        setThana(original.thana);
-        setDistrict(original.district);
-      }
-      originalAddressRef.current = null;
-      setAddressFormatted(false);
-      return;
-    }
-    originalAddressRef.current = { address, thana, district };
-    const normalize = (value: string) => value.normalize("NFKC").toLocaleLowerCase("bn")
-      .replace(/[ঃ:：.\-]/g, "").replace(/\s+/g, " ").trim();
-    const stripLocation = (value: string, locations: string[]) => {
-      const known = locations.filter(Boolean).map((item) => item.trim()).filter(Boolean);
-      let cleaned = value;
-      for (const item of known) {
-        const escaped = item.replace(/[.*+?^\${}()|[\]\\]/g, "\\$&");
-        cleaned = cleaned.replace(new RegExp("(^|[,،，\s])" + escaped + "(?=$|[,،，\s])", "giu"), " ");
-      }
-      return cleaned.split(/[,，،\n]+/)
-        .map((part) => part.replace(/^(জেলা|থানা|উপজেলা|district|thana|upazila)\s*[.ঃ:：-]?\s*/i, "").trim())
-        .filter(Boolean)
-        .filter((part) => !known.some((item) => normalize(part) === normalize(item)))
-        .filter((part) => !/^(জেলা|থানা|উপজেলা|district|thana|upazila)$/i.test(part))
-        .filter((part, index, all) => all.findIndex((candidate) => normalize(candidate) === normalize(part)) === index);
-    };
-    const currentParts = stripLocation(address, [thana, district]);
-    const query = currentParts.join(", ").trim();
-    if (!query) { originalAddressRef.current = null; toast.error("আগে ঠিকানায় গ্রামের নাম বা বাজার লিখুন"); return; }
-
-    const applyLocation = (nextThana: string, nextDistrict: string, oldThana = "", oldDistrict = "", localityBangla = "", localityEnglish = "") => {
-      const cleanThana = nextThana.trim();
-      const cleanDistrict = nextDistrict.trim();
-      if (!cleanThana || !cleanDistrict) return false;
-      setThana(cleanThana);
-      setDistrict(cleanDistrict);
-      setAddressFormatted(true);
-      setAddress(() => {
-        const localitySource = (localityBangla.trim() || query.split(/[,،，\n]+/)[0] || "").trim();
-        const localityParts = stripLocation(localitySource, [thana, district, oldThana, oldDistrict, cleanThana, cleanDistrict, localityEnglish]);
-        const usedWords = new Set(
-          (cleanDistrict + " " + cleanThana).split(/\s+/).map(normalize).filter(Boolean)
-        );
-        const seenLocality = new Set<string>();
-        const locality = (localityParts[0] || "").split(/\s+/).filter((word) => {
-          const key = normalize(word.replace(/[.,،؛:]+$/g, ""));
-          if (!key || usedWords.has(key) || seenLocality.has(key)) return false;
-          seenLocality.add(key);
-          return true;
-        }).join(" ");
-        const districtWords = cleanDistrict.split(/\s+/).filter(Boolean);
-        const districtSeen = new Set<string>();
-        const districtFinal = districtWords.filter((word) => {
-          const key = normalize(word);
-          if (!key || districtSeen.has(key)) return false;
-          districtSeen.add(key);
-          return true;
-        }).join(" ");
-        const thanaSeen = new Set(districtSeen);
-        const thanaFinal = cleanThana.split(/\s+/).filter((word) => {
-          const key = normalize(word);
-          if (!key || thanaSeen.has(key)) return false;
-          thanaSeen.add(key);
-          return true;
-        }).join(" ");
-        return [locality, "জেলা. " + districtFinal, "থানা. " + thanaFinal].filter(Boolean).join(", ");
-      });
-      return true;
-    };
-
-    const cacheKey = `sheikhseeds:verified-address:${query.normalize("NFKC").toLocaleLowerCase("bn").replace(/\s+/g, " ").trim()}`;
-    try {
-      const cached = JSON.parse(localStorage.getItem(cacheKey) || "null");
-      if (cached?.district && cached?.thana && cached.expiresAt > Date.now()) {
-        if (applyLocation(cached.thana, cached.district, cached.thanaEnglish || "", cached.districtEnglish || "", cached.localityBangla || "", cached.localityEnglish || "")) return;
-      }
-    } catch { /* Ignore malformed or unavailable browser cache. */ }
-
-    setAddressLookupLoading(true);
-    let timeoutId: number | undefined;
-    try {
-      const timeout = new Promise<never>((_, reject) => {
-        timeoutId = window.setTimeout(() => reject(new Error("ঠিকানা শনাক্ত করতে বেশি সময় লাগছে। একটু পরে আবার চেষ্টা করুন।")), 18000);
-      });
-      const aiResult = await Promise.race([
-        resolveAddressWithGemini({ data: { address: query } }),
-        timeout,
-      ]);
-      if (aiResult?.confidence === "HIGH" && applyLocation(aiResult.thana, aiResult.district, aiResult.thanaEnglish || "", aiResult.districtEnglish || "", aiResult.matchedLocalityBangla || "", aiResult.matchedLocalityEnglish || "")) {
-        try {
-          localStorage.setItem(cacheKey, JSON.stringify({
-            district: aiResult.district,
-            thana: aiResult.thana,
-            localityBangla: aiResult.matchedLocalityBangla || "",
-            localityEnglish: aiResult.matchedLocalityEnglish || "",
-            districtEnglish: aiResult.districtEnglish || "",
-            thanaEnglish: aiResult.thanaEnglish || "",
-            expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000,
-          }));
-        } catch { /* Best-effort cache. */ }
-        return;
-      }
-      originalAddressRef.current = null;
-      toast.error("Gemini এই ঠিকানার জেলা–থানা নিশ্চিত করতে পারেনি। ভুল তথ্য বসানো হয়নি।");
-    } catch (error) {
-      originalAddressRef.current = null;
-      toast.error(error instanceof Error ? error.message : "লোকেশন খুঁজে পাওয়া যায়নি");
-    } finally {
-      if (timeoutId !== undefined) window.clearTimeout(timeoutId);
-      setAddressLookupLoading(false);
-    }
-  };
 
   const debouncedSearch = useDebouncedValue(search, 300);
   const { data: products } = useQuery({
@@ -3943,11 +3819,8 @@ function DetailModal({ id, onClose, onConfirmed }: { id: string; onClose: () => 
             <div className="sm:col-span-3">
               <label className="text-xs font-semibold mb-1 block">Address</label>
               <div className="relative">
-                <textarea rows={2} value={address} onChange={(e) => { setAddress(e.target.value); setAddressFormatted(false); originalAddressRef.current = null; }} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
-                <button type="button" onClick={() => void lookupBangladeshAddress()} disabled={addressLookupLoading || (!address.trim() && !addressFormatted)} className="absolute right-2 top-1/2 -translate-y-1/2 inline-flex min-h-9 items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-[10px] font-extrabold text-emerald-800 shadow-sm transition hover:border-emerald-400 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-50" title={addressFormatted ? "আগের ঠিকানায় ফিরে যান" : "ঠিকানা থেকে জেলা ও থানা/উপজেলা শনাক্ত করুন"}>
-                  {addressLookupLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <MapPin className="h-3.5 w-3.5" />}
-                  {addressLookupLoading ? "খুঁজছে" : addressFormatted ? "আগের ঠিকানা" : "জেলা–থানা সাজাই"}
-                </button>
+                <textarea rows={2} value={address} onChange={(e) => { setAddress(e.target.value); }} className="w-full border rounded-lg px-3 py-2 pr-28 text-sm bg-blue-50/40" />
+
               </div>
 
 
