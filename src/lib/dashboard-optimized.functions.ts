@@ -687,28 +687,24 @@ export const getWebProcessingOrderCount = createServerFn({ method: "POST" })
   });
 
 export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
+  .inputValidator(z.object({ from: z.string().datetime(), to: z.string().datetime() }))
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .handler(async ({ context, data }) => {
     const role = await supabaseAdmin.from("user_roles").select("role")
       .eq("user_id", context.userId).in("role", ["admin", "super_admin", "employee"]).limit(1);
     if (role.error) throw new Error(role.error.message);
     if (!role.data?.length) throw new Error("Unauthorized");
 
-    // Exact count-only query avoids PostgREST row limits and never relies on
-    // fetching order IDs just to calculate the daily import total.
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit",
-    }).formatToParts(new Date());
-    const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-    const today = `${part("year")}-${part("month")}-${part("day")}`;
-    const [year, month, day] = today.split("-").map(Number);
-    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
-    const from = new Date(`${today}T00:00:00+06:00`).toISOString();
-    const to = new Date(`${tomorrow}T00:00:00+06:00`).toISOString();
+    // Use the dashboard's selected Dhaka-time range, not today's date.
+    // The import ledger is durable and remains available if an imported order
+    // is later archived or deleted from the live orders table.
+    const from = new Date(data.from).toISOString();
+    const to = new Date(data.to).toISOString();
+    if (from > to) throw new Error("Invalid import summary date range");
     const db = supabaseAdmin as any;
     const { count, error } = await db.from("order_import_events")
       .select("order_id", { count: "exact", head: true })
-      .gte("imported_at", from).lt("imported_at", to);
+      .gte("imported_at", from).lte("imported_at", to);
     if (error) throw new Error(error.message);
     const total = Number(count ?? 0);
 
@@ -716,7 +712,7 @@ export const getTodayImportedOrderSummary = createServerFn({ method: "POST" })
     let confirmed = 0, processing = 0, cancelled = 0;
     try {
       const { data: events } = await db.from("order_import_events")
-        .select("order_id").gte("imported_at", from).lt("imported_at", to);
+        .select("order_id").gte("imported_at", from).lte("imported_at", to);
       const ids = (events ?? []).map((event: any) => String(event.order_id)).filter(Boolean);
       if (ids.length) {
         const [live, archived] = await Promise.all([
