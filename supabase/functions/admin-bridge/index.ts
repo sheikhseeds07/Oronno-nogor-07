@@ -83,6 +83,7 @@ Deno.serve(async (req) => {
       return json({ error: "Invalid employee details" }, 400);
     }
     const supplied = body.permissions && typeof body.permissions === "object" && !Array.isArray(body.permissions) ? body.permissions as Record<string, unknown> : {};
+    if (Object.entries(supplied).some(([key, value]) => !/^[a-z_]+$/.test(key) || typeof value !== "boolean")) return json({ error: "Invalid permission map" }, 400);
     const permissions: Record<string, boolean> = {};
     for (const key of permissionKeys) permissions[key] = supplied[key] === true;
 
@@ -96,7 +97,7 @@ Deno.serve(async (req) => {
     }
     const [{ error: roleError }, { error: permissionsError }] = await Promise.all([
       admin.from("user_roles").insert({ user_id: userId, role }),
-      admin.from("employee_permissions").upsert({ user_id: userId, ...permissions, updated_at: new Date().toISOString() }, { onConflict: "user_id" }),
+      admin.from("employee_permissions").upsert({ user_id: userId, ...permissions, permissions_json: supplied, updated_at: new Date().toISOString() }, { onConflict: "user_id" }),
     ]);
     if (roleError || permissionsError) {
       await Promise.all([
