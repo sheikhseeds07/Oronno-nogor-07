@@ -524,7 +524,7 @@ function LandingPagesAdmin() {
             </div>
 
             <div className="flex gap-1 px-3 pt-3 border-b text-sm">
-              {(editing.slug === "methi-mix"
+              {(editing.slug === "lichu-sorisha-honey-combo" ? ([["main", "Pure Haat Landing"]] as const) : editing.slug === "methi-mix"
                 ? ([["main", "সাধারণ"], ["page", "হেডলাইন ও ছবি"], ["content", "বিস্তারিত"]] as const)
                 : ([
                     ["main", "Main"],
@@ -543,7 +543,37 @@ function LandingPagesAdmin() {
             <div className="p-5 space-y-4 overflow-y-auto flex-1">
               {tab === "main" && (
                 <>
-                  {editing.slug === "methi-mix" ? (
+                  {editing.slug === "lichu-sorisha-honey-combo" ? (
+                    <div className="space-y-4">
+                      {(() => { const P:any = C as any; const setP=(patch:any)=>setC(patch); const inp="w-full border rounded-lg px-3 py-2"; const list=(key:string,label:string)=>(
+                        <Field label={label}><div className="space-y-2">{(P[key]||[]).map((it:any,i:number)=>(<div key={i} className="grid grid-cols-2 gap-2"><input value={it[0]||""} onChange={(e)=>{const a=[...(P[key]||[])];a[i]=[e.target.value,it[1]||""];setP({[key]:a});}} className={inp}/><input value={it[1]||""} onChange={(e)=>{const a=[...(P[key]||[])];a[i]=[it[0]||"",e.target.value];setP({[key]:a});}} className={inp}/></div>))}</div></Field>); return <>
+                      <Field label="পেজের নাম"><input value={editing.title} onChange={(e)=>set({title:e.target.value})} className={inp}/></Field>
+                      <Field label="পেজ লিংক"><input value={editing.slug} disabled className={inp+" bg-muted"}/></Field>
+                      <div className="grid grid-cols-2 gap-3"><Field label="ব্র্যান্ড নাম"><input value={P.brand_name||"Pure Haat"} onChange={(e)=>setP({brand_name:e.target.value})} className={inp}/></Field><Field label="ট্যাগলাইন"><input value={P.tagline||""} onChange={(e)=>setP({tagline:e.target.value})} className={inp}/></Field></div>
+                      <Field label="টপ বার টেক্সট"><input value={editing.top_bar_text||""} onChange={(e)=>set({top_bar_text:e.target.value})} className={inp}/></Field>
+                      <Field label="ব্যাজ টেক্সট"><input value={P.badge||""} onChange={(e)=>setP({badge:e.target.value})} className={inp}/></Field>
+                      <div className="grid grid-cols-2 gap-3"><Field label="হেডলাইন লাইন ১"><input value={P.hero_line1||""} onChange={(e)=>setP({hero_line1:e.target.value})} className={inp}/></Field><Field label="হেডলাইন লাইন ২"><input value={P.hero_line2||""} onChange={(e)=>setP({hero_line2:e.target.value})} className={inp}/></Field></div>
+                      <Field label="হেডলাইনের নিচের টেক্সট"><textarea rows={2} value={P.hero_sub||""} onChange={(e)=>setP({hero_sub:e.target.value})} className={inp}/></Field>
+                      <Field label="মূল ইমেজ (Upload image)"><input type="file" accept="image/*" onChange={async(e)=>{const f=e.target.files?.[0];if(!f)return;const url=await uploadImage(f);if(url)set({hero_image:url});e.target.value="";}} className="w-full text-sm"/><input value={editing.hero_image??""} onChange={(e)=>set({hero_image:e.target.value})} placeholder="ইমেজ URL" className={inp+" mt-2 text-sm"}/>{editing.hero_image && <SafeImage src={editing.hero_image} alt="" className="mt-2 max-h-64 w-full rounded-lg border object-contain"/>}</Field>
+                      <div className="grid grid-cols-3 gap-3"><Field label="ছাড় ব্যাজ"><input value={P.discount_badge||""} onChange={(e)=>setP({discount_badge:e.target.value})} className={inp}/></Field><Field label="ডেলিভারি ব্যাজ"><input value={P.delivery_badge||""} onChange={(e)=>setP({delivery_badge:e.target.value})} className={inp}/></Field><Field label="অর্ডার বাটন"><input value={P.cta||""} onChange={(e)=>setP({cta:e.target.value})} className={inp}/></Field></div>
+                      <div className="grid grid-cols-2 gap-3"><Field label="রেগুলার দাম (৳)"><input type="number" value={editing.regular_price??""} onChange={(e)=>set({regular_price:e.target.value?Number(e.target.value):null})} className={inp}/></Field><Field label="অফার দাম (৳)"><input type="number" value={editing.sale_price??""} onChange={(e)=>set({sale_price:e.target.value?Number(e.target.value):null})} className={inp}/></Field></div>
+                      {list("trust","Trust badges (শিরোনাম | ছোট লেখা)")}
+                      <Field label="কম্বো সেকশন শিরোনাম"><input value={P.combo_title||""} onChange={(e)=>setP({combo_title:e.target.value})} className={inp}/></Field>
+                      {list("combo","কম্বোতে যা পাচ্ছেন (শিরোনাম | বিবরণ)")}
+                      <div className="grid grid-cols-2 gap-3"><Field label="নোট ছোট শিরোনাম"><input value={P.note_kicker||""} onChange={(e)=>setP({note_kicker:e.target.value})} className={inp}/></Field><Field label="নোট শিরোনাম"><input value={P.note_title||""} onChange={(e)=>setP({note_title:e.target.value})} className={inp}/></Field></div>
+                      <Field label="নোট বিবরণ"><textarea rows={3} value={P.note_text||""} onChange={(e)=>setP({note_text:e.target.value})} className={inp}/></Field>
+                      <Field label="কেন কিনবেন শিরোনাম"><input value={P.why_title||""} onChange={(e)=>setP({why_title:e.target.value})} className={inp}/></Field>
+                      {list("why","কেন Pure Haat (শিরোনাম | বিবরণ)")}
+                      <Field label="FAQ শিরোনাম"><input value={P.faq_title||""} onChange={(e)=>setP({faq_title:e.target.value})} className={inp}/></Field>
+                      <Field label="FAQ (প্রশ্ন | উত্তর)"><div className="space-y-2">{(editing.faq||[]).map((f:any,i:number)=>(<div key={i} className="space-y-1"><input value={f.q||""} onChange={(e)=>{const a=[...(editing.faq||[])];a[i]={...f,q:e.target.value};set({faq:a});}} className={inp}/><textarea rows={2} value={f.a||""} onChange={(e)=>{const a=[...(editing.faq||[])];a[i]={...f,a:e.target.value};set({faq:a});}} className={inp}/></div>))}</div></Field>
+                      <div className="grid grid-cols-2 gap-3"><Field label="অর্ডার ফর্ম ছোট শিরোনাম"><input value={P.order_kicker||""} onChange={(e)=>setP({order_kicker:e.target.value})} className={inp}/></Field><Field label="অর্ডার ফর্ম শিরোনাম"><input value={P.order_title||""} onChange={(e)=>setP({order_title:e.target.value})} className={inp}/></Field></div>
+                      <Field label="অর্ডার ফর্ম বিবরণ"><input value={P.order_sub||""} onChange={(e)=>setP({order_sub:e.target.value})} className={inp}/></Field>
+                      <div className="grid grid-cols-2 gap-3"><Field label="প্রোডাক্ট নাম"><input value={P.product_name||""} onChange={(e)=>setP({product_name:e.target.value})} className={inp}/></Field><Field label="প্রোডাক্ট অফার লাইন"><input value={P.product_offer||""} onChange={(e)=>setP({product_offer:e.target.value})} className={inp}/></Field></div>
+                      <Field label="ফুটার টেক্সট"><input value={P.footer||""} onChange={(e)=>setP({footer:e.target.value})} className={inp}/></Field>
+                      <label className="flex items-center gap-2 border-t pt-3"><input type="checkbox" checked={editing.is_published??false} onChange={(e)=>set({is_published:e.target.checked})}/><span className="font-semibold">লাইভ পেজ পাবলিশড রাখুন</span></label>
+                      </>; })()}
+                    </div>
+                  ) : {editing.slug === "methi-mix" ? (
                     <div className="space-y-4">
                       <Field label="পেজের নাম"><input value={editing.title} onChange={(e) => set({ title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
                       <Field label="পেজ লিংক"><input value={editing.slug} disabled className="w-full border rounded-lg px-3 py-2 bg-muted" /><div className="mt-1 text-xs text-muted-foreground">/landing/methi-mix</div></Field>
