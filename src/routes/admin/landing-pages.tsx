@@ -573,7 +573,7 @@ function LandingPagesAdmin() {
                       <label className="flex items-center gap-2 border-t pt-3"><input type="checkbox" checked={editing.is_published??false} onChange={(e)=>set({is_published:e.target.checked})}/><span className="font-semibold">লাইভ পেজ পাবলিশড রাখুন</span></label>
                       </>; })()}
                     </div>
-                  ) : {editing.slug === "methi-mix" ? (
+                  ) : editing.slug === "methi-mix" ? (
                     <div className="space-y-4">
                       <Field label="পেজের নাম"><input value={editing.title} onChange={(e) => set({ title: e.target.value })} className="w-full border rounded-lg px-3 py-2" /></Field>
                       <Field label="পেজ লিংক"><input value={editing.slug} disabled className="w-full border rounded-lg px-3 py-2 bg-muted" /><div className="mt-1 text-xs text-muted-foreground">/landing/methi-mix</div></Field>
