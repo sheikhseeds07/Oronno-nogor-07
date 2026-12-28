@@ -41,7 +41,7 @@ export function Header() {
   const { data: categories = [] } = useQuery({
     queryKey: ["nav-categories"],
     queryFn: async () => {
-      const { data, error } = await (supabase.from("categories") as any).select("id,name,slug").is("parent_id", null).eq("is_hidden_from_home", false).order("display_order").order("created_at");
+      const { data, error } = await (supabase.from("categories") as any).select("id,name,slug").eq("brand_key", "agriculture").is("parent_id", null).eq("is_hidden_from_home", false).order("display_order").order("created_at");
       if (error) throw error;
       return (data ?? []) as NavCategory[];
     },
