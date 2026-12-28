@@ -132,6 +132,8 @@ function Categories() {
 
     if (error) return toast.error(error.message);
     toast.success("সংরক্ষণ হয়েছে");
+    setSelectedBrand(payload.brand_key);
+    setSelectedParentId(payload.parent_id);
     setEditing(null);
     refreshCategories();
   };
