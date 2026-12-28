@@ -11,8 +11,11 @@ import { uploadToBucket, safeFileName } from "@/lib/storage-upload";
 
 export const Route = createFileRoute("/admin/categories")({ component: Categories });
 
+type BrandKey = "agriculture" | "organic_food";
+
 type CategoryRow = {
   id: string;
+  brand_key: BrandKey;
   name: string;
   slug: string;
   image_url: string | null;
@@ -23,6 +26,7 @@ type CategoryRow = {
 
 type CategoryEditor = {
   id?: string;
+  brand_key: BrandKey;
   name: string;
   slug: string;
   image_url?: string;
@@ -37,16 +41,18 @@ function slugify(s: string) {
 
 function Categories() {
   const qc = useQueryClient();
+  const [selectedBrand, setSelectedBrand] = useState<BrandKey>("agriculture");
   const [editing, setEditing] = useState<CategoryEditor | null>(null);
   const [selectedParentId, setSelectedParentId] = useState<string | null>(null);
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [savingOrder, setSavingOrder] = useState(false);
 
   const { data: cats = [] } = useQuery({
-    queryKey: ["admin-cats-page"],
+    queryKey: ["admin-cats-page", selectedBrand],
     queryFn: async () => {
       const { data, error } = await (supabase.from("categories") as any)
         .select(CATEGORIES_COLUMNS)
+        .eq("brand_key", selectedBrand)
         .order("display_order")
         .order("created_at").limit(100);
       if (error) throw error;
@@ -110,6 +116,7 @@ function Categories() {
 
     const isChild = Boolean(editing.parent_id);
     const payload = {
+      brand_key: editing.brand_key ?? selectedBrand,
       name: editing.name.trim(),
       slug: editing.slug || slugify(editing.name),
       image_url: editing.image_url ?? null,
@@ -141,17 +148,19 @@ function Categories() {
   const openEditor = (category?: CategoryRow, parentId: string | null = null) => {
     setEditing(category ? {
       id: category.id,
+      brand_key: category.brand_key,
       name: category.name,
       slug: category.slug,
       image_url: category.image_url ?? undefined,
       display_order: category.display_order,
       parent_id: category.parent_id,
       is_hidden_from_home: category.is_hidden_from_home,
-    } : { name: "", slug: "", parent_id: parentId, is_hidden_from_home: Boolean(parentId) });
+    } : { brand_key: selectedBrand, name: "", slug: "", parent_id: parentId, is_hidden_from_home: Boolean(parentId) });
   };
 
   return (
     <AdminLayout>
+      <div className="mb-4 flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-muted-foreground">Brand:</span><select value={selectedBrand} onChange={(e) => { setSelectedBrand(e.target.value as BrandKey); setSelectedParentId(null); setEditing(null); }} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold"><option value="agriculture">Agriculture</option><option value="organic_food">Organic Food</option></select></div>
       <div className="flex flex-wrap justify-between items-center gap-3 mb-2">
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">ক্যাটাগরি</h1>
@@ -227,6 +236,7 @@ function Categories() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3" onClick={() => setEditing(null)}>
           <div className="bg-white rounded-xl max-w-md w-full p-5 max-h-[92vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
             <h2 className="font-bold mb-3">{editing.id ? "এডিট" : "নতুন"} ক্যাটাগরি</h2>
+            <label className="text-xs font-semibold text-muted-foreground">Brand *</label><select value={editing.brand_key} onChange={(e) => setEditing({ ...editing, brand_key: e.target.value as BrandKey, parent_id: null })} className="w-full border rounded-lg px-3 py-2 mb-2 mt-1 bg-white"><option value="agriculture">Agriculture</option><option value="organic_food">Organic Food</option></select>
 
             <label className="text-xs font-semibold text-muted-foreground">নাম</label>
             <input
