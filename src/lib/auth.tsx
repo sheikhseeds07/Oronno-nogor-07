@@ -16,7 +16,7 @@ const customerState: AuthSnapshot = { session: null, user: null, role: null, per
 const listeners = new Set<() => void>();
 let bootstrapped = false;
 let staffLoadSeq = 0;
-const STAFF_ACCESS_CACHE_TTL_MS = 3 * 60 * 1000;
+const STAFF_ACCESS_CACHE_TTL_MS = 0; // Always revalidate permissions on a fresh staff bootstrap.
 const staffAccessRequests = new Map<string, Promise<any>>();
 
 function notify() { listeners.forEach(l => l()); }
