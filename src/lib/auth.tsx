@@ -2,11 +2,12 @@ import { useEffect, useState } from "react";
 import { staffSupabase, customerSupabase } from "@/lib/personal-supabase/client";
 import type { Session } from "@supabase/supabase-js";
 import { markStaffBypass } from "@/lib/staff-bypass";
-import { PERMISSION_KEYS, type Permissions } from "@/lib/permission-registry";
+import { PERMISSION_KEYS } from "@/lib/permission-registry";
+import type { Permissions } from "@/lib/permission-registry";
 
 export type StaffRole = "super_admin" | "admin" | "employee" | null;
-export { PERMISSION_KEYS } from "@/lib/permission-registry";
-export type { Permissions } from "@/lib/permission-registry";
+export { PERMISSION_KEYS };
+export type { Permissions };
 export const ALL_TRUE: Permissions = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, true]));
 const ALL_FALSE: Permissions = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, false]));
 
