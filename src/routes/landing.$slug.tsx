@@ -90,7 +90,7 @@ export const Route = createFileRoute("/landing/$slug")({
   head: ({ loaderData, params }) => {
     const data = loaderData as { title?: string | null; description?: string | null; heroImage?: string | null } | null | undefined;
     const hero = data?.heroImage || null;
-    const title = data?.title ? `${data.title} — ${params.slug === "methi-mix" ? "Methi Mix" : params.slug === "lichu-sorisha-honey-combo" ? "Pure Heart" : "Sheikh Seeds"}` : undefined;
+    const title = data?.title ? `${data.title} — ${params.slug === "methi-mix" ? "Methi Mix" : (params.slug === "lichu-sorisha-honey-combo" || params.slug === "sorisha-honey-combo") ? "Pure Haat" : "Sheikh Seeds"}` : undefined;
     const description = data?.description || undefined;
     return {
       meta: [
@@ -229,7 +229,7 @@ function LandingPage() {
   const { slug } = useParams({ from: "/landing/$slug" });
   if (slug === "shahi-gota-moshla") return <LandingTemplateBoundary><LazyShahiGotaMoshlaLandingPage slug={slug} /></LandingTemplateBoundary>;
   if (slug === "methi-mix") return <LandingTemplateBoundary><LazyMethiMixLandingPage slug={slug} /></LandingTemplateBoundary>;
-  if (slug === "lichu-sorisha-honey-combo") return <LandingTemplateBoundary><LazyPureHeartHoneyLandingPage slug={slug} /></LandingTemplateBoundary>;
+  if (slug === "lichu-sorisha-honey-combo" || slug === "sorisha-honey-combo") return <LandingTemplateBoundary><LazyPureHeartHoneyLandingPage slug={slug} /></LandingTemplateBoundary>;
   return <LandingPageTemplate slug={slug} />;
 }
 

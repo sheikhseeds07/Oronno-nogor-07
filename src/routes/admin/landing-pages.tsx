@@ -524,7 +524,7 @@ function LandingPagesAdmin() {
             </div>
 
             <div className="flex gap-1 px-3 pt-3 border-b text-sm">
-              {(editing.slug === "lichu-sorisha-honey-combo" ? ([["main", "Pure Haat Landing"]] as const) : editing.slug === "methi-mix"
+              {((editing.slug === "lichu-sorisha-honey-combo" || editing.slug === "sorisha-honey-combo") ? ([["main", "Pure Haat Landing"]] as const) : editing.slug === "methi-mix"
                 ? ([["main", "সাধারণ"], ["page", "হেডলাইন ও ছবি"], ["content", "বিস্তারিত"]] as const)
                 : ([
                     ["main", "Main"],
@@ -543,7 +543,7 @@ function LandingPagesAdmin() {
             <div className="p-5 space-y-4 overflow-y-auto flex-1">
               {tab === "main" && (
                 <>
-                  {editing.slug === "lichu-sorisha-honey-combo" ? (
+                  {(editing.slug === "lichu-sorisha-honey-combo" || editing.slug === "sorisha-honey-combo") ? (
                     <div className="space-y-4">
                       {(() => { const P:any = C as any; const setP=(patch:any)=>setC(patch); const inp="w-full border rounded-lg px-3 py-2"; const list=(key:string,label:string)=>(
                         <Field label={label}><div className="space-y-2">{(P[key]||[]).map((it:any,i:number)=>(<div key={i} className="grid grid-cols-2 gap-2"><input value={it[0]||""} onChange={(e)=>{const a=[...(P[key]||[])];a[i]=[e.target.value,it[1]||""];setP({[key]:a});}} className={inp}/><input value={it[1]||""} onChange={(e)=>{const a=[...(P[key]||[])];a[i]=[it[0]||"",e.target.value];setP({[key]:a});}} className={inp}/></div>))}</div></Field>); return <>
