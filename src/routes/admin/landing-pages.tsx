@@ -33,8 +33,11 @@ type Addon = {
   cost?: number | null;
 };
 
+type BrandKey = "agriculture" | "organic_food";
+
 type LP = {
   id?: string;
+  brand_key: BrandKey;
   slug: string;
   title: string;
   top_bar_text?: string | null;
@@ -83,6 +86,7 @@ type LP = {
 export const Route = createFileRoute("/admin/landing-pages")({ component: LandingPagesAdmin });
 
 const empty: LP = {
+  brand_key: "agriculture",
   slug: "",
   title: "",
   top_bar_text: "",
@@ -96,7 +100,7 @@ const empty: LP = {
   planting_steps: DEFAULT_CONTENT,
 };
 
-type Product = { id: string; name: string; price: number; sale_price: number | null; images: string[] | null; is_active?: boolean | null; cost?: number | null; display_section?: "home" | "landing" };
+type Product = { id: string; brand_key: BrandKey; name: string; price: number; sale_price: number | null; images: string[] | null; is_active?: boolean | null; cost?: number | null; display_section?: "home" | "landing" };
 
 function ProductPicker({ products, value, onChange, placeholder, size = "sm" }: { products?: Product[]; value?: string | null; onChange: (id: string | null) => void; placeholder: string; size?: "sm" | "md" }) {
   const list = products ?? [];
@@ -137,6 +141,7 @@ function EditorCard({ enabled, title, description, children }: { enabled: boolea
 
 function LandingPagesAdmin() {
   const qc = useQueryClient();
+  const [selectedBrand, setSelectedBrand] = useState<BrandKey>("agriculture");
   const [editing, setEditing] = useState<LP | null>(null);
   const [tab, setTab] = useState<"main" | "page" | "content" | "products" | "combo-offer">("main");
   const [createProductFor, setCreateProductFor] = useState<"main" | number | null>(null);
@@ -149,22 +154,23 @@ function LandingPagesAdmin() {
   const [clonedAddonProductIds, setClonedAddonProductIds] = useState<string[]>([]);
 
   const { data } = useQuery({
-    queryKey: ["admin-landing"],
+    queryKey: ["admin-landing", selectedBrand],
     queryFn: async () =>
-      (await supabase.from("landing_pages").select(LANDING_PAGES_COLUMNS).order("created_at", { ascending: false }).limit(100)).data ?? [],
+      (await supabase.from("landing_pages").select(LANDING_PAGES_COLUMNS).eq("brand_key", selectedBrand).order("created_at", { ascending: false }).limit(100)).data ?? [],
   });
-  const { data: products, refetch: refetchProducts } = useQuery({    queryKey: ["lp-products"],
+  const { data: products, refetch: refetchProducts } = useQuery({    queryKey: ["lp-products", selectedBrand],
     queryFn: async () =>
       ((await supabase
         .from("products")
-        .select("id,name,price,sale_price,images,is_active,cost,display_section")
+        .select("id,name,price,sale_price,images,is_active,cost,display_section,brand_key")
+        .eq("brand_key", selectedBrand)
         .order("name")
         .limit(200)).data ?? []) as Product[],
   });
   const { data: categories } = useQuery({
-    queryKey: ["lp-categories"],
+    queryKey: ["lp-categories", selectedBrand],
     queryFn: async () =>
-      ((await supabase.from("categories").select("id,name").order("display_order").limit(100)).data ?? []) as { id: string; name: string }[],
+      ((await supabase.from("categories").select("id,name,brand_key").eq("brand_key", selectedBrand).order("display_order").limit(100)).data ?? []) as { id: string; name: string }[],
   });
 
   const publishLandingPageCache = async (slug: string) => {
@@ -195,6 +201,7 @@ function LandingPagesAdmin() {
     setEditing({
       ...empty,
       ...p,
+      brand_key: p.brand_key ?? "agriculture",
       ...((p.slug === "seedcombo-copy-mwanao76" || p.slug === "48-seed-combo-new") ? {
         planting_steps: {
           ...mergeContent(p.planting_steps),
@@ -236,7 +243,7 @@ function LandingPagesAdmin() {
 
   const save = async () => {
     if (!editing?.title || !editing?.slug) return toast.error("টাইটেল ও slug দিন");
-    const payload = { ...editing };
+    const payload = { ...editing, brand_key: editing.brand_key ?? selectedBrand };
     delete payload.id;
     // যে অতিরিক্ত প্রডাক্টে product ID নেই, সেগুলোর জন্য স্বয়ংক্রিয়ভাবে প্রডাক্ট তৈরি করা হয় ("নতুন" বাটনের মতোই),
     // যাতে অর্ডারের সময় "product ID পাওয়া যায়নি" এরর না আসে।
@@ -251,6 +258,7 @@ function LandingPagesAdmin() {
             .from("products")
             .select("id")
             .eq("id", id)
+            .eq("brand_key", editing.brand_key ?? selectedBrand)
             .maybeSingle();
           if (productCheckError) return toast.error(`প্রডাক্ট যাচাই করা যায়নি: ${productCheckError.message}`);
           productExists = !!existingProduct;
@@ -389,6 +397,7 @@ function LandingPagesAdmin() {
       .from("products")
       .insert({
         name: data.name,
+        brand_key: editing?.brand_key ?? selectedBrand,
         slug,
         price: data.price,
         stock: 100,
@@ -422,6 +431,7 @@ function LandingPagesAdmin() {
       const { data: created, error: createError } = await supabase
         .from("products")
         .insert({
+          brand_key: editing?.brand_key ?? selectedBrand,
           name: item.name,
           slug: `${baseSlug}-copy-${Date.now().toString(36)}`,
           sku: null,
@@ -456,9 +466,10 @@ function LandingPagesAdmin() {
 
   return (
     <AdminLayout>
+      <div className="mb-3 flex items-center gap-2"><span className="text-sm font-semibold text-muted-foreground">Brand:</span><select value={selectedBrand} onChange={(e) => { setSelectedBrand(e.target.value as BrandKey); setEditing(null); }} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold"><option value="agriculture">Agriculture</option><option value="organic_food">Organic Food</option></select></div>
       <div className="flex justify-between items-center mb-4">
         <h1 className="text-2xl font-bold">ল্যান্ডিং পেজ</h1>
-        <button onClick={() => { setEditing({ ...empty }); setTab("main"); }} className="bg-brand text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2">
+        <button onClick={() => { setEditing({ ...empty, brand_key: selectedBrand }); setTab("main"); }} className="bg-brand text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2">
           <Plus className="w-4 h-4" /> নতুন
         </button>
       </div>
@@ -508,7 +519,7 @@ function LandingPagesAdmin() {
         <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-3" onClick={() => setEditing(null)}>
           <div className="bg-card rounded-xl max-w-3xl w-full max-h-[92vh] overflow-hidden flex flex-col" onClick={(e) => e.stopPropagation()}>
             <div className="p-4 border-b flex items-center justify-between">
-              <div className="font-bold">{editing.id ? "এডিট" : "নতুন"} ল্যান্ডিং পেজ</div>
+              <div><div className="font-bold">{editing.id ? "এডিট" : "নতুন"} ল্যান্ডিং পেজ</div><div className="mt-1 text-xs text-muted-foreground">Brand: <span className="font-semibold">{editing.brand_key === "organic_food" ? "Organic Food" : "Agriculture"}</span></div></div>
               <button onClick={() => setEditing(null)}><X className="w-5 h-5" /></button>
             </div>
 
