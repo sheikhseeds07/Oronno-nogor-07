@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth, type Permissions } from "@/lib/auth";
-import { ROUTE_PERMISSION_REGISTRY } from "@/lib/permission-registry";
+import { PERMISSION_REGISTRY, ROUTE_PERMISSION_REGISTRY } from "@/lib/permission-registry";
 import { supabase } from "@/lib/personal-supabase/client";
 import { writePublicSettingsCache } from "@/lib/public-settings-cache";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
@@ -14,23 +14,24 @@ import { PresswayyCard } from "@/components/admin/PresswayyCard";
 
 type SiteSettings = { site_name?: string; logo_url?: string; admin_header_announcement?: string; admin_header_announcement_enabled?: boolean };
 type NavItem = { to: string; label: string; icon: React.ComponentType<{ className?: string }>; exact?: boolean; perm: keyof Permissions; tone: string; superAdminOnly?: boolean };
-const NAV: NavItem[] = [
-  { to: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true, perm: "dashboard", tone: "from-emerald-400 to-cyan-500" },
-  { to: "/admin/orders", label: "Orders", icon: ShoppingBag, perm: "orders", tone: "from-blue-400 to-cyan-500" },
-  { to: "/admin/order-import", label: "Import Orders", icon: FileSpreadsheet, perm: "order_import", tone: "from-teal-400 to-emerald-500" },
-  { to: "/admin/products", label: "Products", icon: Package, perm: "products", tone: "from-amber-400 to-orange-500" },
-  { to: "/admin/offers", label: "Offers", icon: Sparkles, perm: "offers", tone: "from-orange-400 to-rose-500" },
-  { to: "/admin/categories", label: "Categories", icon: FolderTree, perm: "categories", tone: "from-fuchsia-400 to-pink-500" },
-  { to: "/admin/customers", label: "Customers", icon: Users, perm: "customers", tone: "from-sky-400 to-blue-500" },
-  { to: "/admin/banners", label: "Banners", icon: ImageIcon, perm: "banners", tone: "from-rose-400 to-red-500" },
-  { to: "/admin/landing-pages", label: "Landing Pages", icon: Globe, perm: "landing_pages", tone: "from-cyan-400 to-blue-600" },
-  { to: "/admin/employees", label: "Employees", icon: UserCog, perm: "employees", tone: "from-green-400 to-emerald-600" },
-  { to: "/admin/order-division", label: "Order Division", icon: GitBranch, perm: "order_division", tone: "from-emerald-400 to-teal-600" },
-  { to: "/admin/all-api", label: "All APIs", icon: Layers, perm: "all_api", tone: "from-indigo-400 to-violet-600" },
-  { to: "/admin/customer-care", label: "Customer Care", icon: Headset, perm: "customer_care", tone: "from-emerald-400 to-teal-600" },
-  { to: "/admin/ai-auto-call", label: "AI Auto Call System", icon: PhoneCall, perm: "settings", superAdminOnly: true, tone: "from-green-400 to-emerald-600" },
-  { to: "/admin/settings", label: "Settings", icon: Settings, perm: "settings", tone: "from-slate-300 to-slate-500" },
-];
+const NAV_ICON_MAP: Record<string, NavItem["icon"]> = {
+  LayoutDashboard, Package, ShoppingBag, Users, FolderTree, ImageIcon, Settings, Globe,
+  UserCog, Layers, FileSpreadsheet, Sparkles, Headset, GitBranch, PhoneCall,
+};
+const NAV: NavItem[] = PERMISSION_REGISTRY.flatMap((item) =>
+  (item.sidebar ?? []).flatMap((entry) => {
+    const icon = NAV_ICON_MAP[entry.icon];
+    return icon ? [{
+      to: entry.to,
+      label: entry.label ?? item.label,
+      icon,
+      exact: entry.exact,
+      perm: item.key as keyof Permissions,
+      tone: entry.tone,
+      superAdminOnly: entry.superAdminOnly,
+    }] : [];
+  })
+);
 
 // Per-page permission map. Every admin page (including ones without a sidebar
 // entry) resolves to one of the 13 modules the CEO grants in
