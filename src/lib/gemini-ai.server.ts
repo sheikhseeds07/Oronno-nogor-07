@@ -87,7 +87,7 @@ async function shopContext() {
 
 async function searchProducts(query: string) {
   const q = query.trim();
-  const { data } = await supabaseAdmin.from("products").select("id,name,price,sale_price,stock,slug,short_description,images").eq("is_active", true).ilike("name", `%${q}%`).limit(10);
+  const { data } = await supabaseAdmin.from("products").select("id,name,price,sale_price,stock,slug,short_description,images").eq("brand_key", "agriculture").eq("is_active", true).ilike("name", `%${q}%`).limit(10);
   if (data?.length) return data;
   const { data: fallback } = await supabaseAdmin.from("products").select("id,name,price,sale_price,stock,slug,short_description,images").eq("is_active", true).order("is_featured", { ascending: false }).limit(10);
   return fallback ?? [];
