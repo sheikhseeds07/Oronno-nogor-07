@@ -3,11 +3,13 @@ import { assertIsSuperAdmin, assertPermission } from "@/lib/_admin-guard.server"
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/lib/personal-supabase/auth-middleware";
+import { PERMISSION_KEYS, type Permissions } from "@/lib/permission-registry";
+import { clearAuthzCache } from "@/lib/_admin-guard.server";
 
-const PERM_KEYS = ["dashboard","orders","order_import","products","offers","categories","customers","banners","coupons","landing_pages","employees","order_division","all_api","settings","dash_visitors","dash_web_orders","dash_incomplete","dash_confirmed_sales","dash_stock_alerts","dash_ads","dash_top_selling","dash_employee_perf","dash_stock_control","dash_hourly","customer_care"] as const;
-const PermSchema = z.object(Object.fromEntries(PERM_KEYS.map((k) => [k, z.boolean().default(false)])) as Record<(typeof PERM_KEYS)[number], z.ZodDefault<z.ZodBoolean>>);
+const PermSchema = z.object({}).catchall(z.boolean()).superRefine((value, ctx) => { for (const key of Object.keys(value)) if (!(PERMISSION_KEYS as readonly string[]).includes(key)) ctx.addIssue({ code: "custom", path: [key], message: "Unknown permission key" }); });
 
-export type EmployeePermissions = z.infer<typeof PermSchema>;
+export type EmployeePermissions = Permissions;
+const LEGACY_COLUMN_KEYS = ["dashboard","orders","order_import","products","offers","categories","customers","banners","coupons","landing_pages","employees","order_division","all_api","settings","dash_visitors","dash_web_orders","dash_incomplete","dash_confirmed_sales","dash_stock_alerts","dash_ads","dash_top_selling","dash_employee_perf","dash_stock_control","dash_hourly","customer_care"] as const;
 
 const CreateSchema = z.object({
   name: z.string().min(1).max(100),
@@ -51,10 +53,11 @@ export const updateEmployeePermissions = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context.supabase, context.userId);
     const { error } = await context.supabase.from("employee_permissions" as any).upsert(
-      { user_id: data.user_id, ...data.permissions, updated_at: new Date().toISOString() },
+      { user_id: data.user_id, permissions_json: data.permissions, ...Object.fromEntries(LEGACY_COLUMN_KEYS.map((key) => [key, data.permissions[key] === true])), updated_at: new Date().toISOString() },
       { onConflict: "user_id" } as never,
     );
     if (error) throw new Error(error.message);
+    clearAuthzCache(data.user_id);
     return { ok: true };
   });
 
