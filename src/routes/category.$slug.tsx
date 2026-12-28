@@ -18,15 +18,15 @@ export const Route = createFileRoute("/category/$slug")({
     if (!queryClient || queryClient.getQueryData(["cat", params.slug])) return null;
     const columns = "id,name,slug,image_url,parent_id,display_order";
     const [listRes, catRes] = await Promise.all([
-      (supabase.from("categories") as any).select(columns).is("parent_id", null).eq("is_hidden_from_home", false).order("display_order").order("created_at").limit(100),
-      (supabase.from("categories") as any).select(columns).eq("slug", params.slug).maybeSingle(),
+      (supabase.from("categories") as any).select(columns).eq("brand_key", "agriculture").is("parent_id", null).eq("is_hidden_from_home", false).order("display_order").order("created_at").limit(100),
+      (supabase.from("categories") as any).select(columns).eq("slug", params.slug).eq("brand_key", "agriculture").maybeSingle(),
     ]);
     queryClient.setQueryData(["cat-list"], listRes.data ?? []);
     const cat = (catRes.data ?? null) as CategoryRow | null;
     if (!cat) return null;
     // Cache the complete category row; an id-only cache entry causes the
     // client query to briefly render with incomplete category metadata.
-    const childrenRes = await (supabase.from("categories") as any).select(columns).eq("parent_id", cat.id).order("display_order").order("created_at");
+    const childrenRes = await (supabase.from("categories") as any).select(columns).eq("parent_id", cat.id).eq("brand_key", "agriculture").order("display_order").order("created_at");
     const children = (childrenRes.data ?? []) as CategoryRow[];
     queryClient.setQueryData(["cat", params.slug], cat);
     queryClient.setQueryData(["cat-children", cat.id], children);
@@ -52,13 +52,14 @@ async function fetchCategoryProducts(categoryId: string, childIds?: string[]): P
   const [{ data, error }, { data: categoryRows, error: categoryError }] = await Promise.all([
     supabase.from("products")
       .select("id,name,slug,price,sale_price,images,stock,short_description,description,category_id,sort_order,created_at")
+      .eq("brand_key", "agriculture")
       .eq("is_active", true)
       .eq("display_section", "home")
       .eq("is_offer", false)
       .eq("is_archived", false)
       .in("category_id", [categoryId, ...ids])
       .order("created_at", { ascending: false }),
-    (supabase.from("categories") as any).select("id,parent_id,display_order").limit(100),
+    (supabase.from("categories") as any).select("id,parent_id,display_order").eq("brand_key", "agriculture").limit(100),
   ]);
   if (error) throw error;
   if (categoryError) throw categoryError;
@@ -90,6 +91,7 @@ function CategoryPage() {
     queryFn: async () => {
       const { data, error } = await (supabase.from("categories") as any)
         .select("id,name,slug,image_url,parent_id,display_order")
+        .eq("brand_key", "agriculture")
         .is("parent_id", null)
         .eq("is_hidden_from_home", false)
         .order("display_order")
@@ -108,6 +110,7 @@ function CategoryPage() {
       const { data, error } = await (supabase.from("categories") as any)
         .select("id,name,slug,image_url,parent_id,display_order")
         .eq("slug", slug)
+        .eq("brand_key", "agriculture")
         .maybeSingle();
       if (error) throw error;
       return (data ?? null) as CategoryRow | null;
@@ -124,6 +127,7 @@ function CategoryPage() {
       const { data, error } = await (supabase.from("categories") as any)
         .select("id,name,slug,image_url,parent_id,display_order")
         .eq("parent_id", cat!.id)
+        .eq("brand_key", "agriculture")
         .order("display_order")
         .order("created_at");
       if (error) throw error;

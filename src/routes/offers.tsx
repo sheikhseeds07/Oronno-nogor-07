@@ -17,7 +17,7 @@ export const Route = createFileRoute("/offers")({
   loader: async ({ context }) => {
     const queryClient = (context as { queryClient?: import("@tanstack/react-query").QueryClient }).queryClient;
     if (!queryClient || queryClient.getQueryData(["customer-offers"])) return null;
-    const { data } = await (supabase.from("products") as any).select("id,name,slug,price,sale_price,images,short_description,stock").eq("is_offer", true).eq("is_active", true).eq("is_archived", false).order("sort_order", { ascending: true }).order("created_at", { ascending: false });
+    const { data } = await (supabase.from("products") as any).select("id,name,slug,price,sale_price,images,short_description,stock").eq("brand_key", "agriculture").eq("is_offer", true).eq("is_active", true).eq("is_archived", false).order("sort_order", { ascending: true }).order("created_at", { ascending: false });
     queryClient.setQueryData(["customer-offers"], data ?? []);
     return null;
   },

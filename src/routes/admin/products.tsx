@@ -19,8 +19,10 @@ export const Route = createFileRoute("/admin/products")({
   component: Products,
 });
 
+type BrandKey = "agriculture" | "organic_food";
+
 type Product = {
-  id?: string; name: string; slug: string; sku?: string;
+  id?: string; brand_key: BrandKey; name: string; slug: string; sku?: string;
   description?: string; short_description?: string;
   price: number; sale_price?: number | null; cost?: number | null; stock: number;
   category_id?: string | null; images?: string[];
@@ -35,6 +37,7 @@ function slugify(s: string) {
 
 function Products() {
   const qc = useQueryClient();
+  const [selectedBrand, setSelectedBrand] = useState<BrandKey>("agriculture");
   const [editing, setEditing] = useState<Product | null>(null);
   const [search, setSearch] = useState("");
   const { section: activeSection } = Route.useSearch();
@@ -45,9 +48,9 @@ function Products() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const { data: products } = useQuery({
-    queryKey: ["admin-products", search],
+    queryKey: ["admin-products", selectedBrand, search],
     queryFn: async () => {
-      let q = supabase.from("products").select(`${PRODUCTS_COLUMNS}, categories(name)`).order("sort_order", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).limit(1000);
+      let q = supabase.from("products").select(`${PRODUCTS_COLUMNS}, categories(name)`).eq("brand_key", selectedBrand).order("sort_order", { ascending: true, nullsFirst: false }).order("created_at", { ascending: false }).limit(1000);
       if (search) q = q.ilike("name", `%${search}%`);
       return ((await q).data ?? []) as Product[];
     },
@@ -60,8 +63,8 @@ function Products() {
   const allVisibleSelected = visibleIds.length > 0 && visibleIds.every((id) => selectedIds.includes(id));
 
   const { data: categories } = useQuery({
-    queryKey: ["admin-cats"],
-    queryFn: async () => (await supabase.from("categories").select(CATEGORIES_COLUMNS).order("display_order").limit(100)).data ?? [],
+    queryKey: ["admin-cats", selectedBrand],
+    queryFn: async () => (await supabase.from("categories").select(CATEGORIES_COLUMNS).eq("brand_key", selectedBrand).order("display_order").limit(100)).data ?? [],
   });
 
   const togglePopular = async (product: Product) => {
@@ -106,9 +109,10 @@ function Products() {
 
   return (
     <AdminLayout>
+      <div className="mb-3 flex items-center gap-2"><span className="text-sm font-semibold text-muted-foreground">Brand:</span><select value={selectedBrand} onChange={(e) => { setSelectedBrand(e.target.value as BrandKey); setSelectedIds([]); setEditing(null); }} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold"><option value="agriculture">Agriculture</option><option value="organic_food">Organic Food</option></select></div>
       <div className="flex items-center justify-between mb-4 gap-3">
         <h1 className="text-2xl font-bold">প্রোডাক্ট</h1>
-        <button onClick={() => setEditing({ name: "", slug: "", price: 0, cost: 0, stock: 0, images: [], is_active: true, is_popular: false, display_section: "home" })} className="bg-brand text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2">
+        <button onClick={() => setEditing({ brand_key: selectedBrand, name: "", slug: "", price: 0, cost: 0, stock: 0, images: [], is_active: true, is_popular: false, display_section: "home" })} className="bg-brand text-white px-4 py-2 rounded-lg font-semibold flex items-center gap-2">
           <Plus className="w-4 h-4" /> নতুন প্রোডাক্ট
         </button>
       </div>
@@ -168,7 +172,7 @@ function Products() {
       </div>
       </>}
 
-      {editing && <ProductModal product={editing} categories={categories ?? []} onClose={() => setEditing(null)} onSaved={() => {
+      {editing && <ProductModal product={editing} brandKey={selectedBrand} categories={categories ?? []} onClose={() => setEditing(null)} onSaved={() => {
           qc.invalidateQueries({ queryKey: ["admin-products"] });
           qc.invalidateQueries({ queryKey: ["home-data-v1"] });
           qc.invalidateQueries({ queryKey: ["shop-products"] });
@@ -182,7 +186,7 @@ function Products() {
   );
 }
 
-function ProductModal({ product, categories, onClose, onSaved, onAdded }: { product: Product; categories: { id: string; name: string }[]; onClose: () => void; onSaved: () => void; onAdded?: () => void }) {
+function ProductModal({ product, brandKey, categories, onClose, onSaved, onAdded }: { product: Product; brandKey: BrandKey; categories: { id: string; name: string }[]; onClose: () => void; onSaved: () => void; onAdded?: () => void }) {
   const [p, setP] = useState<Product>(product);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -224,6 +228,7 @@ function ProductModal({ product, categories, onClose, onSaved, onAdded }: { prod
     if (!p.name) return toast.error("নাম দিন");
     setSaving(true);
     const payload = {
+      brand_key: brandKey,
       name: p.name, slug: p.slug || slugify(p.name), sku: p.sku ?? null,
       description: p.description ?? null, short_description: p.short_description ?? null,
       price: Number(p.price), sale_price: p.sale_price ? Number(p.sale_price) : null,
@@ -240,7 +245,7 @@ function ProductModal({ product, categories, onClose, onSaved, onAdded }: { prod
     try { await refreshPublicLandingCache(); } catch (e) { toast.error(e instanceof Error ? e.message : "পাবলিক পেজের ক্যাশ আপডেট হয়নি"); }
     toast.success("সংরক্ষণ হয়েছে");
     if (addAnother) {
-      setP({ name: "", slug: "", price: 0, cost: 0, stock: 0, images: [], is_active: true, is_popular: false, category_id: p.category_id ?? null, display_section: "home" });
+      setP({ brand_key: brandKey, name: "", slug: "", price: 0, cost: 0, stock: 0, images: [], is_active: true, is_popular: false, category_id: p.category_id ?? null, display_section: "home" });
       onAdded?.();
     } else {
       onSaved();
@@ -255,6 +260,7 @@ function ProductModal({ product, categories, onClose, onSaved, onAdded }: { prod
           <button onClick={onClose}><X /></button>
         </div>
         <div className="p-5 space-y-3">
+          <div><label className="text-sm font-medium">Brand</label><div className="mt-1 rounded-lg border bg-muted/40 px-3 py-2 text-sm font-semibold">{brandKey === "agriculture" ? "Agriculture" : "Organic Food"}</div></div>
           <div><label className="text-sm font-medium">নাম *</label><input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value, slug: p.slug || slugify(e.target.value) })} className="w-full border rounded-lg px-3 py-2 mt-1" /></div>
           <div><label className="text-sm font-medium">Slug</label><input value={p.slug} onChange={(e) => setP({ ...p, slug: e.target.value })} className="w-full border rounded-lg px-3 py-2 mt-1" /></div>
           <div className="grid grid-cols-2 gap-3">

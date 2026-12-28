@@ -148,6 +148,7 @@ export type Database = {
       }
       categories: {
         Row: {
+          brand_key: string
           created_at: string
           display_order: number
           id: string
@@ -158,6 +159,7 @@ export type Database = {
           slug: string
         }
         Insert: {
+          brand_key?: string
           created_at?: string
           display_order?: number
           id?: string
@@ -168,6 +170,7 @@ export type Database = {
           slug: string
         }
         Update: {
+          brand_key?: string
           created_at?: string
           display_order?: number
           id?: string
@@ -1018,6 +1021,7 @@ export type Database = {
       }
       landing_pages: {
         Row: {
+          brand_key: string
           addons: Json
           badges: Json
           created_at: string
@@ -1052,6 +1056,7 @@ export type Database = {
           why_choose_us: Json
         }
         Insert: {
+          brand_key?: string
           addons?: Json
           badges?: Json
           created_at?: string
@@ -1086,6 +1091,7 @@ export type Database = {
           why_choose_us?: Json
         }
         Update: {
+          brand_key?: string
           addons?: Json
           badges?: Json
           created_at?: string
@@ -1625,6 +1631,7 @@ export type Database = {
       }
       products: {
         Row: {
+          brand_key: string
           category_id: string | null
           cost: number
           created_at: string
@@ -1647,6 +1654,7 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          brand_key?: string
           category_id?: string | null
           cost?: number
           created_at?: string
@@ -1669,6 +1677,7 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          brand_key?: string
           category_id?: string | null
           cost?: number
           created_at?: string

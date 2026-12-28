@@ -14,9 +14,9 @@ export async function buildSitemapXml(): Promise<string> {
   const sb = createClient(url, key, { global: { fetch: createSupabaseFetch(key) } });
 
   const [{ data: products }, { data: cats }, { data: landings }] = await Promise.all([
-    sb.from("products").select("slug,updated_at").eq("is_active", true).limit(1000),
-    sb.from("categories").select("slug").limit(500),
-    sb.from("landing_pages").select("slug,created_at").eq("is_published", true).limit(500),
+    sb.from("products").select("slug,updated_at").eq("brand_key", "agriculture").eq("is_active", true).limit(1000),
+    sb.from("categories").select("slug").eq("brand_key", "agriculture").limit(500),
+    sb.from("landing_pages").select("slug,created_at").eq("brand_key", "agriculture").eq("is_published", true).limit(500),
   ]);
 
   const staticUrls = ["/", "/shop", "/about", "/contact"];
