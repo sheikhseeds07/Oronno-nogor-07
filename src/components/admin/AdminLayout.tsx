@@ -19,15 +19,18 @@ const NAV_ICON_MAP: Record<string, NavItem["icon"]> = {
   UserCog, Layers, FileSpreadsheet, Sparkles, Headset, GitBranch, PhoneCall,
 };
 const NAV: NavItem[] = PERMISSION_REGISTRY.flatMap((item) =>
-  (item.sidebar ?? []).map((entry) => ({
-    to: entry.to,
-    label: item.label,
-    icon: NAV_ICON_MAP[entry.icon],
-    exact: entry.exact,
-    perm: item.key as keyof Permissions,
-    tone: entry.tone,
-    superAdminOnly: entry.superAdminOnly,
-  })).filter((entry) => !!entry.icon)
+  (item.sidebar ?? []).flatMap((entry) => {
+    const icon = NAV_ICON_MAP[entry.icon];
+    return icon ? [{
+      to: entry.to,
+      label: entry.label ?? item.label,
+      icon,
+      exact: entry.exact,
+      perm: item.key as keyof Permissions,
+      tone: entry.tone,
+      superAdminOnly: entry.superAdminOnly,
+    }] : [];
+  })
 );
 
 // Per-page permission map. Every admin page (including ones without a sidebar
