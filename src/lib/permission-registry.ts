@@ -3,7 +3,7 @@ export type PermissionDefinition = {
   label: string;
   group: string;
   routePrefixes?: readonly string[];
-  sidebar?: readonly { to: string; icon: string; tone: string; exact?: boolean; superAdminOnly?: boolean }[];
+  sidebar?: readonly { to: string; label?: string; icon: string; tone: string; exact?: boolean; superAdminOnly?: boolean }[];
 };
 
 /**
@@ -25,7 +25,7 @@ export const PERMISSION_REGISTRY = [
   { key: "employees", label: "Employees", group: "Management", routePrefixes: ["/admin/employees"], sidebar: [{ to: "/admin/employees", icon: "UserCog", tone: "from-green-400 to-emerald-600" }] },
   { key: "order_division", label: "Order Division", group: "Sales", routePrefixes: ["/admin/order-division"], sidebar: [{ to: "/admin/order-division", icon: "GitBranch", tone: "from-emerald-400 to-teal-600" }] },
   { key: "all_api", label: "All APIs", group: "Integrations", routePrefixes: ["/admin/all-api", "/admin/integrations", "/admin/meta-ad-account", "/admin/courier"], sidebar: [{ to: "/admin/all-api", icon: "Layers", tone: "from-indigo-400 to-violet-600" }] },
-  { key: "settings", label: "Settings", group: "System", routePrefixes: ["/admin/settings"], sidebar: [{ to: "/admin/settings", icon: "Settings", tone: "from-slate-300 to-slate-500" }, { to: "/admin/ai-auto-call", icon: "PhoneCall", tone: "from-green-400 to-emerald-600", superAdminOnly: true }] },
+  { key: "settings", label: "Settings", group: "System", routePrefixes: ["/admin/settings"], sidebar: [{ to: "/admin/settings", icon: "Settings", tone: "from-slate-300 to-slate-500" }, { to: "/admin/ai-auto-call", label: "AI Auto Call System", icon: "PhoneCall", tone: "from-green-400 to-emerald-600", superAdminOnly: true }] },
   { key: "dash_visitors", label: "Dashboard · আজকের ভিজিটর / Processing", group: "Dashboard" },
   { key: "dash_web_orders", label: "Dashboard · Web Orders", group: "Dashboard" },
   { key: "dash_incomplete", label: "Dashboard · Incomplete Orders", group: "Dashboard" },
