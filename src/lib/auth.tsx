@@ -2,14 +2,13 @@ import { useEffect, useState } from "react";
 import { staffSupabase, customerSupabase } from "@/lib/personal-supabase/client";
 import type { Session } from "@supabase/supabase-js";
 import { markStaffBypass } from "@/lib/staff-bypass";
+import { PERMISSION_KEYS, type Permissions } from "@/lib/permission-registry";
 
 export type StaffRole = "super_admin" | "admin" | "employee" | null;
-// Exactly the 13 modules the CEO can tick in Employees → Permissions.
-export const PERMISSION_KEYS = ["dashboard", "orders", "order_import", "products", "offers", "categories", "customers", "banners", "coupons", "landing_pages", "employees", "order_division", "all_api", "settings", "dash_visitors", "dash_web_orders", "dash_incomplete", "dash_confirmed_sales", "dash_stock_alerts", "dash_ads", "dash_top_selling", "dash_employee_perf", "dash_stock_control", "dash_hourly", "customer_care"] as const;
-export type PermissionKey = (typeof PERMISSION_KEYS)[number];
-export type Permissions = Record<PermissionKey, boolean>;
-export const ALL_TRUE: Permissions = Object.fromEntries(PERMISSION_KEYS.map(k => [k, true])) as Permissions;
-const ALL_FALSE: Permissions = Object.fromEntries(Object.keys(ALL_TRUE).map(k => [k, false])) as Permissions;
+export { PERMISSION_KEYS } from "@/lib/permission-registry";
+export type { Permissions } from "@/lib/permission-registry";
+export const ALL_TRUE: Permissions = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, true]));
+const ALL_FALSE: Permissions = Object.fromEntries(PERMISSION_KEYS.map((k) => [k, false]));
 
 type AuthSnapshot = { session: Session | null; user: Session["user"] | null; role: StaffRole; permissions: Permissions; loading: boolean; initialized: boolean; blocked?: boolean };
 const staffState: AuthSnapshot = { session: null, user: null, role: null, permissions: ALL_FALSE, loading: true, initialized: false, blocked: false };
@@ -25,7 +24,7 @@ function setStaff(p: Partial<AuthSnapshot>) { Object.assign(staffState, p); noti
 function setCustomer(p: Partial<AuthSnapshot>) { Object.assign(customerState, p); notify(); }
 
 // Strictly what the CEO ticked — no implicit fallback to "true" for any module.
-const readPerms = (p: any): Permissions => Object.fromEntries(PERMISSION_KEYS.map(k => [k, k.startsWith("dash_") ? p?.[k] !== false : p?.[k] === true])) as Permissions;
+const readPerms = (row: any): Permissions => { const source = row?.permissions_json && typeof row.permissions_json === "object" ? row.permissions_json : row; return Object.fromEntries(PERMISSION_KEYS.map((key) => [key, source?.[key] === true])); };
 
 function isStaffRoute() {
   if (typeof window === "undefined") return true;
