@@ -39,7 +39,7 @@ const shopCategoriesOptions = () => queryOptions({
   queryKey: ["shop-categories"],
   staleTime: 10 * 60_000,
   queryFn: async () => {
-    const { data, error } = await (publicSupabase.from("categories") as any).select("id,name,slug,parent_id,display_order").order("display_order").order("created_at").limit(100);
+    const { data, error } = await (publicSupabase.from("categories") as any).select("id,name,slug,parent_id,display_order").eq("brand_key", "agriculture").order("display_order").order("created_at").limit(100);
     if (error) throw error;
     return (data ?? []) as ShopCategory[];
   },
@@ -53,19 +53,19 @@ const shopProductsOptions = (q?: string, cat?: string) => queryOptions({
   queryFn: async () => {
     let categoryIds: string[] | null = null;
     if (cat) {
-      const { data: selected, error: selectedError } = await (publicSupabase.from("categories") as any).select("id").eq("slug", cat).maybeSingle();
+      const { data: selected, error: selectedError } = await (publicSupabase.from("categories") as any).select("id").eq("slug", cat).eq("brand_key", "agriculture").maybeSingle();
       if (selectedError) throw selectedError;
       if (!selected?.id) return [] as Product[];
-      const { data: children, error: childError } = await (publicSupabase.from("categories") as any).select("id").eq("parent_id", selected.id);
+      const { data: children, error: childError } = await (publicSupabase.from("categories") as any).select("id").eq("parent_id", selected.id).eq("brand_key", "agriculture");
       if (childError) throw childError;
       categoryIds = [selected.id, ...((children ?? []) as Array<{ id: string }>).map((c) => c.id)];
     }
-    let query = publicSupabase.from("products").select("id,name,slug,price,sale_price,images,stock,short_description,description,category_id,sort_order,created_at").eq("is_active", true).eq("is_offer", false).eq("is_archived", false).eq("display_section", "home");
+    let query = publicSupabase.from("products").select("id,name,slug,price,sale_price,images,stock,short_description,description,category_id,sort_order,created_at") .eq("brand_key", "agriculture").eq("is_active", true).eq("is_offer", false).eq("is_archived", false).eq("display_section", "home");
     if (categoryIds) query = query.in("category_id", categoryIds);
     if (q) query = query.ilike("name", `%${q}%`);
     const [{ data, error }, { data: categoryRows, error: categoryError }] = await Promise.all([
       query.order("created_at", { ascending: false }),
-      (publicSupabase.from("categories") as any).select("id,parent_id,display_order").limit(100),
+      (publicSupabase.from("categories") as any).select("id,parent_id,display_order").eq("brand_key", "agriculture").limit(100),
     ]);
     if (error) throw error;
     if (categoryError) throw categoryError;
