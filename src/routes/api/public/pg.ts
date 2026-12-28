@@ -92,6 +92,7 @@ export const Route = createFileRoute("/api/public/pg")({
         cacheKeyUrl.searchParams.set("a", accept);
         const isLandingRead = path.split("?")[0] === "/rest/v1/landing_pages";
         const isProductRead = path.split("?")[0] === "/rest/v1/products";
+        if (rpc) cacheKeyUrl.searchParams.set("v", "home-v3");
         if (isLandingRead) cacheKeyUrl.searchParams.set("v", "landing-v4");
         if (isProductRead) cacheKeyUrl.searchParams.set("v", "products-v2");
         if (range) cacheKeyUrl.searchParams.set("r", range);
@@ -123,7 +124,7 @@ export const Route = createFileRoute("/api/public/pg")({
         const originUrl = supabaseUrl + path;
         const originCacheKey = isProductRead
           ? `${originUrl}${originUrl.includes("?") ? "&" : "?"}__cache_v=products-v2`
-          : undefined;
+          : rpc ? `${originUrl}${originUrl.includes("?") ? "&" : "?"}__cache_v=home-v3` : undefined;
         const origin = await fetch(originUrl, {
           method,
           headers,

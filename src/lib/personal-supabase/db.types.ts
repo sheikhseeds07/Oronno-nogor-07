@@ -115,6 +115,7 @@ export type Database = {
       }
       banners: {
         Row: {
+          brand_key: string
           created_at: string
           display_order: number
           id: string
@@ -124,6 +125,7 @@ export type Database = {
           title: string | null
         }
         Insert: {
+          brand_key?: string
           created_at?: string
           display_order?: number
           id?: string
@@ -133,6 +135,7 @@ export type Database = {
           title?: string | null
         }
         Update: {
+          brand_key?: string
           created_at?: string
           display_order?: number
           id?: string

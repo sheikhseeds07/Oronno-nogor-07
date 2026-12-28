@@ -34,7 +34,7 @@ function publicReadCacheKey(rawUrl: string, accept: string): Request {
   const key = new URL("https://oronno-pg-cache.internal/rest/v1/read");
   key.searchParams.set("url", target.pathname + target.search);
   key.searchParams.set("accept", accept);
-  key.searchParams.set("v", "server-read-v1");
+  key.searchParams.set("v", target.pathname === "/rest/v1/rpc/get_home_data_v1" ? "home-v3" : "server-read-v1");
   return new Request(key.toString(), { method: "GET" });
 }
 
