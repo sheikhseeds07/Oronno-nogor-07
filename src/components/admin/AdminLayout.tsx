@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth, type Permissions } from "@/lib/auth";
+import { ROUTE_PERMISSION_REGISTRY } from "@/lib/permission-registry";
 import { supabase } from "@/lib/personal-supabase/client";
 import { writePublicSettingsCache } from "@/lib/public-settings-cache";
 import { publicSiteSettingsQuery } from "@/lib/site-settings-query";
@@ -34,30 +35,7 @@ const NAV: NavItem[] = [
 // Per-page permission map. Every admin page (including ones without a sidebar
 // entry) resolves to one of the 13 modules the CEO grants in
 // Employees → Permissions. Unmapped pages are denied — there is no fallback.
-const ROUTE_PERMS: { prefix: string; perm: keyof Permissions }[] = [
-  { prefix: "/admin/orders", perm: "orders" },
-  { prefix: "/admin/order-division", perm: "order_division" },
-  { prefix: "/admin/order-rate-limit", perm: "orders" },
-  { prefix: "/admin/deleted-orders", perm: "orders" },
-  { prefix: "/admin/order-import", perm: "order_import" },
-  { prefix: "/admin/products", perm: "products" },
-  { prefix: "/admin/offers", perm: "offers" },
-  { prefix: "/admin/categories", perm: "categories" },
-  { prefix: "/admin/customers", perm: "customers" },
-  { prefix: "/admin/customer-management", perm: "customers" },
-  { prefix: "/admin/customer-feedback", perm: "customers" },
-  { prefix: "/admin/banners", perm: "banners" },
-  { prefix: "/admin/landing-pages", perm: "landing_pages" },
-  { prefix: "/admin/landing-seeds", perm: "landing_pages" },
-  { prefix: "/admin/landing-template", perm: "landing_pages" },
-  { prefix: "/admin/employees", perm: "employees" },
-  { prefix: "/admin/all-api", perm: "all_api" },
-  { prefix: "/admin/customer-care", perm: "customer_care" },
-  { prefix: "/admin/integrations", perm: "all_api" },
-  { prefix: "/admin/meta-ad-account", perm: "all_api" },
-  { prefix: "/admin/courier", perm: "all_api" },
-  { prefix: "/admin/settings", perm: "settings" },
-];
+const ROUTE_PERMS: { prefix: string; perm: keyof Permissions }[] = ROUTE_PERMISSION_REGISTRY as { prefix: string; perm: keyof Permissions }[];
 
 function requiredPermFor(pathname: string): keyof Permissions | null {
   if (pathname === "/admin" || pathname === "/admin/") return "dashboard";

@@ -6,7 +6,7 @@
 // Employees → Permissions (public.employee_permissions).
 import { supabaseAdmin } from "@/lib/personal-supabase/client.server";
 
-const AUTHZ_CACHE_TTL_MS = 60_000;
+const AUTHZ_CACHE_TTL_MS = 5_000;
 type PermissionMap = Record<string, boolean>;
 type CachedAuthz = {
   expiresAt: number;
@@ -39,9 +39,9 @@ async function loadAuthz(userId: string): Promise<CachedAuthz> {
   const isSuperAdmin = role === "super_admin";
   const isAdmin = isSuperAdmin || role === "admin";
   const isStaff = isAdmin || role === "employee";
-  const permissions = permissionRow && typeof permissionRow === "object"
-    ? permissionRow as PermissionMap
-    : {};
+  const legacyPermissions = permissionRow && typeof permissionRow === "object" ? permissionRow as PermissionMap : {};
+  const dynamicPermissions = permissionRow?.permissions_json && typeof permissionRow.permissions_json === "object" ? permissionRow.permissions_json as PermissionMap : {};
+  const permissions: PermissionMap = { ...legacyPermissions, ...dynamicPermissions };
 
   const value = {
     expiresAt: Date.now() + AUTHZ_CACHE_TTL_MS,
