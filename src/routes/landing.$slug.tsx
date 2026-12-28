@@ -18,6 +18,7 @@ const LazyShahiGotaMoshlaLandingPage = lazy(() => import("@/components/landing/S
 const LazyProductStyleLandingPage = lazy(() => import("@/components/landing/ProductStyleLandingPage").then((m) => ({ default: m.ProductStyleLandingPage })));
 const LazyAllProductLandingPage = lazy(() => import("@/components/landing/AllProductLandingPage").then((m) => ({ default: m.AllProductLandingPage })));
 const LazyMethiMixLandingPage = lazy(() => import("@/components/landing/MethiMixLandingPage").then((m) => ({ default: m.MethiMixLandingPage })));
+const LazyPureHeartHoneyLandingPage = lazy(() => import("@/components/landing/PureHeartHoneyLandingPage").then((m) => ({ default: m.PureHeartHoneyLandingPage })));
 
 function LandingRouteFallback() {
   return <div className="min-h-screen bg-[#f7f9f6]" aria-hidden="true" />;
@@ -31,7 +32,7 @@ function LandingTemplateBoundary({ children }: { children: React.ReactNode }) {
 // the server during SSR and seed every template cache key, so the visitor gets
 // finished HTML instead of a blank screen plus a browser round-trip. The fetch
 // revalidates every 10 seconds, so admin edits stay visible quickly without making every ad request hit Postgres.
-const LANDING_CACHE_KEYS = ["landing", "landing-clean", "landing-all-product", "landing-professional", "landing-product-style", "landing-methi-mix", "landing-template"] as const;
+const LANDING_CACHE_KEYS = ["landing", "landing-clean", "landing-all-product", "landing-professional", "landing-product-style", "landing-methi-mix", "landing-pure-heart-honey", "landing-template"] as const;
 
 
 // Short server-side cache for anonymous landing-page SSR. Keep it aligned with
@@ -89,7 +90,7 @@ export const Route = createFileRoute("/landing/$slug")({
   head: ({ loaderData, params }) => {
     const data = loaderData as { title?: string | null; description?: string | null; heroImage?: string | null } | null | undefined;
     const hero = data?.heroImage || null;
-    const title = data?.title ? `${data.title} — ${params.slug === "methi-mix" ? "Methi Mix" : "Sheikh Seeds"}` : undefined;
+    const title = data?.title ? `${data.title} — ${params.slug === "methi-mix" ? "Methi Mix" : params.slug === "lichu-sorisha-honey-combo" ? "Pure Heart" : "Sheikh Seeds"}` : undefined;
     const description = data?.description || undefined;
     return {
       meta: [
@@ -228,6 +229,7 @@ function LandingPage() {
   const { slug } = useParams({ from: "/landing/$slug" });
   if (slug === "shahi-gota-moshla") return <LandingTemplateBoundary><LazyShahiGotaMoshlaLandingPage slug={slug} /></LandingTemplateBoundary>;
   if (slug === "methi-mix") return <LandingTemplateBoundary><LazyMethiMixLandingPage slug={slug} /></LandingTemplateBoundary>;
+  if (slug === "lichu-sorisha-honey-combo") return <LandingTemplateBoundary><LazyPureHeartHoneyLandingPage slug={slug} /></LandingTemplateBoundary>;
   return <LandingPageTemplate slug={slug} />;
 }
 
