@@ -605,15 +605,6 @@ function OrdersTable({
     if (typeof window === "undefined") return true;
     return window.localStorage.getItem(WEB_ORDER_SORT_KEY) !== "newest";
   });
-  const toggleWebOrderSort = () => {
-    setWebOldestFirst((current) => {
-      const next = !current;
-      if (typeof window !== "undefined") {
-        window.localStorage.setItem(WEB_ORDER_SORT_KEY, next ? "oldest" : "newest");
-      }
-      return next;
-    });
-  };
   const PAGE_SIZE_KEY = "admin-orders-page-size";
   const PAGE_SIZES = [20, 50, 70, 100, 200] as const;
   type PageSize = (typeof PAGE_SIZES)[number];
@@ -2308,7 +2299,13 @@ function OrdersTableRows({
                 {mode === "web" && (
                   <button
                     type="button"
-                    onClick={toggleWebOrderSort}
+                    onClick={() => {
+                      const next = !webOldestFirst;
+                      setWebOldestFirst(next);
+                      if (typeof window !== "undefined") {
+                        window.localStorage.setItem(WEB_ORDER_SORT_KEY, next ? "oldest" : "newest");
+                      }
+                    }}
                     className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 shadow-sm hover:border-brand hover:text-brand-dark"
                     title="Web Order সাজানোর ক্রম পরিবর্তন করুন"
                     aria-label={webOldestFirst ? "নতুন অর্ডার আগে দেখান" : "পুরোনো অর্ডার আগে দেখান"}
