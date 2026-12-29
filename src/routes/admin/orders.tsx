@@ -2291,36 +2291,39 @@ function OrdersTableRows({
       <table className="w-full min-w-[980px] lg:min-w-full text-sm table-auto">
         <thead className="bg-muted">
           <tr>
-            {showCheckbox && (
-              <th className="p-3 w-10">
-                <div className="flex items-center gap-1.5">
-                  <input type="checkbox" checked={!!allChecked} onChange={onToggleAll} />
+            {showCheckbox ? (
+              <th colSpan={2} className="text-left p-3">
+                <div className="inline-flex items-center gap-[5px]">
+                  <input
+                    type="checkbox"
+                    checked={!!allChecked}
+                    onChange={onToggleAll}
+                    className="h-[22px] w-[22px] shrink-0 accent-slate-900"
+                  />
+                  {mode === "web" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !webOldestFirst;
+                        setWebOldestFirst(next);
+                        if (typeof window !== "undefined" && webOrderSortKey) {
+                          window.localStorage.setItem(webOrderSortKey, next ? "oldest" : "newest");
+                        }
+                      }}
+                      className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-sm border border-slate-300 bg-white text-slate-900 hover:bg-slate-50"
+                      title="Web Order সাজানোর ক্রম পরিবর্তন করুন"
+                      aria-label={webOldestFirst ? "নতুন অর্ডার আগে দেখান" : "পুরোনো অর্ডার আগে দেখান"}
+                    >
+                      <ArrowUpDown className="h-4 w-4" />
+                    </button>
+                  )}
+                  <span>Created At</span>
                   {headerExtra}
                 </div>
               </th>
+            ) : (
+              <th className="text-left p-3">Created At</th>
             )}
-            <th className="text-left p-3">
-              <div className="inline-flex items-center gap-1.5">
-                {mode === "web" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !webOldestFirst;
-                      setWebOldestFirst(next);
-                      if (typeof window !== "undefined" && webOrderSortKey) {
-                        window.localStorage.setItem(webOrderSortKey, next ? "oldest" : "newest");
-                      }
-                    }}
-                    className="inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-sm bg-slate-700 text-white hover:bg-slate-800"
-                    title="Web Order সাজানোর ক্রম পরিবর্তন করুন"
-                    aria-label={webOldestFirst ? "নতুন অর্ডার আগে দেখান" : "পুরোনো অর্ডার আগে দেখান"}
-                  >
-                    <ArrowUpDown className="h-3.5 w-3.5 text-white" />
-                  </button>
-                )}
-                <span>Created At</span>
-              </div>
-            </th>
             <th className="text-left p-3">Customer</th>
             <th className="text-left p-3">Order Items</th>
             <th className="text-left p-3 whitespace-nowrap min-w-[190px]">Courier Success Rate</th>
