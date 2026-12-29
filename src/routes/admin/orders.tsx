@@ -739,7 +739,7 @@ function OrdersTable({
   }, [filter, mode, debouncedSearch, pageSize, statuses, webOldestFirst]);
 
   const { data: orderResult, isFetching, isError, error: ordersError } = useQuery({
-    queryKey: ["admin-orders", mode, filter, page, pageSize, debouncedSearch],
+    queryKey: ["admin-orders", mode, filter, page, pageSize, debouncedSearch, mode === "web" ? webOldestFirst : null],
     // For unsearched lists, wait for the grouped status-count RPC and reuse
     // its exact totals instead of running an expensive COUNT(*) on every page.
     // If the RPC fails, fall back to the original exact-count query.
@@ -805,7 +805,7 @@ function OrdersTable({
   const prefetchNextPage = () => {
     if (isIncomplete || pageSize > 100 || page * pageSize >= total) return;
     void qc.prefetchQuery({
-      queryKey: ["admin-orders", mode, filter, page + 1, pageSize, debouncedSearch],
+      queryKey: ["admin-orders", mode, filter, page + 1, pageSize, debouncedSearch, mode === "web" ? webOldestFirst : null],
       staleTime: 5 * 60_000,
       queryFn: () => fetchOrdersPage(page + 1),
     });
