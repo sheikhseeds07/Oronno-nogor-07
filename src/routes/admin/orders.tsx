@@ -2294,33 +2294,30 @@ function OrdersTableRows({
             {showCheckbox && (
               <th className="p-3 w-10">
                 <div className="flex items-center gap-1.5">
+                  {mode === "web" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !webOldestFirst;
+                        setWebOldestFirst(next);
+                        if (typeof window !== "undefined" && webOrderSortKey) {
+                          window.localStorage.setItem(webOrderSortKey, next ? "oldest" : "newest");
+                        }
+                      }}
+                      className="inline-flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-sm text-slate-600 hover:bg-slate-100 hover:text-brand-dark"
+                      title="Web Order সাজানোর ক্রম পরিবর্তন করুন"
+                      aria-label={webOldestFirst ? "নতুন অর্ডার আগে দেখান" : "পুরোনো অর্ডার আগে দেখান"}
+                    >
+                      <ArrowUpDown className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <input type="checkbox" checked={!!allChecked} onChange={onToggleAll} />
                   {headerExtra}
                 </div>
               </th>
             )}
             <th className="text-left p-3">
-              <div className="flex items-center gap-2 whitespace-nowrap">
-                <span>Created At</span>
-                {mode === "web" && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const next = !webOldestFirst;
-                      setWebOldestFirst(next);
-                      if (typeof window !== "undefined") {
-                        if (webOrderSortKey) window.localStorage.setItem(webOrderSortKey, next ? "oldest" : "newest");
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 shadow-sm hover:border-brand hover:text-brand-dark"
-                    title="Web Order সাজানোর ক্রম পরিবর্তন করুন"
-                    aria-label={webOldestFirst ? "নতুন অর্ডার আগে দেখান" : "পুরোনো অর্ডার আগে দেখান"}
-                  >
-                    <ArrowUpDown className="h-3 w-3" />
-                    {webOldestFirst ? "পুরোনো আগে" : "নতুন আগে"}
-                  </button>
-                )}
-              </div>
+              <span>Created At</span>
             </th>
             <th className="text-left p-3">Customer</th>
             <th className="text-left p-3">Order Items</th>
