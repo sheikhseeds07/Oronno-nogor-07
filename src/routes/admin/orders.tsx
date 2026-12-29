@@ -1389,6 +1389,9 @@ function OrdersTable({
           orders={displayRows}
           loading={isIncomplete ? (incompleteFetching && !incompleteRows) : (isFetching && !orderResult)}
           mode={mode}
+          webOldestFirst={webOldestFirst}
+          setWebOldestFirst={setWebOldestFirst}
+          webOrderSortKey={WEB_ORDER_SORT_KEY}
           onOpen={handleOpen}
           selectedIds={selectedIds}
           onToggleOne={toggleOne}
@@ -2257,11 +2260,14 @@ function AmountSelectPopover({
 }
 
 function OrdersTableRows({
-  orders, loading, mode, onOpen, empty,
+  orders, loading, mode, webOldestFirst = true, setWebOldestFirst, webOrderSortKey, onOpen, empty,
   selectedIds, onToggleOne, onToggleAll, allChecked, headerExtra,
   lockMap, currentUserId, creatorMap, aiCallStatusMap,
 }: {
   orders: OrderRow[]; loading?: boolean; mode?: "web" | "list";
+  webOldestFirst?: boolean;
+  setWebOldestFirst?: (value: boolean) => void;
+  webOrderSortKey?: string;
   onOpen: (id: string) => void;
   empty: string;
   selectedIds?: Set<string>;
@@ -2303,7 +2309,7 @@ function OrdersTableRows({
                       const next = !webOldestFirst;
                       setWebOldestFirst(next);
                       if (typeof window !== "undefined") {
-                        window.localStorage.setItem(WEB_ORDER_SORT_KEY, next ? "oldest" : "newest");
+                        if (webOrderSortKey) window.localStorage.setItem(webOrderSortKey, next ? "oldest" : "newest");
                       }
                     }}
                     className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 shadow-sm hover:border-brand hover:text-brand-dark"
