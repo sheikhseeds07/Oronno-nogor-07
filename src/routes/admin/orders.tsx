@@ -598,6 +598,22 @@ function OrdersTable({
     });
   };
   const [search, setSearch] = useState("");
+  // Web Order call queue: oldest orders first by default. Persist the chosen
+  // direction in this browser so refreshes keep the operator's preferred order.
+  const WEB_ORDER_SORT_KEY = "admin-web-order-sort-direction-v1";
+  const [webOldestFirst, setWebOldestFirst] = useState(() => {
+    if (typeof window === "undefined") return true;
+    return window.localStorage.getItem(WEB_ORDER_SORT_KEY) !== "newest";
+  });
+  const toggleWebOrderSort = () => {
+    setWebOldestFirst((current) => {
+      const next = !current;
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem(WEB_ORDER_SORT_KEY, next ? "oldest" : "newest");
+      }
+      return next;
+    });
+  };
   const PAGE_SIZE_KEY = "admin-orders-page-size";
   const PAGE_SIZES = [20, 50, 70, 100, 200] as const;
   type PageSize = (typeof PAGE_SIZES)[number];
@@ -704,7 +720,7 @@ function OrdersTable({
       ? (isShippedFilter
           ? query.order("shipped_at", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false })
           : query.order("invoice_no", { ascending: false, nullsFirst: false }).order("created_at", { ascending: false }))
-      : query.order("created_at", { ascending: false });
+      : query.order("created_at", { ascending: webOldestFirst });
 
     const term = debouncedSearch.trim().replace(/[%,()]/g, " ").trim();
     if (term) {
@@ -720,7 +736,7 @@ function OrdersTable({
       rows: await attachProductImages((ords ?? []) as unknown as OrderRow[]),
       total: count ?? 0,
     };
-  }, [filter, mode, debouncedSearch, pageSize, statuses]);
+  }, [filter, mode, debouncedSearch, pageSize, statuses, webOldestFirst]);
 
   const { data: orderResult, isFetching, isError, error: ordersError } = useQuery({
     queryKey: ["admin-orders", mode, filter, page, pageSize, debouncedSearch],
@@ -2286,7 +2302,23 @@ function OrdersTableRows({
                 </div>
               </th>
             )}
-            <th className="text-left p-3">Created At</th>
+            <th className="text-left p-3">
+              <div className="flex items-center gap-2 whitespace-nowrap">
+                <span>Created At</span>
+                {mode === "web" && (
+                  <button
+                    type="button"
+                    onClick={toggleWebOrderSort}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[10px] font-bold text-slate-700 shadow-sm hover:border-brand hover:text-brand-dark"
+                    title="Web Order সাজানোর ক্রম পরিবর্তন করুন"
+                    aria-label={webOldestFirst ? "নতুন অর্ডার আগে দেখান" : "পুরোনো অর্ডার আগে দেখান"}
+                  >
+                    <ArrowUpDown className="h-3 w-3" />
+                    {webOldestFirst ? "পুরোনো আগে" : "নতুন আগে"}
+                  </button>
+                )}
+              </div>
+            </th>
             <th className="text-left p-3">Customer</th>
             <th className="text-left p-3">Order Items</th>
             <th className="text-left p-3 whitespace-nowrap min-w-[190px]">Courier Success Rate</th>
