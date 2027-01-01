@@ -57,25 +57,24 @@ export function PureHeartHoneyLandingPage({slug}:{slug:string}){
  <div className="flex items-center justify-center gap-2 bg-gradient-to-r from-[#8f0f1a] via-[#c8102e] to-[#8f0f1a] px-3 py-2.5 text-center whitespace-nowrap text-[15px] sm:text-base font-extrabold text-white shadow"><Truck size={22}/>{page?.top_bar_text||"সারা দেশে ফ্রি ডেলিভারি"}</div>
  <main className="mx-auto flex max-w-4xl flex-col px-3">
   <section className={`ph-bg ph-comb relative -mx-3 px-3 pb-4 pt-2 text-center order-1`}>
-   {isLichu ? <div className="mx-auto mt-1 max-w-[500px] px-1 py-1">
-     <div className="relative overflow-hidden rounded-[17px] border border-[#d7c6a3] bg-[linear-gradient(135deg,#fffdf6_0%,#f8f1df_48%,#fffaf0_100%)] px-3 py-2 shadow-[0_5px_14px_#553b1b18]">
-      <div aria-hidden="true" className="pointer-events-none absolute inset-[4px] rounded-[12px] border border-[#e8dcc4]"/>
-      <span aria-hidden="true" className="absolute -right-5 -top-7 h-16 w-16 rounded-full border-[7px] border-[#e8dcc4]/55"/>
-      <div className="relative z-10 flex flex-col items-center text-center">
-       <div className="mb-0.5 flex items-center gap-1.5 text-[9px] font-bold tracking-[.17em] text-[#8b7045] sm:text-[10px]"><span className="h-px w-5 bg-[#c8b48e]"/>প্রকৃতির দুই ফুলের মধু<span className="h-px w-5 bg-[#c8b48e]"/></div>
-       <h1 className="font-serif text-[clamp(21px,5.4vw,30px)] font-bold leading-[1.16] tracking-[-.035em]">
-        <span className="block text-[#28543b]">{C.hero_line1||"১ কেজি লিচু ফুলের মধু"}</span>
-        <span className="my-0.5 inline-flex h-[19px] w-[19px] items-center justify-center rounded-full border border-[#d7c6a3] bg-[#fffdf7] text-[13px] font-semibold leading-none text-[#a47a42]">+</span>
-        <span className="block text-[#8d3e3d]">{C.hero_line2||"১ কেজি সরিষা ফুলের মধু"}</span>
-       </h1>
-       <div className="mt-1.5 inline-flex items-center gap-2 rounded-full border border-[#b9c7ae] bg-[#244b36] px-4 py-1 text-[#fff9e9] shadow-[0_3px_8px_#244b3630]">
-        <span className="text-[10px] font-semibold text-[#d9e4d2]">বিশেষ অফার</span>
-        <span className="h-3 w-px bg-[#a9bea8]"/>
-        <span className="whitespace-nowrap text-[clamp(19px,4.8vw,25px)] font-extrabold leading-none tracking-[-.025em]">মাত্র ৯৯৯ টাকা</span>
-       </div>
+   {isLichu ? <div className="mx-auto mt-1 max-w-[500px] px-1 py-0.5">
+    <div className="relative overflow-hidden rounded-[14px] border border-[#d8c39a] bg-[#fffaf0] px-3 py-2 shadow-[0_4px_13px_#563d1b16]">
+     <div aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-[10px] border border-[#eee1c7]"/>
+     <div className="relative z-10">
+      <div className="mb-1 flex items-center justify-center gap-2 text-[9px] font-bold tracking-[.14em] text-[#927447] sm:text-[10px]"><span className="h-px w-7 bg-[#d6c39f]"/>দুই ফুলের মধুর যুগল আয়োজন<span className="h-px w-7 bg-[#d6c39f]"/></div>
+      <div className="flex flex-col items-center gap-0.5">
+       <div className="text-[clamp(17px,4.6vw,24px)] font-extrabold leading-[1.25] tracking-[-.025em] text-[#28543b]">{(C.hero_line1||"১ কেজি লিচু ফুলের মধু").replace(/^\\s*\\+\\s*/,"")}</div>
+       <span className="rounded-full border border-[#e5d4b1] bg-[#f5edda] px-3 py-0 text-[11px] font-bold leading-5 text-[#8a6940]">সাথে</span>
+       <div className="text-[clamp(17px,4.6vw,24px)] font-extrabold leading-[1.25] tracking-[-.025em] text-[#8d3e3d]">{(C.hero_line2||"১ কেজি সরিষা ফুলের মধু").replace(/^\\s*\\+\\s*/,"")}</div>
+      </div>
+      <div className="mx-auto mt-1.5 flex w-fit items-center gap-2 rounded-lg bg-[#244b36] px-4 py-1 text-[#fff9e9] shadow-[0_3px_8px_#244b3628]">
+       <span className="text-[10px] font-semibold text-[#d9e4d2]">বিশেষ মূল্য</span>
+       <span className="h-3 w-px bg-[#a9bea8]"/>
+       <span className="whitespace-nowrap text-[clamp(19px,4.8vw,25px)] font-extrabold leading-none tracking-[-.025em]">মাত্র ৯৯৯ টাকা</span>
       </div>
      </div>
-    </div> <div className="ph-mark relative mx-auto mt-1 max-w-[620px] px-1 py-2"><h1 className="relative text-[clamp(27px,7.8vw,47px)] font-extrabold leading-[1.32] tracking-[-.01em] text-[#173d1e]"><span className="ph-line"><span className="ph-hl">{C.hero_line1||"লিচু ফুলের মধু ১ কেজি"}</span></span><span className="ph-line ph-line2 mt-1 text-[#b3121f]"><span className="ph-hl ph-hl2">{(C.hero_line2||"সরিষা ফুলের মধু ১ কেজি").replace(/^\\s*\\+\\s*/,"")}</span></span></h1><div className="mx-auto mt-2 flex max-w-[220px] items-center gap-2" aria-hidden="true"><span className="h-[3px] flex-1 rounded-full bg-gradient-to-r from-transparent to-[#d97706]"/><Droplets size={16} className="ph-ico text-[#d97706]"/><span className="h-[3px] flex-1 rounded-full bg-gradient-to-l from-transparent to-[#1d6b2a]"/></div></div>}
+    </div>
+   </div>}
    {!isLichu && <p className="mx-auto mt-2 max-w-xl whitespace-nowrap text-[clamp(12px,3.4vw,15px)] font-semibold leading-6 text-[#5c6650]">{C.hero_sub||"লিচু ফুলের মিষ্টি সুবাস আর সরিষা ফুলের হালকা ঝাঁঝালো স্বাদ — ১০০% খাঁটি, কেমিক্যাল ও প্রিজারভেটিভমুক্ত।"}</p>}
    <div className="relative mx-auto mt-3 max-w-[520px]"><span className="absolute -left-1 top-4 z-10 -rotate-3 rounded-r-xl bg-[#c8102e] px-3 py-1.5 text-sm font-extrabold leading-tight text-white shadow-lg">কম্বো<br/>অফার</span><span className="absolute right-2 top-3 z-10 inline-flex items-center gap-1 rounded-full bg-white/95 px-3 py-1.5 text-xs font-extrabold text-[#1d6b2a] shadow"><Leaf size={13}/>২ × ১০০০ গ্রাম</span><div className="ph-hero overflow-hidden rounded-[26px] shadow-[0_18px_45px_#7a4a001f] ring-1 ring-[#eadfc4]"><SafeImage loading="eager" fetchPriority="high" decoding="async" src={HEROIMG} alt="খাঁটি মধুর কম্বো" className="aspect-square w-full object-cover"/></div></div>
    {<div className="mx-auto mt-3 grid max-w-[640px] grid-cols-2 gap-2 text-left">{[["ডেলিভারিম্যানের সামনে চেক","চেখে দেখে তারপর টাকা দিন"],["ভাঙা/লিক হলে রিপ্লেসমেন্ট","ক্ষতিগ্রস্ত বোতল বদলে দেওয়া হবে"],["২–৩ দিনে সারা দেশে ডেলিভারি","হোম ডেলিভারি সম্পূর্ণ ফ্রি"],["খাঁটি না হলে ফেরতের গ্যারান্টি","আস্থা নিয়েই অর্ডার করুন"]].map(([a,b]:any)=><div key={a} className="rounded-2xl border border-[#e7ddc4] bg-white p-3.5"><ShieldCheck className="text-[#1d6b2a]" size={20}/><div className="mt-1 text-sm font-extrabold leading-5">{a}</div><div className="text-xs font-semibold leading-5 text-[#7a806d]">{b}</div></div>)}</div>}
