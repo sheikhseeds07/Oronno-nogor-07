@@ -19,6 +19,7 @@ const LazyProductStyleLandingPage = lazy(() => import("@/components/landing/Prod
 const LazyAllProductLandingPage = lazy(() => import("@/components/landing/AllProductLandingPage").then((m) => ({ default: m.AllProductLandingPage })));
 const LazyMethiMixLandingPage = lazy(() => import("@/components/landing/MethiMixLandingPage").then((m) => ({ default: m.MethiMixLandingPage })));
 const LazyPureHeartHoneyLandingPage = lazy(() => import("@/components/landing/PureHeartHoneyLandingPage").then((m) => ({ default: m.PureHeartHoneyLandingPage })));
+const LazyLichuSorishaPremiumLandingPage = lazy(() => import("@/components/landing/LichuSorishaPremiumLandingPage").then((m) => ({ default: m.LichuSorishaPremiumLandingPage })));
 
 function LandingRouteFallback() {
   return <div className="min-h-screen bg-[#f7f9f6]" aria-hidden="true" />;
@@ -229,7 +230,8 @@ function LandingPage() {
   const { slug } = useParams({ from: "/landing/$slug" });
   if (slug === "shahi-gota-moshla") return <LandingTemplateBoundary><LazyShahiGotaMoshlaLandingPage slug={slug} /></LandingTemplateBoundary>;
   if (slug === "methi-mix") return <LandingTemplateBoundary><LazyMethiMixLandingPage slug={slug} /></LandingTemplateBoundary>;
-  if (slug === "lichu-sorisha-honey-combo" || slug === "sorisha-honey-combo") return <LandingTemplateBoundary><LazyPureHeartHoneyLandingPage slug={slug} /></LandingTemplateBoundary>;
+  if (slug === "lichu-sorisha-honey-combo") return <LandingTemplateBoundary><LazyLichuSorishaPremiumLandingPage slug={slug} /></LandingTemplateBoundary>;
+  if (slug === "sorisha-honey-combo") return <LandingTemplateBoundary><LazyPureHeartHoneyLandingPage slug={slug} /></LandingTemplateBoundary>;
   return <LandingPageTemplate slug={slug} />;
 }
 
