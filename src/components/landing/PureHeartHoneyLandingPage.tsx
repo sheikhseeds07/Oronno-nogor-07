@@ -68,9 +68,9 @@ export function PureHeartHoneyLandingPage({slug}:{slug:string}){
        <p className="text-[clamp(20px,5.7vw,30px)] font-extrabold leading-[1.42] tracking-[-.025em] text-[#75452f]"><span>{C.hero_connector||"সাথে"}</span>{" "}<span>{(C.hero_line2||"১ কেজি সরিষা ফুলের মধু").replace(/^\\s*\\+\\s*/,"")}</span></p>
       </div>
       <div className="mx-auto mt-3 h-px w-20 bg-gradient-to-r from-transparent via-[#c7a66c] to-transparent"/>
-      <div className="mx-auto mt-3 flex w-fit items-center gap-2.5 rounded-xl border border-[#d7b66f] bg-[linear-gradient(135deg,#315b3d,#1f472f)] px-5 py-2.5 text-[#fff9e9] shadow-[0_5px_14px_#244b3630] sm:px-7">
-       <span className="text-[12px] font-semibold text-[#e6d6ae] sm:text-sm">মাত্র</span>
-       <span className="text-[clamp(25px,6.4vw,34px)] font-extrabold leading-none tracking-[-.035em]">৯৯৯ টাকা</span>
+      <div className="mx-auto mt-3 flex w-fit max-w-full -rotate-[1deg] items-center justify-center gap-2.5 bg-[linear-gradient(110deg,#fff0b9_0%,#ffe08a_48%,#f5c45d_100%)] px-5 py-2.5 text-[#70251c] shadow-[0_7px_0_#b77735,0_12px_20px_#70431f2b] [clip-path:polygon(2%_0,97%_3%,100%_92%,4%_100%,0_12%)] sm:px-7">
+       <span className="text-[12px] font-bold text-[#8b4a25] sm:text-sm">মাত্র</span>
+       <span className="whitespace-nowrap text-[clamp(25px,6.4vw,34px)] font-extrabold leading-none tracking-[-.035em] drop-shadow-[0_1px_0_#fff5d5]">৯৯৯ টাকা</span>
       </div>
      </div>
     </div>
