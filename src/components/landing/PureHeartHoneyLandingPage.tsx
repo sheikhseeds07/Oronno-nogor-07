@@ -7,7 +7,7 @@ import { taka } from "@/lib/format";
 import { useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ArrowRight, ChevronDown, Phone, ClipboardCheck, Droplets, Leaf, PackageCheck, ShieldCheck, Star, Truck, Wallet } from "lucide-react";
 import { trackInitiateCheckout, trackPurchase } from "@/lib/fbq";
 import { toast } from "sonner";
@@ -21,6 +21,25 @@ const REVIEWS=[{n:"রফিক",p:"ঢাকা",t:"অনেক ভালো �
 {q:"কীভাবে মূল্য পরিশোধ করব?",a:"ক্যাশ অন ডেলিভারি — পণ্য হাতে পেয়ে ডেলিভারিম্যানকে মূল্য দিন। অগ্রিম লাগবে না।"},
 {q:"মধু কীভাবে ভালো রাখব?",a:"রোদ থেকে দূরে শুকনো জায়গায় রাখুন, মুখ ভালো করে বন্ধ রাখুন এবং সবসময় শুকনো চামচ ব্যবহার করুন।"},
 {q:"অর্ডারের পর কী হবে?",a:"অর্ডার কনফার্ম করতে আমরা আপনার নম্বরে ফোন করব, তারপর কুরিয়ারে পাঠানো হবে।"}];
+
+function ReviewCarousel(){
+ const [idx,setIdx]=useState(0); const [drag,setDrag]=useState(0); const [paused,setPaused]=useState(false);
+ const startX=useRef<number|null>(null);
+ useEffect(()=>{if(paused)return;const t=setInterval(()=>setIdx(i=>(i+1)%REVIEWS.length),3000);return()=>clearInterval(t)},[paused]);
+ const down=(x:number)=>{startX.current=x;setPaused(true)};
+ const move=(x:number)=>{if(startX.current!==null)setDrag(x-startX.current)};
+ const up=()=>{if(startX.current===null)return;if(drag<-40)setIdx(i=>(i+1)%REVIEWS.length);else if(drag>40)setIdx(i=>(i-1+REVIEWS.length)%REVIEWS.length);startX.current=null;setDrag(0);setPaused(false)};
+ return <div className="mx-auto mt-3 max-w-[640px] select-none" onMouseEnter={()=>setPaused(true)} onMouseLeave={()=>{up();setPaused(false)}}>
+  <div className="overflow-hidden rounded-2xl" style={{touchAction:"pan-y",cursor:"grab"}}
+   onPointerDown={e=>{down(e.clientX);(e.target as HTMLElement).setPointerCapture?.(e.pointerId)}}
+   onPointerMove={e=>move(e.clientX)} onPointerUp={up} onPointerCancel={up}>
+   <div className="flex" style={{transform:`translateX(calc(${-idx*100}% + ${drag}px))`,transition:startX.current!==null?"none":"transform .45s ease"}}>
+    {REVIEWS.map(r=><figure key={r.n} className="w-full shrink-0 overflow-hidden rounded-2xl border border-[#e7ddc4] bg-white shadow-sm"><img loading="lazy" draggable={false} src={r.img} alt={`${r.n} (${r.p})-এর রিভিউ`} className="pointer-events-none w-full"/><figcaption className="sr-only">{r.t} — {r.n}, {r.p}</figcaption></figure>)}
+   </div>
+  </div>
+  <div className="mt-3 flex items-center justify-center gap-2">{REVIEWS.map((r,i)=><button key={r.n} type="button" aria-label={`রিভিউ ${i+1}`} onClick={()=>setIdx(i)} className={`h-2.5 rounded-full transition-all ${i===idx?"w-7 bg-[#1d6b2a]":"w-2.5 bg-[#d8cba6]"}`}/>)}</div>
+ </div>;
+}
 export function PureHeartHoneyLandingPage({slug}:{slug:string}){
  const navigate=useNavigate(); const run=useServerFn(placeLandingOrder);
  const [qty,setQty]=useState(1); const [form,setForm]=useState({name:"",phone:"",address:""});
@@ -55,7 +74,7 @@ export function PureHeartHoneyLandingPage({slug}:{slug:string}){
   <section className={`py-5 order-5`}><h2 className="text-center text-2xl font-extrabold">{C.why_title||"কেন আমাদের মধু?"}</h2><div className="mt-3 grid gap-2.5 sm:grid-cols-2">
    {(C.why?.length?C.why:[["১০০% খাঁটি ও প্রাকৃতিক","কোনো কেমিক্যাল, প্রিজারভেটিভ বা ভেজাল ছাড়া।"],["মান যাচাই করে সংগ্রহ","সরাসরি উৎস থেকে যাচাই করে সংগ্রহ করা হয়।"],["যত্নে প্যাকিং","সততা ও যত্নের সাথে প্যাক করে পাঠানো হয়।"],["প্রতিদিনের খাবারে মানানসই","চা, দুধ, রুটি কিংবা সরাসরি — এক চামচ খাঁটি মধু।"]]).map(([t,s]:any)=><div key={t} className="rounded-2xl border border-[#e7ddc4] bg-white p-4"><ShieldCheck className="text-[#b3121f]" size={21}/><div className="mt-1.5 font-extrabold">{t}</div><div className="text-sm leading-6 text-[#68735c]">{s}</div></div>)}
   </div></section>
-  <section className="py-5 order-6"><h2 className="text-center text-2xl font-extrabold">ক্রেতাদের রিভিউ</h2><div className="mt-3 grid gap-3 sm:grid-cols-2">{REVIEWS.map(r=><figure key={r.n} className="overflow-hidden rounded-2xl border border-[#e7ddc4] bg-white shadow-sm"><img loading="lazy" src={r.img} alt={`${r.n} (${r.p})-এর রিভিউ`} className="w-full"/><figcaption className="sr-only">{r.t} — {r.n}, {r.p}</figcaption></figure>)}</div></section>
+  <section className="py-5 order-6"><h2 className="text-center text-2xl font-extrabold">ক্রেতাদের রিভিউ</h2><ReviewCarousel/></section>
   <section className="py-4 order-7"><h2 className="text-center text-2xl font-extrabold">{C.faq_title||"সাধারণ জিজ্ঞাসা"}</h2><div className="mx-auto mt-3 max-w-2xl space-y-2">{FAQLIST.map((f,i)=><div key={f.q} className="overflow-hidden rounded-2xl border border-[#e7ddc4] bg-white"><button onClick={()=>setFaq(faq===i?null:i)} className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left font-bold">{f.q}<ChevronDown size={18} className={faq===i?"rotate-180":""}/></button>{faq===i&&<p className="px-4 pb-4 text-sm leading-7 text-[#68735c]">{f.a}</p>}</div>)}</div></section>
   <section id="ph-order" className={`scroll-mt-4 py-6 order-2`}><div className="mx-auto max-w-xl overflow-hidden rounded-[24px] border border-[#e0d3ae] bg-white shadow-[0_16px_40px_#7a4a001a]">
    <div className="bg-[#a3121d] px-5 py-4 text-white"><div className="text-xs font-extrabold tracking-wide text-[#ffd9dc]">{C.order_kicker||"অর্ডার ফর্ম · ফ্রি ডেলিভারি"}</div><h2 className="mt-0.5 text-2xl font-extrabold">অর্ডার করুন</h2><p className="text-sm text-[#ffe3e5]">{C.order_sub||"নাম, মোবাইল নম্বর আর ঠিকানা দিন — পণ্য হাতে পেয়ে টাকা দিন"}</p></div>
