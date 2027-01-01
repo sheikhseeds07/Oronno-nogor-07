@@ -57,7 +57,7 @@ export function PureHeartHoneyLandingPage({slug}:{slug:string}){
  <div className="flex items-center justify-center gap-2 bg-gradient-to-r from-[#8f0f1a] via-[#c8102e] to-[#8f0f1a] px-3 py-2.5 text-center whitespace-nowrap text-[15px] sm:text-base font-extrabold text-white shadow"><Truck size={22}/>{page?.top_bar_text||"সারা দেশে ফ্রি ডেলিভারি"}</div>
  <main className="mx-auto flex max-w-4xl flex-col px-3">
   <section className={`ph-bg ph-comb relative -mx-3 px-3 pb-4 pt-2 text-center order-1`}>
-   {isLichu ? <div className="mx-auto mt-1 max-w-[500px] px-1 py-0.5">
+   {isLichu && <div className="mx-auto mt-1 max-w-[500px] px-1 py-0.5">
     <div className="relative overflow-hidden rounded-[14px] border border-[#d8c39a] bg-[#fffaf0] px-3 py-2 shadow-[0_4px_13px_#563d1b16]">
      <div aria-hidden="true" className="pointer-events-none absolute inset-1 rounded-[10px] border border-[#eee1c7]"/>
      <div className="relative z-10">
