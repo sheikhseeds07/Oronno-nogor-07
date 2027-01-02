@@ -118,7 +118,7 @@ export function LpOptionalOrderFields({ altPhone, note, onAltPhoneChange, onNote
     <div className={boxClass}>
       <button type="button" aria-pressed={altPhoneOpen} onClick={() => { const next = !altPhoneOpen; setAltPhoneOpen(next); if (!next) onAltPhoneChange(""); }} className={toggleClass} style={{ color: altPhoneOpen ? themeColor : undefined }}>
         <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border bg-white transition" style={{ borderColor: altPhoneOpen ? themeColor : "#94a3b8", background: altPhoneOpen ? themeColor : "white", color: "white" }}>{altPhoneOpen && <Check className="h-3 w-3" />}</span>
-        <span className="min-w-0 text-[9px]">বিকল্প নাম্বার যোগ করুন <span className="ml-0.5 text-[9px] font-medium text-slate-400">(ঐচ্ছিক)</span></span>
+        <span className="min-w-0 text-[8px] tracking-tight">বিকল্প নাম্বার যোগ করুন <span className="ml-0 text-[8px] font-medium text-slate-400">(ঐচ্ছিক)</span></span>
       </button>
       {altPhoneOpen && <input value={altPhone} maxLength={11} inputMode="tel" autoComplete="tel-national" onChange={e => onAltPhoneChange(toAsciiDigits(e.target.value).replace(/[^\d]/g, "").slice(0, 11))} className={fieldClass + " h-10 text-sm"} placeholder="বিকল্প মোবাইল নাম্বার" />}
     </div>
