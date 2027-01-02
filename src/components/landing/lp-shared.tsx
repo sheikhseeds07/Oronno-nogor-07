@@ -104,21 +104,21 @@ export function LpOptionalOrderFields({ altPhone, note, onAltPhoneChange, onNote
 }) {
   const [noteOpen, setNoteOpen] = useState(Boolean(note));
   const [altPhoneOpen, setAltPhoneOpen] = useState(Boolean(altPhone));
-  const toggleClass = "flex w-full items-center gap-2.5 text-left text-xs font-semibold text-slate-700 transition";
-  const boxClass = "min-w-0 rounded-xl border border-slate-200 bg-slate-50/60 px-2.5 py-2 transition";
+  const toggleClass = "flex min-h-7 w-full min-w-0 items-center gap-1.5 whitespace-nowrap text-left text-[10px] font-semibold text-slate-700 transition";
+  const boxClass = "min-w-0 rounded-lg border border-slate-200 bg-slate-50/60 px-1.5 py-1 transition";
   const fieldClass = "mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium outline-none transition focus:border-emerald-500";
-  return <div className={twoColumns ? "grid grid-cols-2 gap-2" : "grid gap-2 sm:grid-cols-2"}>
+  return <div className="grid grid-cols-2 gap-1.5">
     <div className={boxClass}>
       <button type="button" aria-pressed={noteOpen} onClick={() => { const next = !noteOpen; setNoteOpen(next); if (!next) onNoteChange(""); }} className={toggleClass} style={{ color: noteOpen ? themeColor : undefined }}>
-        <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border bg-white transition" style={{ borderColor: noteOpen ? themeColor : "#94a3b8", background: noteOpen ? themeColor : "white", color: "white" }}>{noteOpen && <Check className="h-3 w-3" />}</span>
-        <span>নোট যোগ করুন <span className="ml-1 text-[10px] font-medium text-slate-400">(ঐচ্ছিক)</span></span>
+        <span className="grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full border bg-white transition" style={{ borderColor: noteOpen ? themeColor : "#94a3b8", background: noteOpen ? themeColor : "white", color: "white" }}>{noteOpen && <Check className="h-3 w-3" />}</span>
+        <span className="min-w-0">নোট যোগ করুন <span className="ml-0.5 text-[9px] font-medium text-slate-400">(ঐচ্ছিক)</span></span>
       </button>
       {noteOpen && <textarea value={note} onChange={e => onNoteChange(e.target.value)} rows={2} maxLength={2000} className={fieldClass + " resize-none"} placeholder="ডেলিভারি সংক্রান্ত কোনো নির্দেশনা থাকলে লিখুন" />}
     </div>
     <div className={boxClass}>
       <button type="button" aria-pressed={altPhoneOpen} onClick={() => { const next = !altPhoneOpen; setAltPhoneOpen(next); if (!next) onAltPhoneChange(""); }} className={toggleClass} style={{ color: altPhoneOpen ? themeColor : undefined }}>
         <span className="grid h-4 w-4 shrink-0 place-items-center rounded-full border bg-white transition" style={{ borderColor: altPhoneOpen ? themeColor : "#94a3b8", background: altPhoneOpen ? themeColor : "white", color: "white" }}>{altPhoneOpen && <Check className="h-3 w-3" />}</span>
-        <span>বিকল্প নাম্বার যোগ করুন <span className="ml-1 text-[10px] font-medium text-slate-400">(ঐচ্ছিক)</span></span>
+        <span className="min-w-0 text-[9px]">বিকল্প নাম্বার যোগ করুন <span className="ml-0.5 text-[9px] font-medium text-slate-400">(ঐচ্ছিক)</span></span>
       </button>
       {altPhoneOpen && <input value={altPhone} maxLength={11} inputMode="tel" autoComplete="tel-national" onChange={e => onAltPhoneChange(toAsciiDigits(e.target.value).replace(/[^\d]/g, "").slice(0, 11))} className={fieldClass + " h-10 text-sm"} placeholder="বিকল্প মোবাইল নাম্বার" />}
     </div>
