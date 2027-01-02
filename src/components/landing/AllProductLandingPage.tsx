@@ -581,19 +581,19 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
           </div>
 
           <form id="all-product-order-form" noValidate={isNutrimix} onSubmit={submit} className="overflow-hidden rounded-lg border border-all-product-line bg-all-product-surface shadow-all-product">
-            <div className="border-b border-all-product-line p-4 sm:p-6">
-              <div className="mb-4 flex items-center gap-2">
+            <div className="border-b border-all-product-line p-2.5 sm:p-6">
+              <div className="mb-2 flex items-center gap-2">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-all-product-primary text-sm font-black text-all-product-primary-foreground">১</span>
                 <h3 className="font-black">আপনার তথ্য দিন</h3>
               </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 <CheckoutField label="আপনার নাম" icon={<User />} error={isNutrimix ? formErrors.name : undefined}><input required id="nutrimix-name" value={form.name} onChange={event => { setForm({ ...form, name: event.target.value }); setFormErrors((errors) => ({ ...errors, name: "" })); }} placeholder="আপনার পুরো নাম" /></CheckoutField>
                 <CheckoutField label="মোবাইল নম্বর" icon={<Phone />} error={isNutrimix ? formErrors.phone : undefined}><input required id="nutrimix-phone" type="tel" inputMode="numeric" autoComplete="tel" maxLength={11} value={form.phone} onChange={event => { const phone = toAsciiDigits(event.target.value).replace(/[^\d]/g, "").slice(0, 11); setForm(current => ({ ...current, phone })); setFormErrors(errors => ({ ...errors, phone: "" })); }} placeholder="01XXXXXXXXX" /></CheckoutField>
                 <div className="sm:col-span-2">
                   <CheckoutField label="সম্পূর্ণ ঠিকানা" icon={<MapPin />} error={isNutrimix ? formErrors.address : undefined}><textarea required id="nutrimix-address" rows={2} value={form.address} onChange={event => { setForm({ ...form, address: event.target.value }); setFormErrors((errors) => ({ ...errors, address: "" })); }} placeholder="গ্রাম/এলাকা, থানা, জেলা" /></CheckoutField>
                 </div>
               </div>
-              <div className="mt-4">
+              <div className="mt-2">
                 <LpOptionalOrderFields altPhone={form.altPhone} note={form.note} onAltPhoneChange={value => setForm(current => ({ ...current, altPhone: value }))} onNoteChange={value => setForm(current => ({ ...current, note: value }))} themeColor="var(--all-product-primary)" twoColumns />
               </div>
             </div>
@@ -681,20 +681,20 @@ export function AllProductLandingPage({ slug }: { slug: string }) {
               )}
             </div>
 
-            <div className="p-4 sm:p-6">
+            <div className="p-2.5 sm:p-6">
               <div className="mb-4 flex items-center gap-2">
                 <span className="grid h-7 w-7 place-items-center rounded-full bg-all-product-primary text-sm font-black text-all-product-primary-foreground">৩</span>
                 <h3 className="font-black">পেমেন্ট ও অর্ডার</h3>
               </div>
-              <div className="mb-4 flex items-center gap-3 rounded-md border border-all-product-primary/30 bg-all-product-soft p-3">
+              <div className="mb-2 flex items-center gap-2 rounded-md border border-all-product-primary/30 bg-all-product-soft p-2">
                 <Wallet className="h-5 w-5 text-all-product-primary" />
                 <div className="flex-1"><div className="text-sm font-black">ক্যাশ অন ডেলিভারি</div><div className="text-xs text-all-product-muted">পণ্য হাতে পেয়ে টাকা দিন</div></div>
                 <Check className="h-5 w-5 text-all-product-primary" />
               </div>
-              <div className="mb-4 divide-y divide-all-product-line rounded-md border border-all-product-line text-sm">
-                <div className="flex justify-between p-3"><span className="text-all-product-muted">পণ্যের মূল্য</span><b>{taka(subtotal)}</b></div>
+              <div className="mb-2 divide-y divide-all-product-line rounded-md border border-all-product-line text-sm">
+                <div className="flex justify-between px-3 py-1.5"><span className="text-all-product-muted">পণ্যের মূল্য</span><b>{taka(subtotal)}</b></div>
                 <div className="flex justify-between p-3"><span className="text-all-product-muted">ডেলিভারি</span><b>{shipping === 0 ? "ফ্রি" : taka(shipping)}</b></div>
-                <div className="flex justify-between bg-all-product-soft p-3 text-base"><span className="font-black">সর্বমোট</span><b className="text-all-product-primary">{taka(total)}</b></div>
+                <div className="flex justify-between bg-all-product-soft px-3 py-2 text-base"><span className="font-black">সর্বমোট</span><b className="text-all-product-primary">{taka(total)}</b></div>
               </div>
               <p className="mt-3 text-center text-xs font-semibold text-all-product-muted">কোনো অগ্রিম পেমেন্ট লাগবে না • অর্ডারের পর কল করে নিশ্চিত করা হবে</p>
             </div>
@@ -814,7 +814,7 @@ function OfferCountdown({ shared = false }: { shared?: boolean }) {
 }
 
 function CheckoutField({ label, icon, children, error }: { label: string; icon: ReactNode; children: ReactElement<{ className?: string }>; error?: string }) {
-  return <label className="block"><span className="mb-1.5 block text-sm font-bold">{label} <span className="text-all-product-alert">*</span></span><span className="all-product-field relative block"><span className="pointer-events-none absolute left-3 top-3.5 text-all-product-muted [&_svg]:h-4 [&_svg]:w-4">{icon}</span>{children}</span>{error && <small className="mt-1 block text-sm font-semibold text-red-600">{error}</small>}</label>;
+  return <label className="block"><span className="mb-1 block text-[13px] font-bold leading-tight">{label} <span className="text-all-product-alert">*</span></span><span className="all-product-field relative block"><span className="pointer-events-none absolute left-3 top-3 text-all-product-muted [&_svg]:h-4 [&_svg]:w-4">{icon}</span>{children}</span>{error && <small className="mt-1 block text-sm font-semibold text-red-600">{error}</small>}</label>;
 }
 
 
